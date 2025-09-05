@@ -19,20 +19,8 @@ const parseFirefliesSentences = (sentences: any[]): string => {
 };
 
 export const firefliesWebhook = onRequest(
-  // It's highly recommended to secure your webhook with secrets.
-  { secrets: ['FIREFLIES_WEBHOOK_SECRET'] },
   async (req, res) => {
     logger.info('Fireflies webhook received a request.');
-
-    // 1. Validate the secret token from Fireflies
-    const firefliesSecret = process.env.FIREFLIES_WEBHOOK_SECRET;
-    const requestToken = req.query.token;
-
-    if (!firefliesSecret || requestToken !== firefliesSecret) {
-      logger.warn('Unauthorized webhook access attempt.');
-      res.status(401).send('Unauthorized');
-      return;
-    }
 
     // 2. Log the incoming payload for debugging
     const payload = req.body;
