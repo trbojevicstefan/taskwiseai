@@ -2,16 +2,17 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { adminAuth, db } from '@/lib/firebase/admin';
 import { v4 as uuidv4 } from 'uuid';
-import { cookies } from 'next/headers';
+import { headers } from 'next/headers';
 
 export async function POST(request: NextRequest) {
     try {
-        const sessionCookie = cookies().get('__session')?.value || '';
-        if (!sessionCookie) {
-            return new NextResponse(JSON.stringify({ error: 'Unauthorized' }), { status: 401 });
+        const authorization = headers().get('Authorization');
+        if (!authorization?.startsWith('Bearer ')) {
+            return new NextResponse(JSON.stringify({ error: 'Unauthorized: Missing or invalid token.' }), { status: 401 });
         }
 
-        const decodedIdToken = await adminAuth.verifySessionCookie(sessionCookie, true);
+        const idToken = authorization.split('Bearer ')[1];
+        const decodedIdToken = await adminAuth.verifyIdToken(idToken);
         const userId = decodedIdToken.uid;
         
         const newToken = uuidv4();
@@ -23,6 +24,10 @@ export async function POST(request: NextRequest) {
 
     } catch (error) {
         console.error('Error in generateWebhookToken API route:', error);
+        // Differentiate between auth errors and other errors
+        if ((error as any).code === 'auth/id-token-expired' || (error as any).code === 'auth/argument-error') {
+            return new NextResponse(JSON.stringify({ error: 'Unauthorized: Invalid token.' }), { status: 401 });
+        }
         return new NextResponse(JSON.stringify({ error: 'Internal Server Error' }), { status: 500 });
     }
 }
