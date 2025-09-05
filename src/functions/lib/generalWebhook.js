@@ -5,12 +5,8 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.generalWebhook = void 0;
-functions;
-from;
-"firebase-functions";
-admin;
-from;
-"firebase-admin";
+const functions = require("firebase-functions");
+const admin = require("firebase-admin");
 // Initialize Firebase Admin SDK if not already initialized
 if (admin.apps.length === 0) {
     admin.initializeApp();
