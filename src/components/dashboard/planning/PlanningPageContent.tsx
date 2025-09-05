@@ -1,0 +1,1073 @@
+
+// src/components/dashboard/planning/PlanningPageContent.tsx
+"use client";
+
+import React, { useState, useCallback, useEffect, useMemo } from 'react';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input'; // Added for title editing
+import { Loader2, Sparkles, Brain, ListTree, Share2, PlusCircle, Settings, Edit2, AlertTriangle, X, CalendarDays, Zap as SimplifyIcon, Copy, Info, Folder as FolderIcon, FolderOpen, Eye } from 'lucide-react';
+import { useToast } from "@/hooks/use-toast";
+import { extractTasksFromChat, type ExtractTasksFromChatInput, type ExtractTasksFromChatOutput } from '@/ai/flows/extract-tasks';
+import { generateResearchBrief, type GenerateResearchBriefInput, type GenerateResearchBriefOutput } from '@/ai/flows/generate-research-brief-flow';
+import { simplifyTaskBranch, type SimplifyTaskBranchInput, type SimplifyTaskBranchOutput } from '@/ai/flows/simplify-task-branch-flow';
+import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
+import { usePlanningHistory } from '@/contexts/PlanningHistoryContext';
+import { useFolders } from '@/contexts/FolderContext';
+import type { Folder } from '@/types/folder';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { cn } from '@/lib/utils';
+import MindMapDisplay from './MindMapDisplay';
+import { useAuth } from '@/contexts/AuthContext';
+import { sanitizeTaskForFirestore as sanitizeTaskForFirestoreUtil } from '@/lib/firebase/firestore';
+import HierarchicalTaskItem from './HierarchicalTaskItem';
+import TaskDetailDialog from './TaskDetailDialog';
+import SetDueDateDialog from './SetDueDateDialog';
+import {
+  ResizablePanelGroup,
+  ResizablePanel,
+  ResizableHandle,
+} from "@/components/ui/resizable";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuPortal,
+  DropdownMenuSubContent,
+} from "@/components/ui/dropdown-menu";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
+
+
+// Helper to sanitize a single task for Firestore compatibility
+const sanitizeTaskForInternalState = (task: any): DisplayTask => {
+  const newId = task.id || `temp-id-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+  return {
+    id: newId,
+    title: task.title || "Untitled Task",
+    description: task.description === undefined ? null : task.description,
+    priority: task.priority || 'medium',
+    dueAt: task.dueAt === undefined ? null : task.dueAt,
+    researchBrief: task.researchBrief === undefined ? null : task.researchBrief,
+    aiAssistanceText: task.aiAssistanceText === undefined ? null : task.aiAssistanceText,
+    subtasks: task.subtasks ? task.subtasks.map((st: any) => sanitizeTaskForInternalState(st)) : null,
+    addedToProjectId: task.addedToProjectId === undefined ? null : task.addedToProjectId,
+    addedToProjectName: task.addedToProjectName === undefined ? null : task.addedToProjectName,
+    firestoreTaskId: task.firestoreTaskId === undefined ? null : task.firestoreTaskId,
+  };
+};
+
+
+const findTaskByIdRecursive = (tasks: DisplayTask[], taskId: string): DisplayTask | null => {
+  for (const task of tasks) {
+    if (task.id === taskId) return task;
+    if (task.subtasks) {
+      const foundInSubtask = findTaskByIdRecursive(task.subtasks, taskId);
+      if (foundInSubtask) return foundInSubtask;
+    }
+  }
+  return null;
+};
+
+const getTaskAndAllDescendantIds = (task: DisplayTask): Set<string> => {
+  const ids = new Set<string>();
+  const queue: DisplayTask[] = [task];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    ids.add(current.id);
+    current.subtasks?.forEach(subTask => queue.push(subTask));
+  }
+  return ids;
+};
+
+const getAncestors = (taskId: string, allTasks: DisplayTask[]): string[] => {
+  const path: string[] = [];
+  const findPath = (currentTask: DisplayTask, targetId: string, currentPath: string[]): boolean => {
+    currentPath.push(currentTask.id);
+    if (currentTask.id === targetId) return true;
+    if (currentTask.subtasks) {
+      for (const sub of currentTask.subtasks) {
+        if (findPath(sub, targetId, currentPath)) return true;
+      }
+    }
+    currentPath.pop();
+    return false;
+  };
+  for (const task of allTasks) {
+    if (findPath(task, taskId, path)) break;
+    else path.length = 0;
+  }
+  if (path.length > 0) path.pop();
+  return path;
+};
+
+const getTaskCheckboxState = (task: DisplayTask, currentSelectedIds: Set<string>, allTasks: DisplayTask[]): 'checked' | 'unchecked' | 'indeterminate' => {
+  if (!task.subtasks || task.subtasks.length === 0) {
+    return currentSelectedIds.has(task.id) ? 'checked' : 'unchecked';
+  }
+  let allChildrenSelected = true;
+  let someChildrenSelected = false;
+  for (const subtask of task.subtasks) {
+    const subtaskState = getTaskCheckboxState(subtask, currentSelectedIds, allTasks);
+    if (subtaskState === 'checked') {
+      someChildrenSelected = true;
+    } else if (subtaskState === 'indeterminate') {
+      someChildrenSelected = true;
+      allChildrenSelected = false;
+    } else {
+      allChildrenSelected = false;
+    }
+  }
+  if (currentSelectedIds.has(task.id)) {
+    if (allChildrenSelected && task.subtasks.every(st => currentSelectedIds.has(st.id))) return 'checked';
+    return 'indeterminate';
+  } else {
+    if (someChildrenSelected) return 'indeterminate';
+    return 'unchecked';
+  }
+};
+
+const truncateTitle = (title: string | undefined, maxLength: number = 30): string => {
+  if (!title) return "Untitled Plan";
+  if (title.length <= maxLength) {
+    return title;
+  }
+  return title.substring(0, maxLength - 3) + "...";
+};
+
+
+export default function PlanningPageContent() {
+  const { user } = useAuth();
+  const [inputText, setInputText] = useState('');
+  const [isGeneratingInitialPlan, setIsGeneratingInitialPlan] = useState(false);
+  const [extractedTasks, setExtractedTasks] = useState<DisplayTask[]>([]);
+  const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
+  const { toast } = useToast();
+  const { 
+    activePlanningSessionId, 
+    createNewPlanningSession, 
+    getActivePlanningSession,
+    updateActivePlanningSession,
+    updatePlanningSessionTitle, // Added for direct title update
+    updatePlanningSession,
+  } = usePlanningHistory();
+  const { folders } = useFolders();
+  
+  const [isInputAreaVisible, setIsInputAreaVisible] = useState(true);
+
+  const [isTaskDetailDialogVisible, setIsTaskDetailDialogVisible] = useState(false);
+  const [taskForDetailView, setTaskForDetailView] = useState<DisplayTask | null>(null);
+  
+  const [isProcessingSubtasks, setIsProcessingSubtasks] = useState(false); 
+  const [taskForSubtaskGenerationId, setTaskForSubtaskGenerationId] = useState<string | null>(null); 
+  const [isProcessingBatchBriefs, setIsProcessingBatchBriefs] = useState(false);
+  const [isProcessingSimplify, setIsProcessingSimplify] = useState(false);
+  const [taskToSimplify, setTaskToSimplify] = useState<DisplayTask | null>(null);
+  const [isSimplifyConfirmOpen, setIsSimplifyConfirmOpen] = useState(false);
+
+  const [isSetDueDateDialogOpen, setIsSetDueDateDialogOpen] = useState(false);
+
+  const [taskToDelete, setTaskToDelete] = useState<DisplayTask | null>(null);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+
+  const [isEditingTitle, setIsEditingTitle] = useState(false); // For title editing
+  const [editableTitle, setEditableTitle] = useState(""); // For title editing input
+
+  const [isFullTextViewerOpen, setIsFullTextViewerOpen] = useState(false);
+
+
+  const stableGetActivePlanningSession = useCallback(getActivePlanningSession, [getActivePlanningSession]);
+
+  useEffect(() => {
+    const activeSession = stableGetActivePlanningSession();
+    if (activeSession) {
+      setInputText(activeSession.inputText);
+      setExtractedTasks(activeSession.extractedTasks || []); 
+      setSelectedTaskIds(new Set());
+      setEditableTitle(activeSession.title); // Initialize editable title
+      if (activeSession.extractedTasks && activeSession.extractedTasks.length > 0) {
+        setIsInputAreaVisible(false); 
+      } else {
+        setIsInputAreaVisible(true);
+      }
+    } else {
+      setInputText('');
+      setExtractedTasks([]);
+      setSelectedTaskIds(new Set());
+      setIsInputAreaVisible(true);
+      setEditableTitle("New Plan"); // Default for new plan
+    }
+    setIsEditingTitle(false); // Ensure editing mode is off when session changes
+  }, [activePlanningSessionId, stableGetActivePlanningSession]);
+
+  const handleGeneratePlan = async () => {
+    if (inputText.trim() === '') {
+      toast({ title: "Input Empty", description: "Please enter some text to generate a plan.", variant: "destructive" });
+      return;
+    }
+    setIsGeneratingInitialPlan(true);
+    setSelectedTaskIds(new Set());
+
+    try {
+      const extractInput: ExtractTasksFromChatInput = { message: inputText }; 
+      const result: ExtractTasksFromChatOutput = await extractTasksFromChat(extractInput);
+      let newDisplayTasks: DisplayTask[] = [];
+
+      if (result.tasks && result.tasks.length > 0) {
+        const assignUniqueIds = (tasks: any[], parentId = `plan-task-${Date.now()}`): DisplayTask[] => 
+            tasks.map((task, index) => sanitizeTaskForInternalState({ 
+                ...task, 
+                id: `${parentId}-${index}-${Math.random().toString(16).slice(2,6)}`, 
+                subtasks: task.subtasks ? assignUniqueIds(task.subtasks, `${parentId}-${index}`) : null 
+            }));
+        newDisplayTasks = assignUniqueIds(result.tasks);
+        setExtractedTasks(newDisplayTasks);
+        toast({ title: "Plan Generated!", description: `${newDisplayTasks.length} macro task(s) identified.` });
+        setIsInputAreaVisible(false); 
+      } else {
+        setExtractedTasks([]);
+        toast({ title: "No Tasks Found", description: "The AI didn't identify any actionable tasks from your input." });
+        setIsInputAreaVisible(true); 
+      }
+
+      if (activePlanningSessionId) {
+        updateActivePlanningSession({ inputText, extractedTasks: newDisplayTasks.map(sanitizeTaskForFirestoreUtil) });
+        setEditableTitle(getActivePlanningSession()?.title || inputText.substring(0,40) || "Updated Plan");
+      } else {
+        const newSession = await createNewPlanningSession(inputText, newDisplayTasks.map(sanitizeTaskForFirestoreUtil));
+        if(newSession) setEditableTitle(newSession.title);
+      }
+
+    } catch (error) {
+      console.error("Error generating plan:", error);
+      toast({ title: "AI Error", description: "Could not generate plan.", variant: "destructive" });
+      setIsInputAreaVisible(true);
+    } finally {
+      setIsGeneratingInitialPlan(false);
+    }
+  };
+
+  const handleNewPlan = async () => {
+    setIsGeneratingInitialPlan(true);
+    await createNewPlanningSession("", []); 
+    // useEffect listening to activePlanningSessionId will clear component states
+    // and set editableTitle to "New Plan" or similar from the newly created session.
+    toast({title: "New Plan Started"});
+    setIsGeneratingInitialPlan(false);
+  };
+
+  const handleToggleSelection = useCallback((taskId: string, isSelectedNow: boolean) => {
+    setSelectedTaskIds(prevSelectedIds => {
+      const newSelectedIds = new Set(prevSelectedIds);
+      const taskToToggle = findTaskByIdRecursive(extractedTasks, taskId);
+      if (!taskToToggle) return newSelectedIds;
+
+      const idsToUpdate = getTaskAndAllDescendantIds(taskToToggle);
+      if (isSelectedNow) {
+        idsToUpdate.forEach(id => newSelectedIds.add(id));
+      } else {
+        idsToUpdate.forEach(id => newSelectedIds.delete(id));
+      }
+
+      const ancestors = getAncestors(taskId, extractedTasks);
+      ancestors.reverse().forEach(ancestorId => {
+        const ancestorTask = findTaskByIdRecursive(extractedTasks, ancestorId);
+        if (ancestorTask && ancestorTask.subtasks) {
+          const allChildrenOfAncestorSelected = ancestorTask.subtasks.every(sub =>
+            getTaskCheckboxState(sub, newSelectedIds, extractedTasks) === 'checked'
+          );
+          if (allChildrenOfAncestorSelected) {
+            newSelectedIds.add(ancestorId);
+          } else {
+            newSelectedIds.delete(ancestorId);
+          }
+        }
+      });
+      return newSelectedIds;
+    });
+  }, [extractedTasks]);
+
+  const countAllTasksRecursive = (tasks: DisplayTask[]): number => {
+    let count = 0;
+    tasks.forEach(task => {
+        count++;
+        if (task.subtasks) count += countAllTasksRecursive(task.subtasks);
+    });
+    return count;
+  };
+
+  const handleSelectAllTasks = (checked: boolean) => {
+    const allTaskIdsSet = new Set<string>();
+    if (checked) {
+        const getAllIdsRecursive = (tasks: DisplayTask[]) => {
+            tasks.forEach(task => {
+                allTaskIdsSet.add(task.id);
+                if (task.subtasks) getAllIdsRecursive(task.subtasks);
+            });
+        };
+        getAllIdsRecursive(extractedTasks);
+    }
+    setSelectedTaskIds(allTaskIdsSet);
+  };
+  
+  const areAllTasksSelected = extractedTasks.length > 0 && selectedTaskIds.size === countAllTasksRecursive(extractedTasks);
+
+  
+  const currentSessionTitle = getActivePlanningSession()?.title || "New Plan";
+  const currentFolderId = getActivePlanningSession()?.folderId;
+
+
+  const handleViewDetails = (task: DisplayTask) => {
+    setTaskForDetailView(task);
+    setIsTaskDetailDialogVisible(true);
+  };
+
+  const handleSaveTaskDetails = (updatedTaskFromDialog: DisplayTask) => {
+    const sanitizedUpdatedTask = sanitizeTaskForInternalState(updatedTaskFromDialog);
+    const updateRecursively = (nodes: DisplayTask[]): DisplayTask[] => {
+        return nodes.map(node => {
+            if (node.id === sanitizedUpdatedTask.id) {
+                return sanitizedUpdatedTask;
+            }
+            if (node.subtasks) {
+                const newSubtasks = updateRecursively(node.subtasks);
+                if (newSubtasks !== node.subtasks) {
+                    return { ...node, subtasks: newSubtasks };
+                }
+            }
+            return node;
+        });
+    };
+    const newExtractedTasks = updateRecursively(extractedTasks);
+    setExtractedTasks(newExtractedTasks);
+    if(activePlanningSessionId) {
+        updateActivePlanningSession({ inputText: inputText, extractedTasks: newExtractedTasks.map(sanitizeTaskForFirestoreUtil) });
+    }
+    setIsTaskDetailDialogVisible(false);
+    toast({ title: "Task Updated", description: `Details for "${sanitizedUpdatedTask.title}" saved.`});
+  };
+  
+ const handleBreakDownTask = async (taskToBreakDown: DisplayTask) => {
+    setIsProcessingSubtasks(true);
+    setTaskForSubtaskGenerationId(taskToBreakDown.id);
+    toast({ title: "AI Breaking Down Task...", description: `Generating sub-tasks for "${taskToBreakDown.title}".` });
+    try {
+      const input: ExtractTasksFromChatInput = {
+        message: `Break down the task: ${taskToBreakDown.title}. Description: ${taskToBreakDown.description || ''}`,
+        requestedDetailLevel: 'detailed',
+        contextTaskTitle: taskToBreakDown.title,
+        contextTaskDescription: taskToBreakDown.description || undefined,
+      };
+      const result = await extractTasksFromChat(input);
+      
+      let finalUpdatedTasks: DisplayTask[] = extractedTasks;
+
+      if (result.tasks && result.tasks.length > 0) {
+        const assignUniqueIdsToBranch = (tasks: any[], parentPathId: string): DisplayTask[] => 
+            tasks.map((task, index) => sanitizeTaskForInternalState({ 
+                ...task, 
+                id: `${parentPathId}-subgen-${index}-${Math.random().toString(16).slice(2,6)}`,
+                subtasks: task.subtasks ? assignUniqueIdsToBranch(task.subtasks, `${parentPathId}-subgen-${index}`) : null 
+            }));
+        const newSubTasks = assignUniqueIdsToBranch(result.tasks, taskToBreakDown.id);
+
+        const updateTasksRecursivelyImmutable = (
+            nodes: DisplayTask[],
+            targetParentId: string,
+            newSubTasksToAdd: DisplayTask[]
+        ): DisplayTask[] => {
+            return nodes.map(node => {
+                if (node.id === targetParentId) {
+                    const existingSubtasks = node.subtasks ? [...node.subtasks] : [];
+                    return sanitizeTaskForInternalState({
+                        ...node,
+                        subtasks: [...existingSubtasks, ...newSubTasksToAdd]
+                    });
+                }
+                if (node.subtasks && node.subtasks.length > 0) {
+                    const updatedSubtasks = updateTasksRecursivelyImmutable(node.subtasks, targetParentId, newSubTasksToAdd);
+                    if (updatedSubtasks !== node.subtasks) { 
+                        return sanitizeTaskForInternalState({ ...node, subtasks: updatedSubtasks });
+                    }
+                }
+                return node; 
+            });
+        };
+        
+        finalUpdatedTasks = updateTasksRecursivelyImmutable(extractedTasks, taskToBreakDown.id, newSubTasks);
+        toast({ title: "Sub-tasks Added", description: `${newSubTasks.length} sub-tasks added under "${taskToBreakDown.title}".` });
+      } else {
+        toast({ title: "No Sub-tasks Generated", description: `AI didn't find specific sub-tasks for "${taskToBreakDown.title}".` });
+      }
+      
+      setExtractedTasks(finalUpdatedTasks);
+      if(activePlanningSessionId){
+          updateActivePlanningSession({ inputText: inputText, extractedTasks: finalUpdatedTasks.map(sanitizeTaskForFirestoreUtil) });
+      }
+
+    } catch (error) {
+      console.error("Error breaking down task:", error);
+      toast({ title: "AI Error", description: "Could not break down task.", variant: "destructive" });
+    } finally {
+      setIsProcessingSubtasks(false);
+      setTaskForSubtaskGenerationId(null);
+    }
+  };
+
+  const handleGenerateBriefsForSelectedTasks = async () => {
+    if (selectedTaskIds.size === 0) {
+      toast({ title: "No Tasks Selected", description: "Please select tasks to generate briefs for.", variant: "destructive"});
+      return;
+    }
+
+    setIsProcessingBatchBriefs(true);
+    toast({ title: "Generating Briefs...", description: `AI is preparing research briefs for ${selectedTaskIds.size} task(s).` });
+
+    let tempExtractedTasks = JSON.parse(JSON.stringify(extractedTasks)) as DisplayTask[];
+    
+    const briefPromises = Array.from(selectedTaskIds).map(async (taskId) => {
+        const taskToUpdate = findTaskByIdRecursive(tempExtractedTasks, taskId);
+        if (taskToUpdate) {
+            try {
+                const briefInput: GenerateResearchBriefInput = {
+                    taskTitle: taskToUpdate.title,
+                    taskDescription: taskToUpdate.description || undefined,
+                };
+                const briefResult = await generateResearchBrief(briefInput);
+                return { taskId, brief: briefResult.researchBrief };
+            } catch (error) {
+                console.error(`Error generating brief for task ${taskToUpdate.title}:`, error);
+                toast({ title: "Brief Generation Error", description: `Could not generate brief for "${taskToUpdate.title}".`, variant: "destructive" });
+                return { taskId, brief: null };
+            }
+        }
+        return null;
+    });
+
+    const results = await Promise.all(briefPromises);
+    let updatedTasksCount = 0;
+
+    results.forEach(result => {
+        if (result && result.brief) {
+            const applyBriefToTaskInArray = (nodes: DisplayTask[], idToUpdate: string, brief: string): DisplayTask[] => {
+                return nodes.map(node => {
+                    if (node.id === idToUpdate) {
+                        return sanitizeTaskForInternalState({ ...node, researchBrief: brief });
+                    }
+                    if (node.subtasks) {
+                        return { ...node, subtasks: applyBriefToTaskInArray(node.subtasks, idToUpdate, brief) };
+                    }
+                    return node;
+                });
+            };
+            tempExtractedTasks = applyBriefToTaskInArray(tempExtractedTasks, result.taskId, result.brief);
+            updatedTasksCount++;
+        }
+    });
+    
+    setExtractedTasks(tempExtractedTasks); 
+    if(activePlanningSessionId) {
+        updateActivePlanningSession({ inputText: inputText, extractedTasks: tempExtractedTasks.map(sanitizeTaskForFirestoreUtil) });
+    }
+
+    setIsProcessingBatchBriefs(false);
+    if (updatedTasksCount > 0) {
+      toast({ title: "Briefs Generated", description: `Research briefs generated for ${updatedTasksCount} task(s).` });
+    } else if (selectedTaskIds.size > 0) { 
+      toast({ title: "No Briefs Generated", description: "Could not generate briefs for the selected tasks.", variant: "destructive" });
+    }
+  };
+
+
+  const openDeleteConfirmDialog = (task: DisplayTask) => {
+    setTaskToDelete(task);
+    setIsDeleteConfirmOpen(true);
+  };
+
+  const confirmDeleteTask = () => {
+    if (!taskToDelete) return;
+
+    let newExtractedTasks = [...extractedTasks];
+    const idsToRemove = new Set<string>();
+
+    function collectIdsToRemove(task: DisplayTask | null) {
+        if (!task) return;
+        idsToRemove.add(task.id);
+        task.subtasks?.forEach(sub => collectIdsToRemove(sub));
+    }
+    
+    const actualTaskObjectToDelete = findTaskByIdRecursive(newExtractedTasks, taskToDelete.id);
+    collectIdsToRemove(actualTaskObjectToDelete);
+
+
+    function filterOutRemovedTasks(nodes: DisplayTask[]): DisplayTask[] {
+        return nodes.filter(node => !idsToRemove.has(node.id)).map(node => {
+            if (node.subtasks) {
+                const newSubtasks = filterOutRemovedTasks(node.subtasks);
+                if (newSubtasks.length !== node.subtasks.length || !newSubtasks.every((sub, i) => sub.id === node.subtasks![i].id)) { 
+                    return sanitizeTaskForInternalState({ ...node, subtasks: newSubtasks });
+                }
+            }
+            return node;
+        });
+    }
+
+    newExtractedTasks = filterOutRemovedTasks(newExtractedTasks);
+    
+    setExtractedTasks(newExtractedTasks);
+
+    setSelectedTaskIds(prev => {
+      const newSelected = new Set(prev);
+      idsToRemove.forEach(id => newSelected.delete(id));
+      return newSelected;
+    });
+
+    if (activePlanningSessionId) {
+      updateActivePlanningSession({ inputText, extractedTasks: newExtractedTasks.map(sanitizeTaskForFirestoreUtil) });
+    }
+
+    toast({ title: "Task Deleted", description: `"${taskToDelete.title}" and its subtasks have been removed.` });
+    setIsDeleteConfirmOpen(false);
+    setTaskToDelete(null);
+  };
+  
+  const openSimplifyConfirmDialog = (task: DisplayTask) => {
+    setTaskToSimplify(task);
+    setIsSimplifyConfirmOpen(true);
+  };
+
+  const confirmSimplifyTask = async () => {
+    if (!taskToSimplify) return;
+
+    setIsProcessingSimplify(true);
+    setTaskForSubtaskGenerationId(taskToSimplify.id); 
+    toast({ title: "AI Simplifying Task...", description: `Processing "${taskToSimplify.title}".` });
+
+    const mapToAISchema = (displayTask: DisplayTask): any => {
+        const { id, addedToProjectId, addedToProjectName, firestoreTaskId, researchBrief, ...aiTask } = displayTask;
+        return {
+            ...aiTask,
+            title: displayTask.title || "Untitled",
+            description: displayTask.description || undefined,
+            priority: displayTask.priority || 'medium',
+            dueAt: displayTask.dueAt || undefined,
+            subtasks: displayTask.subtasks?.map(mapToAISchema) || undefined
+        };
+    };
+
+    try {
+        const input: SimplifyTaskBranchInput = {
+            taskToSimplify: mapToAISchema(taskToSimplify),
+            requestedComplexity: 'low', 
+        };
+        const result = await simplifyTaskBranch(input);
+        
+        let finalUpdatedTasks: DisplayTask[] = extractedTasks;
+
+        if (result.simplifiedTask) {
+            const assignUniqueIdsToSimplifiedBranch = (aiTask: any, parentPathId: string): DisplayTask => 
+                sanitizeTaskForInternalState({
+                    ...aiTask,
+                    id: `${parentPathId}-simpl-${Math.random().toString(16).slice(2,6)}`,
+                    researchBrief: taskToSimplify.researchBrief, 
+                    subtasks: aiTask.subtasks?.map((sub: any) => assignUniqueIdsToSimplifiedBranch(sub, `${parentPathId}-simpl-${Math.random().toString(16).slice(2,6)}`)) || null
+                });
+            
+            const newSimplifiedBranchRoot = assignUniqueIdsToSimplifiedBranch(result.simplifiedTask, `task-${Date.now()}`);
+
+            const replaceTaskInTree = (nodes: DisplayTask[], taskToReplaceId: string, replacementNode: DisplayTask): DisplayTask[] => {
+                return nodes.map(node => {
+                    if (node.id === taskToReplaceId) {
+                        return replacementNode; 
+                    }
+                    if (node.subtasks) {
+                        const updatedSubtasks = replaceTaskInTree(node.subtasks, taskToReplaceId, replacementNode);
+                        if (updatedSubtasks !== node.subtasks) {
+                            return sanitizeTaskForInternalState({ ...node, subtasks: updatedSubtasks });
+                        }
+                    }
+                    return node;
+                }).filter(node => node !== null) as DisplayTask[]; 
+            };
+            
+            finalUpdatedTasks = replaceTaskInTree(extractedTasks, taskToSimplify.id, newSimplifiedBranchRoot);
+            toast({ title: "Task Simplified", description: result.aiSummaryMessage || `"${taskToSimplify.title}" has been simplified.` });
+        } else {
+            toast({ title: "Simplification Failed", description: "AI did not return a simplified task.", variant: "destructive" });
+        }
+        
+        setExtractedTasks(finalUpdatedTasks);
+        if (activePlanningSessionId) {
+            updateActivePlanningSession({ inputText: inputText, extractedTasks: finalUpdatedTasks.map(sanitizeTaskForFirestoreUtil) });
+        }
+        
+        setSelectedTaskIds(prev => {
+            const newSet = new Set(prev);
+            if (prev.has(taskToSimplify.id)) { 
+                newSet.delete(taskToSimplify.id); 
+            }
+            return newSet;
+        });
+
+    } catch (error) {
+        console.error("Error simplifying task:", error);
+        toast({ title: "AI Error", description: "Could not simplify task.", variant: "destructive" });
+    } finally {
+        setIsProcessingSimplify(false);
+        setTaskForSubtaskGenerationId(null);
+        setIsSimplifyConfirmOpen(false);
+        setTaskToSimplify(null);
+    }
+  };
+
+  const handleOpenSetDueDateDialog = () => {
+    if (selectedTaskIds.size === 0) {
+      toast({ title: "No Tasks Selected", description: "Please select tasks to set a due date.", variant: "destructive" });
+      return;
+    }
+    setIsSetDueDateDialogOpen(true);
+  };
+
+  const handleConfirmSetDueDate = (date: Date | undefined) => {
+    const newDueDateISO = date ? date.toISOString() : null;
+
+    const updateDueDatesRecursively = (nodes: DisplayTask[], idsToUpdate: Set<string>): DisplayTask[] => {
+      return nodes.map(node => {
+        let updatedNode = { ...node };
+        let shouldUpdateChildren = false;
+
+        if (idsToUpdate.has(node.id)) {
+          updatedNode.dueAt = newDueDateISO;
+          shouldUpdateChildren = true; 
+        }
+
+        if (node.subtasks) {
+          
+          if (shouldUpdateChildren) {
+             const updateAllDescendants = (childNodes: DisplayTask[]): DisplayTask[] => 
+                childNodes.map(child => sanitizeTaskForInternalState({
+                  ...child,
+                  dueAt: newDueDateISO,
+                  subtasks: child.subtasks ? updateAllDescendants(child.subtasks) : null
+                }));
+             updatedNode.subtasks = updateAllDescendants(node.subtasks);
+          } else {
+            
+            updatedNode.subtasks = updateDueDatesRecursively(node.subtasks, idsToUpdate);
+          }
+        }
+        return sanitizeTaskForInternalState(updatedNode);
+      });
+    };
+
+    const newExtractedTasks = updateDueDatesRecursively(extractedTasks, selectedTaskIds);
+    setExtractedTasks(newExtractedTasks);
+    if (activePlanningSessionId) {
+      updateActivePlanningSession({ inputText, extractedTasks: newExtractedTasks.map(sanitizeTaskForFirestoreUtil) });
+    }
+    toast({ title: "Due Dates Updated", description: `Due dates set for selected task(s) and their subtasks.` });
+    setIsSetDueDateDialogOpen(false);
+  };
+
+  // Title Editing Handlers
+  const handleEditTitleClick = () => {
+    if (activePlanningSessionId) {
+      setEditableTitle(getActivePlanningSession()?.title || "New Plan");
+      setIsEditingTitle(true);
+    }
+  };
+
+  const handleSavePlanTitle = async () => {
+    if (!activePlanningSessionId || !editableTitle.trim()) {
+      toast({ title: "Invalid Title", description: "Plan title cannot be empty.", variant: "destructive"});
+      // Optionally revert editableTitle to currentSessionTitle or keep it for further editing
+      setEditableTitle(getActivePlanningSession()?.title || "New Plan"); // Revert
+      return;
+    }
+    if (editableTitle.trim() === getActivePlanningSession()?.title) {
+      setIsEditingTitle(false); // No change, just exit editing mode
+      return;
+    }
+    try {
+      await updatePlanningSessionTitle(activePlanningSessionId, editableTitle.trim());
+      toast({ title: "Plan Renamed", description: `Plan successfully renamed to "${editableTitle.trim()}".` });
+      setIsEditingTitle(false);
+      // The useEffect listening to activePlanningSessionId will update currentSessionTitle if context state changes
+      // Or, we can directly update the local `editableTitle` used for display if the session object itself in context is updated
+    } catch (error) {
+      console.error("Error renaming plan:", error);
+      toast({ title: "Rename Failed", description: "Could not rename the plan.", variant: "destructive" });
+    }
+  };
+
+  const handleCancelEditTitle = () => {
+    setEditableTitle(getActivePlanningSession()?.title || "New Plan");
+    setIsEditingTitle(false);
+  };
+  
+  const handleMoveToFolder = (folderId: string | null) => {
+    if (!activePlanningSessionId) return;
+    updatePlanningSession(activePlanningSessionId, { folderId });
+    toast({ title: 'Plan Moved', description: `Plan has been moved successfully.` });
+  };
+  
+  const renderFolderMenuItems = (
+      folderList: (Folder & { children: Folder[] })[],
+      currentLevel = 0,
+      maxDepth = 2
+    ) => {
+      return folderList.map(folder => (
+          <DropdownMenuSub key={folder.id}>
+              <DropdownMenuSubTrigger disabled={currentLevel >= maxDepth}>
+                  <FolderIcon className="mr-2 h-4 w-4" />
+                  <span>{folder.name}</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuPortal>
+                  <DropdownMenuSubContent>
+                      <DropdownMenuItem onClick={() => handleMoveToFolder(folder.id)}>
+                          <FolderIcon className="mr-2 h-4 w-4" />
+                          <span>Move to "{folder.name}"</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      {folder.children && folder.children.length > 0 && renderFolderMenuItems(folder.children, currentLevel + 1, maxDepth)}
+                      {folder.children.length === 0 && <DropdownMenuItem disabled>No subfolders</DropdownMenuItem>}
+                  </DropdownMenuSubContent>
+              </DropdownMenuPortal>
+          </DropdownMenuSub>
+      ));
+  };
+  
+  const folderStructure = useMemo(() => {
+    const folderMap: Map<string, Folder & { children: Folder[] }> = new Map(
+      folders.map(f => [f.id, { ...f, children: [] }])
+    );
+    const rootFolders: (Folder & { children: Folder[] })[] = [];
+
+    folders.forEach(f => {
+        const folderWithChildren = folderMap.get(f.id)!;
+        if (f.parentId && folderMap.has(f.parentId)) {
+            folderMap.get(f.parentId)!.children.push(folderWithChildren);
+        } else {
+            rootFolders.push(folderWithChildren);
+        }
+    });
+    return rootFolders;
+  }, [folders]);
+
+  const showInputSnippet = !isInputAreaVisible && extractedTasks.length > 0;
+  const anyProcessing = isGeneratingInitialPlan || isProcessingSubtasks || isProcessingBatchBriefs || isProcessingSimplify;
+
+  return (
+    <>
+      <div className="flex flex-col h-full">
+        <div className="p-4 border-b border-border">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div className="flex items-center gap-2 flex-grow min-w-0"> {/* Ensure this container can shrink */}
+              <Brain className="mr-0 h-6 w-6 text-primary flex-shrink-0" />
+              {isEditingTitle && activePlanningSessionId ? (
+                <Input
+                  type="text"
+                  value={editableTitle}
+                  onChange={(e) => setEditableTitle(e.target.value)}
+                  onBlur={handleSavePlanTitle}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') { e.preventDefault(); handleSavePlanTitle(); }
+                    if (e.key === 'Escape') handleCancelEditTitle();
+                  }}
+                  className="text-xl font-semibold font-headline h-9 flex-grow" // flex-grow here
+                  autoFocus
+                />
+              ) : (
+                <h2
+                  className="text-xl font-semibold font-headline truncate cursor-pointer hover:text-primary/80 flex-grow" // flex-grow for the h2
+                  onClick={activePlanningSessionId ? handleEditTitleClick : undefined}
+                  title={currentSessionTitle} 
+                >
+                  {truncateTitle(currentSessionTitle, 40)}
+                </h2>
+              )}
+              {!isEditingTitle && activePlanningSessionId && (
+                <Button variant="ghost" size="icon" onClick={handleEditTitleClick} className="h-8 w-8 flex-shrink-0">
+                  <Edit2 size={16} />
+                </Button>
+              )}
+            </div>
+            <div className="flex items-center gap-2 flex-wrap flex-shrink-0"> {/* flex-shrink-0 for this group */}
+               <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                   <Button variant="outline" size="sm" disabled={!activePlanningSessionId}>
+                        <FolderIcon className="mr-2 h-4 w-4" /> Move to...
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                    {renderFolderMenuItems(folderStructure)}
+                    {folders.length > 0 && <DropdownMenuSeparator/>}
+                    <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}>
+                        <FolderOpen className="mr-2 h-4 w-4" />
+                         Move to Root
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button onClick={handleNewPlan} variant="outline" size="sm" disabled={anyProcessing}>
+                <PlusCircle className="mr-2 h-4 w-4"/> New Plan
+              </Button>
+              {(activePlanningSessionId && extractedTasks.length > 0 && !isInputAreaVisible) && (
+                 <Button onClick={() => setIsInputAreaVisible(true)} variant="outline" size="sm" disabled={anyProcessing}>
+                    <Edit2 className="mr-2 h-4 w-4"/> Edit Input
+                </Button>
+              )}
+            </div>
+          </div>
+          
+          {showInputSnippet && (
+            <div className="mt-4 p-3 rounded-md bg-muted/50 border border-dashed">
+              <p className="text-sm text-muted-foreground truncate">
+                <span className="font-semibold text-foreground">Original Input:</span> {getActivePlanningSession()?.inputText}
+              </p>
+              <Button variant="link" className="p-0 h-auto text-xs" onClick={() => setIsFullTextViewerOpen(true)}>View Full Input</Button>
+            </div>
+          )}
+
+
+          {isInputAreaVisible && (
+            <div className="mt-4 space-y-3">
+                <Alert className="border-primary/30 bg-primary/5">
+                  <Info className="h-4 w-4" />
+                  <AlertTitle>Start Your Plan</AlertTitle>
+                  <AlertDescription>
+                    Paste your meeting notes, project brief, or any text to have AI structure it into a plan. You can also paste anywhere in the app with <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono text-xs">Ctrl+V</kbd>.
+                  </AlertDescription>
+                </Alert>
+                <div className="animated-gradient-border-wrapper">
+                    <Textarea
+                        placeholder="Paste your notes, ideas, or a block of text here... The AI will break it down into actionable tasks."
+                        value={inputText}
+                        onChange={(e) => setInputText(e.target.value)}
+                        rows={6}
+                        className="resize-none !border-none !ring-0 !shadow-none !ring-offset-0"
+                        disabled={anyProcessing}
+                    />
+                </div>
+              <div className="flex gap-2">
+                <Button onClick={handleGeneratePlan} disabled={anyProcessing || !inputText.trim()} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                  {isGeneratingInitialPlan ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                  {activePlanningSessionId && extractedTasks.length > 0 ? "Update Plan" : "Generate Plan"}
+                </Button>
+                {(activePlanningSessionId && extractedTasks.length > 0 && !isGeneratingInitialPlan && isInputAreaVisible) && (
+                    <Button variant="outline" onClick={() => setIsInputAreaVisible(false)} disabled={anyProcessing}>
+                       <X className="mr-2 h-4 w-4" /> Cancel Edit
+                    </Button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {(isGeneratingInitialPlan && extractedTasks.length === 0) && (
+          <div className="flex flex-col items-center justify-center text-muted-foreground p-10 flex-1">
+            <Loader2 size={48} className="animate-spin mb-4 text-primary" />
+            <p className="text-lg font-medium">
+                {isGeneratingInitialPlan ? "AI is crafting your plan..."
+                : "Processing..."}
+            </p>
+          </div>
+        )}
+        
+        {(!isGeneratingInitialPlan) && extractedTasks.length > 0 && (
+           <ResizablePanelGroup
+            direction="horizontal"
+            className="flex-1 flex min-h-0" 
+          >
+            <ResizablePanel defaultSize={50} minSize={30} className="flex flex-col min-h-0">
+              <div className="p-4 border-b border-border">
+                <div className="flex flex-col sm:flex-row justify-between items-center gap-2">
+                    <div className="flex items-center space-x-2">
+                        <Checkbox
+                            id="select-all-plan-tasks"
+                            checked={areAllTasksSelected}
+                            onCheckedChange={(checked) => handleSelectAllTasks(Boolean(checked))}
+                            aria-label="Select all tasks in the plan"
+                            disabled={anyProcessing}
+                        />
+                        <Label htmlFor="select-all-plan-tasks" className="text-sm font-medium">
+                            {areAllTasksSelected ? "Deselect All" : "Select All"} ({countAllTasksRecursive(extractedTasks)})
+                        </Label>
+                    </div>
+                  <div className="flex flex-wrap gap-2 items-center">
+                    {selectedTaskIds.size > 0 && (
+                        <>
+                           <div className="text-xs text-muted-foreground p-2 rounded-md bg-accent hidden lg:flex items-center">
+                              <Info className="inline h-3 w-3 mr-1.5" />
+                              Hint: Use <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono">Ctrl+C</kbd> to copy.
+                            </div>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button size="sm" variant="outline" disabled={anyProcessing || selectedTaskIds.size === 0}>
+                                  {isProcessingBatchBriefs ? <Loader2 className="mr-1 h-4 w-4 animate-spin"/> : <Sparkles size={14} className="mr-1"/>} 
+                                  Briefs ({selectedTaskIds.size})
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle className="flex items-center"><AlertTriangle className="mr-2 h-5 w-5 text-yellow-500"/>Confirm Action</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  Generating research briefs for {selectedTaskIds.size} task(s) may consume more AI credits. Are you sure you want to proceed?
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={handleGenerateBriefsForSelectedTasks} className="bg-primary hover:bg-primary/80" disabled={isProcessingBatchBriefs}>
+                                    {isProcessingBatchBriefs ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+                                    Proceed
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                          <Button onClick={handleOpenSetDueDateDialog} size="sm" variant="outline" disabled={anyProcessing || selectedTaskIds.size === 0}>
+                            <CalendarDays size={14} className="mr-1"/> Set Due Date
+                          </Button>
+                        </>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <ScrollArea className="flex-1">
+                <div className="p-4">
+                  {extractedTasks.map(task => (
+                    <HierarchicalTaskItem
+                      key={task.id}
+                      task={task}
+                      isSelected={selectedTaskIds.has(task.id)}
+                      isIndeterminate={getTaskCheckboxState(task, selectedTaskIds, extractedTasks) === 'indeterminate'}
+                      onToggleSelection={handleToggleSelection}
+                      currentSelectedIds={selectedTaskIds}
+                      allDisplayTasks={extractedTasks}
+                      onBreakDown={handleBreakDownTask}
+                      onViewDetails={handleViewDetails}
+                      onDeleteTask={openDeleteConfirmDialog}
+                      onSimplifyTask={openSimplifyConfirmDialog}
+                      getCheckboxState={getTaskCheckboxState}
+                      isProcessingSubtasksGlobal={isProcessingSubtasks || isProcessingSimplify}
+                      taskForSubtaskGenerationId={taskForSubtaskGenerationId}
+                    />
+                  ))}
+                </div>
+              </ScrollArea>
+              
+            </ResizablePanel>
+            <ResizableHandle withHandle />
+            <ResizablePanel defaultSize={50} minSize={30} className="flex flex-col min-h-0">
+              <div className="p-4 border-b border-border">
+                 <h3 className="text-md font-semibold flex items-center"><Brain className="mr-2 h-5 w-5 text-muted-foreground"/> Mind Map View</h3>
+              </div>
+              <ScrollArea className="flex-1">
+                <div className="p-4">
+                  <MindMapDisplay 
+                    tasks={extractedTasks} 
+                    onBreakDown={handleBreakDownTask}
+                    onViewDetails={handleViewDetails}
+                    onDeleteTask={openDeleteConfirmDialog}
+                    onSimplifyTask={openSimplifyConfirmDialog}
+                    isProcessingSubtasksGlobal={isProcessingSubtasks || isProcessingSimplify}
+                    taskForSubtaskGenerationId={taskForSubtaskGenerationId}
+                  />
+                </div>
+              </ScrollArea>
+            </ResizablePanel>
+          </ResizablePanelGroup>
+        )}
+        
+        {(!isGeneratingInitialPlan && !isProcessingSubtasks && !isProcessingBatchBriefs) && extractedTasks.length === 0 && (activePlanningSessionId || inputText) && !isInputAreaVisible && (
+             <div className="flex flex-col items-center justify-center text-muted-foreground p-10 flex-1">
+                <ListTree size={48} className="opacity-50 mb-4" />
+                <p className="text-lg font-medium">No tasks extracted for this plan.</p>
+                <p className="text-sm">Try generating or updating the plan with more specific input, or edit the input above.</p>
+            </div>
+        )}
+      </div>
+
+      <TaskDetailDialog
+        isOpen={isTaskDetailDialogVisible}
+        onClose={() => setIsTaskDetailDialogVisible(false)}
+        task={taskForDetailView}
+        onSave={handleSaveTaskDetails}
+      />
+
+      <AlertDialog open={isDeleteConfirmOpen} onOpenChange={setIsDeleteConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete the task "{taskToDelete?.title}" and all its subtasks? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setTaskToDelete(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDeleteTask} className="bg-destructive hover:bg-destructive/90 text-destructive-foreground">Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={isSimplifyConfirmOpen} onOpenChange={setIsSimplifyConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center"><AlertTriangle className="mr-2 h-5 w-5 text-yellow-500"/>Confirm AI Simplification</AlertDialogTitle>
+            <AlertDialogDescription>
+              Simplifying the task "{taskToSimplify?.title}" will use AI to restructure it and its subtasks. This may consume AI credits. Proceed?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setTaskToSimplify(null)}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmSimplifyTask} className="bg-primary hover:bg-primary/80" disabled={isProcessingSimplify}>
+                {isProcessingSimplify ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+                Simplify with AI
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <SetDueDateDialog
+        isOpen={isSetDueDateDialogOpen}
+        onClose={() => setIsSetDueDateDialogOpen(false)}
+        onConfirm={handleConfirmSetDueDate}
+      />
+
+      <Dialog open={isFullTextViewerOpen} onOpenChange={setIsFullTextViewerOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Full Input Text</DialogTitle>
+            <DialogDescription>
+              The complete original text used to generate this plan.
+            </DialogDescription>
+          </DialogHeader>
+          <ScrollArea className="max-h-[70vh] my-4 rounded-md border p-4">
+            <pre className="text-sm whitespace-pre-wrap font-sans">{getActivePlanningSession()?.inputText}</pre>
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

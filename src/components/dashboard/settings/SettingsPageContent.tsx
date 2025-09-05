@@ -1,0 +1,466 @@
+// src/components/dashboard/settings/SettingsPageContent.tsx
+"use client";
+
+import React, { useState, useEffect, useMemo } from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
+import { useAuth } from '@/contexts/AuthContext';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon } from 'lucide-react';
+import { useIntegrations } from '@/contexts/IntegrationsContext';
+import { useToast } from '@/hooks/use-toast';
+import { generateFirefliesWebhookToken } from '@/lib/firebase/firestore';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getFirebaseServices } from '@/lib/firebase/config';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { formatDistanceToNow } from 'date-fns';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
+
+
+interface RecentMeeting {
+    name: string; // "conferenceRecords/..."
+    displayName: string;
+    startTime: string;
+}
+
+const AVATAR_STYLES = [
+  'adventurer', 'adventurer-neutral', 'avataaars', 'big-ears', 'big-smile', 
+  'bottts', 'croodles', 'fun-emoji', 'icons', 'identicon', 'initials', 
+  'lorelei', 'micah', 'miniavs', 'open-peeps', 'personas', 'pixel-art', 
+  'shapes', 'thumbs'
+];
+
+
+export default function SettingsPageContent() {
+  const { user, loading: authLoading, updateUserProfile } = useAuth();
+  const {
+    isGoogleTasksConnected,
+    isLoadingGoogleConnection,
+    connectGoogleTasks,
+    disconnectGoogleTasks,
+    isTrelloConnected,
+    isLoadingTrelloConnection,
+    connectTrello,
+    disconnectTrello,
+  } = useIntegrations();
+  const { toast } = useToast();
+
+  const [displayName, setDisplayName] = useState('');
+  const [workspaceName, setWorkspaceName] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [isSavingWorkspace, setIsSavingWorkspace] = useState(false);
+  const [firefliesToken, setFirefliesToken] = useState<string | null>(null);
+  const [isGeneratingToken, setIsGeneratingToken] = useState(false);
+  const [hasCopied, setHasCopied] = useState(false);
+  
+  const [isAvatarDialogOpen, setIsAvatarDialogOpen] = useState(false);
+  const [selectedAvatarUrl, setSelectedAvatarUrl] = useState('');
+  const [customAvatarUrl, setCustomAvatarUrl] = useState('');
+  const randomSeed = useMemo(() => user?.uid || Math.random().toString(36).substring(7), [user]);
+
+
+  useEffect(() => {
+    if (user) {
+      setDisplayName(user.displayName || '');
+      setWorkspaceName(user.workspace?.name || `${user.displayName}'s Workspace`);
+      setFirefliesToken(user.firefliesWebhookToken || null);
+      setSelectedAvatarUrl(user.photoURL || '');
+    }
+  }, [user]);
+
+  const handleProfileSave = async () => {
+    if (!displayName.trim()) {
+      toast({ title: 'Invalid Name', description: 'Display name cannot be empty.', variant: 'destructive' });
+      return;
+    }
+    if (displayName === user?.displayName) {
+        toast({ title: 'No Changes', description: 'Your display name is already up to date.'});
+        return;
+    }
+
+    setIsSaving(true);
+    try {
+      await updateUserProfile({ displayName });
+      toast({ title: 'Profile Updated', description: 'Your display name has been saved.' });
+    } catch (error) {
+      console.error("Failed to save profile:", error);
+      toast({ title: 'Error', description: 'Could not save your profile changes.', variant: 'destructive' });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+  
+  const handleWorkspaceSave = async () => {
+    if (!workspaceName.trim()) {
+        toast({ title: 'Invalid Workspace Name', description: 'Workspace name cannot be empty.', variant: 'destructive' });
+        return;
+    }
+    if (workspaceName === user?.workspace?.name) {
+        toast({ title: 'No Changes', description: 'The workspace name is already up to date.'});
+        return;
+    }
+    setIsSavingWorkspace(true);
+    try {
+        await updateUserProfile({ workspace: { name: workspaceName.trim() } });
+        toast({ title: 'Workspace Updated', description: 'Your workspace name has been saved.' });
+    } catch (error) {
+        console.error("Failed to save workspace:", error);
+        toast({ title: 'Error', description: 'Could not save your workspace changes.', variant: 'destructive' });
+    } finally {
+        setIsSavingWorkspace(false);
+    }
+  };
+
+  const handleGenerateWebhook = async () => {
+    if (!user) return;
+    setIsGeneratingToken(true);
+    try {
+        const newToken = await generateFirefliesWebhookToken(user.uid);
+        setFirefliesToken(newToken);
+        toast({ title: "Webhook URL Generated", description: "Your new webhook URL is ready to be used." });
+    } catch (error) {
+        toast({ title: "Error", description: "Could not generate a new webhook URL.", variant: "destructive" });
+    } finally {
+        setIsGeneratingToken(false);
+    }
+  };
+
+  const handleCopyWebhook = () => {
+      if (!webhookUrl) return;
+      navigator.clipboard.writeText(webhookUrl).then(() => {
+          setHasCopied(true);
+          setTimeout(() => setHasCopied(false), 2000);
+          toast({ title: "Copied!", description: "Webhook URL copied to clipboard." });
+      });
+  };
+
+  const getInitials = (name: string | null | undefined) => {
+    if (!name) return 'U';
+    return name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
+  };
+  
+  const webhookUrl = firefliesToken ? `https://taskwise.ai/firefliesWebhook?token=${firefliesToken}` : "";
+
+
+  const handleSaveAvatar = async () => {
+    if (!selectedAvatarUrl) {
+        toast({ title: "No Avatar Selected", variant: "destructive"});
+        return;
+    }
+    setIsSaving(true);
+    try {
+        await updateUserProfile({ photoURL: selectedAvatarUrl });
+        toast({ title: "Avatar Updated!"});
+        setIsAvatarDialogOpen(false);
+    } catch (error) {
+        console.error("Failed to save avatar:", error);
+        toast({ title: 'Error', description: 'Could not save your new avatar.', variant: 'destructive' });
+    } finally {
+        setIsSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="space-y-8 max-w-4xl mx-auto">
+        <h1 className="text-3xl font-bold font-headline text-foreground">Settings</h1>
+        
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+          <div className="lg:col-span-2 space-y-8">
+              {/* Workspace Settings */}
+              <Card className="shadow-lg rounded-xl">
+                  <CardHeader>
+                      <div className="flex items-center gap-3">
+                          <Building className="h-6 w-6 text-muted-foreground" />
+                          <CardTitle className="font-headline text-xl">Workspace</CardTitle>
+                      </div>
+                    <CardDescription>Manage your workspace settings and team members.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                      <div>
+                          <Label htmlFor="workspaceName">Workspace Name</Label>
+                          <Input 
+                              id="workspaceName" 
+                              value={workspaceName}
+                              onChange={(e) => setWorkspaceName(e.target.value)}
+                              className="mt-1" 
+                              disabled={isSavingWorkspace}
+                          />
+                      </div>
+                       <Button onClick={handleWorkspaceSave} disabled={isSavingWorkspace || workspaceName === user?.workspace?.name}>
+                          {isSavingWorkspace && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                          Save Workspace
+                      </Button>
+                  </CardContent>
+              </Card>
+              {/* Team Settings */}
+               <Card className="shadow-lg rounded-xl">
+                  <CardHeader>
+                      <div className="flex items-center gap-3">
+                          <Users className="h-6 w-6 text-muted-foreground" />
+                          <CardTitle className="font-headline text-xl">Team Members</CardTitle>
+                      </div>
+                    <CardDescription>Invite and manage your team.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                      <div className="space-y-4">
+                          <h4 className="font-medium">Invite a new member</h4>
+                          <div className="flex items-center gap-2">
+                              <Input type="email" placeholder="teammate@example.com" />
+                               <Button>
+                                  <Send className="mr-2 h-4 w-4" />
+                                  Send Invite
+                              </Button>
+                          </div>
+                      </div>
+                      <div className="space-y-3">
+                          <h4 className="font-medium">Current Members</h4>
+                          <div className="flex items-center justify-between p-3 rounded-md border">
+                              <div className="flex items-center gap-3">
+                                 <Avatar className="h-8 w-8">
+                                   <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || "User"} data-ai-hint="profile user"/>
+                                   <AvatarFallback>{getInitials(user?.displayName)}</AvatarFallback>
+                                 </Avatar>
+                                 <div>
+                                     <p className="font-semibold text-sm">{user?.displayName}</p>
+                                     <p className="text-xs text-muted-foreground">{user?.email}</p>
+                                 </div>
+                              </div>
+                              <span className="text-xs font-medium text-muted-foreground bg-secondary px-2 py-1 rounded-md">Owner</span>
+                          </div>
+                      </div>
+                  </CardContent>
+              </Card>
+          </div>
+
+          <div className="lg:col-span-1 space-y-8">
+              {/* Profile Settings */}
+              <Card className="shadow-lg rounded-xl">
+                  <CardHeader>
+                  <CardTitle className="font-headline text-xl">My Profile</CardTitle>
+                  <CardDescription>Update your personal information.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                  <div className="flex items-center space-x-4">
+                      <Avatar className="h-16 w-16">
+                      <AvatarImage src={user?.photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${user?.displayName || user?.email}`} alt={user?.displayName || "User Avatar"} data-ai-hint="profile user"/>
+                      <AvatarFallback className="text-xl">{getInitials(user?.displayName)}</AvatarFallback>
+                      </Avatar>
+                      <Button variant="outline" size="sm" onClick={() => setIsAvatarDialogOpen(true)}>Change</Button>
+                  </div>
+                  <div>
+                      <Label htmlFor="displayName">Display Name</Label>
+                      <Input 
+                          id="displayName" 
+                          value={displayName}
+                          onChange={(e) => setDisplayName(e.target.value)}
+                          className="mt-1" 
+                          disabled={isSaving || authLoading}
+                      />
+                  </div>
+                  <div>
+                      <Label htmlFor="email">Email Address</Label>
+                      <Input id="email" type="email" defaultValue={user?.email || ''} disabled className="mt-1 bg-muted/50 cursor-not-allowed" />
+                  </div>
+                  <Button onClick={handleProfileSave} disabled={isSaving || authLoading || displayName === user?.displayName} className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
+                      {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      Save Profile
+                  </Button>
+                  </CardContent>
+              </Card>
+          </div>
+        </div>
+
+
+        {/* Integrations Settings */}
+         <Card className="shadow-lg rounded-xl">
+          <CardHeader>
+            <CardTitle className="font-headline text-xl">Integrations</CardTitle>
+            <CardDescription>Connect TaskWiseAI with other services to streamline your workflow.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            {/* Fireflies Integration */}
+             <div className="space-y-3 p-4 border rounded-md">
+              <h3 className="font-semibold text-md">Fireflies.ai</h3>
+              <p className="text-sm text-muted-foreground">
+                  Generate a unique webhook URL to automatically send meeting transcripts from Fireflies.ai to a new Plan in TaskWiseAI.
+              </p>
+              {firefliesToken ? (
+                  <div className='space-y-3'>
+                      <div className="flex items-center gap-2">
+                          <Input id="webhookUrl" value={webhookUrl} readOnly className="bg-muted/50" />
+                          <Button variant="outline" size="icon" onClick={handleCopyWebhook}>
+                             {hasCopied ? <Check className="h-4 w-4 text-green-500"/> : <Copy className="h-4 w-4" />}
+                          </Button>
+                      </div>
+                       <Button onClick={handleGenerateWebhook} variant="secondary" size="sm" disabled={isGeneratingToken}>
+                          {isGeneratingToken ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                          Regenerate URL
+                      </Button>
+                  </div>
+              ) : (
+                  <Button onClick={handleGenerateWebhook} disabled={isGeneratingToken}>
+                      {isGeneratingToken ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Power className="mr-2 h-4 w-4" />}
+                      Generate Webhook URL
+                  </Button>
+              )}
+             </div>
+            
+            {/* Google Tasks Integration */}
+            <div className="space-y-3 p-4 border rounded-md">
+              <h3 className="font-semibold text-md">Google Tasks</h3>
+              {isLoadingGoogleConnection ? (
+                <div className="flex items-center text-muted-foreground">
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                  <span>Checking Google Tasks connection...</span>
+                </div>
+              ) : isGoogleTasksConnected ? (
+                <div className="space-y-2">
+                  <p className="text-sm text-green-600 font-medium">Successfully connected to Google Tasks.</p>
+                  <Button onClick={disconnectGoogleTasks} variant="outline" disabled={isLoadingGoogleConnection}>
+                     {isLoadingGoogleConnection ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PowerOff className="mr-2 h-4 w-4" />}
+                    Disconnect Google Tasks
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">
+                    Connect your Google Account to allow TaskWiseAI to create and manage tasks in your Google Tasks.
+                  </p>
+                  <Button onClick={connectGoogleTasks} disabled={isLoadingGoogleConnection}>
+                    {isLoadingGoogleConnection ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Power className="mr-2 h-4 w-4" />}
+                    Connect with Google
+                  </Button>
+                </div>
+              )}
+            </div>
+            {/* Trello Integration */}
+            <div className="space-y-3 p-4 border rounded-md">
+              <h3 className="font-semibold text-md">Trello</h3>
+               {isLoadingTrelloConnection ? (
+                <div className="flex items-center text-muted-foreground">
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                  <span>Checking Trello connection...</span>
+                </div>
+              ) : isTrelloConnected ? (
+                <div className="space-y-2">
+                  <p className="text-sm text-green-600 font-medium">Successfully connected to Trello.</p>
+                   <Button onClick={disconnectTrello} variant="outline" disabled={isLoadingTrelloConnection}>
+                     {isLoadingTrelloConnection ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PowerOff className="mr-2 h-4 w-4" />}
+                     Disconnect Trello
+                   </Button>
+                </div>
+              ) : (
+                 <div className="space-y-2">
+                   <p className="text-sm text-muted-foreground">
+                     Connect your Trello Account to allow TaskWiseAI to create cards on your boards.
+                   </p>
+                   <Button onClick={connectTrello} disabled={isLoadingTrelloConnection}>
+                     {isLoadingTrelloConnection ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Power className="mr-2 h-4 w-4" />}
+                     Connect with Trello
+                   </Button>
+                 </div>
+              )}
+            </div>
+          </CardContent>
+           <CardFooter className="p-6 pt-0">
+               <p className="text-xs text-muted-foreground">
+                  By connecting, you allow TaskWiseAI to access and modify your connected services according to the permissions granted during the OAuth flow.
+                  Connection tokens are stored securely in your user profile in our database.
+               </p>
+          </CardFooter>
+        </Card>
+        
+        {/* Account Settings */}
+        <Card className="shadow-lg rounded-xl border-destructive">
+          <CardHeader>
+            <CardTitle className="font-headline text-xl text-destructive">Account</CardTitle>
+            <CardDescription>Manage your account settings.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+              <Button variant="outline">Change Password</Button>
+              <Button variant="destructive" className="w-full sm:w-auto">Delete Account</Button>
+              <p className="text-xs text-muted-foreground">
+                  Deleting your account is permanent and cannot be undone. All your data will be removed.
+              </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Dialog open={isAvatarDialogOpen} onOpenChange={setIsAvatarDialogOpen}>
+        <DialogContent className="sm:max-w-[625px]">
+            <DialogHeader>
+                <DialogTitle>Change Avatar</DialogTitle>
+                <DialogDescription>
+                    Select a generated avatar or provide your own image URL.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-6 py-4">
+                <div className="flex items-center gap-4">
+                    <Avatar className="h-20 w-20">
+                      <AvatarImage src={selectedAvatarUrl} alt="Selected Avatar" />
+                      <AvatarFallback className="text-3xl">{getInitials(displayName)}</AvatarFallback>
+                    </Avatar>
+                    <div className="grid gap-2 flex-1">
+                        <Label htmlFor="custom-url">Custom Image URL</Label>
+                        <Input
+                            id="custom-url"
+                            placeholder="https://example.com/avatar.png"
+                            value={customAvatarUrl}
+                            onChange={(e) => {
+                                setCustomAvatarUrl(e.target.value);
+                                setSelectedAvatarUrl(e.target.value);
+                            }}
+                        />
+                    </div>
+                </div>
+
+                <div className="space-y-2">
+                    <Label>Or choose a style</Label>
+                    <ScrollArea className="h-64">
+                      <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-4 pr-4">
+                          {AVATAR_STYLES.map(style => {
+                            const avatarUrl = `https://api.dicebear.com/8.x/${style}/svg?seed=${randomSeed}`;
+                            return (
+                                <button
+                                    key={style}
+                                    className="p-2 rounded-lg border-2 data-[state=checked]:border-primary hover:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+                                    data-state={selectedAvatarUrl === avatarUrl ? 'checked' : 'unchecked'}
+                                    onClick={() => {
+                                        setSelectedAvatarUrl(avatarUrl);
+                                        setCustomAvatarUrl('');
+                                    }}
+                                >
+                                    <img src={avatarUrl} alt={`${style} avatar`} className="w-full h-full rounded-md bg-muted" />
+                                </button>
+                            );
+                          })}
+                      </div>
+                    </ScrollArea>
+                </div>
+            </div>
+            <DialogFooter>
+                <DialogClose asChild>
+                    <Button type="button" variant="outline">
+                        Cancel
+                    </Button>
+                </DialogClose>
+                <Button type="submit" onClick={handleSaveAvatar} disabled={isSaving}>
+                  {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                  Save Avatar
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

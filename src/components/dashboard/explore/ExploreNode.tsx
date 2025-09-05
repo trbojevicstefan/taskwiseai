@@ -1,0 +1,165 @@
+// src/components/dashboard/explore/ExploreNode.tsx
+"use client";
+
+import React, { useState, useEffect, forwardRef } from 'react';
+import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Trash2, Edit3, Brain, Zap as SimplifyIcon, ChevronLeft, ChevronRight, MoreVertical } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+interface ExploreNodeProps {
+  node: DisplayTask;
+  position: { x: number; y: number };
+  parentPosition: { x: number | null; y: number | null };
+  isExpanded: boolean;
+  onToggleExpand: () => void;
+  onRemove: (nodeId: string) => void;
+  onViewDetails: (node: DisplayTask) => void;
+  onBreakDown: (node: DisplayTask) => void;
+  onSimplify: (node: DisplayTask) => void;
+  level: number;
+  isForExport?: boolean;
+}
+
+const levelColorClasses = [
+    "bg-slate-100 border-slate-300 hover:bg-slate-200 text-slate-800 dark:bg-slate-800/80 dark:border-slate-700/50 dark:hover:bg-slate-700/80 dark:text-slate-100", // Level 0
+    "bg-sky-100 border-sky-300 hover:bg-sky-200 text-sky-800 dark:bg-sky-900/80 dark:border-sky-700/60 dark:hover:bg-sky-800/80 dark:text-sky-100",      // Level 1
+    "bg-teal-50 border-teal-200 hover:bg-teal-100 text-teal-800 dark:bg-teal-950/80 dark:border-teal-800/60 dark:hover:bg-teal-900/80 dark:text-teal-100",    // Level 2
+    "bg-indigo-100 border-indigo-200 hover:bg-indigo-200 text-indigo-800 dark:bg-indigo-950/80 dark:border-indigo-800/60 dark:hover:bg-indigo-900/80 dark:text-indigo-100",// Level 3
+    "bg-purple-100 border-purple-200 hover:bg-purple-200 text-purple-800 dark:bg-purple-950/80 dark:border-purple-800/60 dark:hover:bg-purple-900/80 dark:text-purple-100",// Level 4
+    "bg-pink-100 border-pink-200 hover:bg-pink-200 text-pink-800 dark:bg-pink-950/80 dark:border-pink-800/60 dark:hover:bg-pink-900/80 dark:text-pink-100"      // Level 5+
+];
+
+const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
+    node,
+    position,
+    parentPosition,
+    isExpanded,
+    onToggleExpand,
+    onRemove,
+    onViewDetails,
+    onBreakDown,
+    onSimplify,
+    level,
+    isForExport = false,
+}, ref) => {
+  const [currentPosition, setCurrentPosition] = useState({ x: parentPosition.x ?? position.x, y: parentPosition.y ?? position.y });
+  const [currentOpacity, setCurrentOpacity] = useState(isForExport ? 1 : 0);
+
+  useEffect(() => {
+    if (isForExport) {
+        setCurrentPosition(position);
+        return;
+    }
+    // Animate to new position when `position` prop changes
+    const timer = setTimeout(() => {
+        setCurrentPosition(position);
+        setCurrentOpacity(1);
+    }, 50); 
+    return () => clearTimeout(timer);
+  }, [position, isForExport]);
+
+  const handleSimplifyClick = () => {
+    // Set vanishing animation, then call the simplify logic after a delay
+    setCurrentOpacity(0);
+    setTimeout(() => {
+        onSimplify(node);
+    }, 300); // Should match the transition duration
+  };
+
+  const handleBreakDownClick = () => {
+    if (!isExpanded) {
+        onToggleExpand();
+    }
+    onBreakDown(node);
+  }
+
+  const hasSubtasks = node.subtasks && node.subtasks.length > 0;
+  const colorClass = levelColorClasses[Math.min(level, levelColorClasses.length - 1)];
+
+  const dynamicStyle: React.CSSProperties = isForExport ? {
+    position: 'absolute',
+    left: position.x,
+    top: position.y,
+    width: '256px',
+    opacity: 1,
+  } : {
+    position: 'absolute',
+    transform: `translate(${currentPosition.x}px, ${currentPosition.y}px) scale(${currentOpacity})`,
+    opacity: currentOpacity,
+    transition: 'transform 0.5s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.3s ease-out',
+    width: '256px',
+    transformOrigin: 'center center',
+  };
+
+
+  return (
+    <div
+      ref={ref}
+      style={dynamicStyle}
+      className="relative flex items-center group/node"
+    >
+        <div className="relative w-full">
+            <div
+                className={cn(
+                    "relative flex items-center min-h-11 rounded-md border shadow-md transition-all duration-200",
+                    "group-hover:shadow-xl",
+                    colorClass
+                )}
+            >
+                <div
+                    className="flex-1 min-w-0 text-sm font-semibold px-3 py-2 cursor-pointer h-full flex items-center"
+                    onClick={() => onViewDetails(node)}
+                    title={node.title}
+                >
+                   {node.title}
+                </div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 mr-1.5 opacity-60 group-hover:opacity-100 flex-shrink-0">
+                      <MoreVertical size={14} />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" side="bottom">
+                    <DropdownMenuItem onClick={() => onViewDetails(node)}>
+                      <Edit3 size={14} className="mr-2" /> View/Edit Details
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={handleBreakDownClick}>
+                      <Brain size={14} className="mr-2" /> Break Down
+                    </DropdownMenuItem>
+                     <DropdownMenuItem onClick={handleSimplifyClick}>
+                      <SimplifyIcon size={14} className="mr-2" /> Simplify
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                     <DropdownMenuItem onClick={() => onRemove(node.id)} className="text-destructive focus:text-destructive">
+                       <Trash2 size={14} className="mr-2" /> Remove Node
+                     </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+            </div>
+        </div>
+
+        {hasSubtasks && (
+            <button
+                onClick={onToggleExpand}
+                className="absolute right-[-28px] top-1/2 -translate-y-1/2 h-6 w-6 flex items-center justify-center rounded-full bg-muted hover:bg-accent border text-muted-foreground hover:text-accent-foreground z-10"
+                aria-label={isExpanded ? "Collapse node" : "Expand node"}
+            >
+                {isExpanded ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
+            </button>
+        )}
+    </div>
+  );
+});
+ExploreNode.displayName = "ExploreNode";
+
+export default ExploreNode;

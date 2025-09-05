@@ -1,0 +1,121 @@
+// src/lib/firebase/auth.ts
+import {
+  getAuth,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut as firebaseSignOut, // Renamed to avoid conflict
+  GoogleAuthProvider,
+  signInWithPopup,
+  onAuthStateChanged as firebaseOnAuthStateChanged, // Renamed
+  updateProfile as firebaseUpdateProfile,
+  type User as FirebaseUser,
+} from "firebase/auth";
+import { getFirebaseServices } from "./config"; // Import the getter
+import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import type { AppUser } from '@/contexts/AuthContext'; // Assuming AppUser will be defined here
+
+const googleProvider = new GoogleAuthProvider();
+
+export const FloginWithEmail = (email: string, password: string): Promise<FirebaseUser> => {
+  const { auth } = getFirebaseServices();
+  if (!auth) throw new Error("Firebase not initialized.");
+  return signInWithEmailAndPassword(auth, email, password).then(userCredential => userCredential.user);
+};
+
+export const FsignUpWithEmail = async (email: string, password: string, displayName?: string): Promise<FirebaseUser> => {
+  const { auth } = getFirebaseServices();
+  if (!auth) throw new Error("Firebase not initialized.");
+  const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+  const user = userCredential.user;
+  if (user && displayName) {
+    await firebaseUpdateProfile(user, { displayName });
+  }
+  return user;
+};
+
+export const FloginWithGoogle = async (): Promise<FirebaseUser> => {
+  const { auth } = getFirebaseServices();
+  if (!auth) throw new Error("Firebase not initialized.");
+  const result = await signInWithPopup(auth, googleProvider);
+  return result.user;
+};
+
+export const Flogout = (): Promise<void> => {
+  const { auth } = getFirebaseServices();
+  if (!auth) throw new Error("Firebase not initialized.");
+  return firebaseSignOut(auth);
+};
+
+export const FonAuthStateChanged = (callback: (user: FirebaseUser | null) => void) => {
+  const { auth } = getFirebaseServices();
+  if (!auth) {
+    callback(null); // If no auth, immediately call back with null user
+    return () => {}; // Return an empty unsubscribe function
+  }
+  return firebaseOnAuthStateChanged(auth, callback);
+};
+
+// Only updates the Firebase Auth user object
+export const FupdateFirebaseAuthProfile = async (user: FirebaseUser, authData: { displayName?: string | null; photoURL?: string | null }) => {
+   await firebaseUpdateProfile(user, authData);
+}
+
+// Only updates the Firestore user document
+export const FupdateUserProfile = async (uid: string, firestoreData: Partial<AppUser>) => {
+  const { db } = getFirebaseServices();
+  if (!db) throw new Error("Firebase not initialized.");
+
+  const userRef = doc(db, "users", uid);
+  try {
+    await setDoc(userRef, firestoreData, { merge: true });
+  } catch (error) {
+    console.error("Error updating user profile in Firestore:", error);
+    throw error;
+  }
+};
+
+
+// Firestore user profile functions
+export const createUserProfile = async (user: FirebaseUser, additionalData: Record<string, any> = {}) => {
+  const { db } = getFirebaseServices();
+  if (!db) throw new Error("Firebase not initialized.");
+  const userRef = doc(db, "users", user.uid);
+  try {
+    const userSnap = await getDoc(userRef);
+
+    if (!userSnap.exists()) {
+      const { email, displayName, photoURL } = user;
+      const defaultWorkspaceName = `${displayName || email?.split('@')[0] || 'User'}'s Workspace`;
+      await setDoc(userRef, {
+        uid: user.uid,
+        email,
+        displayName: displayName || email?.split('@')[0] || 'New User',
+        photoURL: photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${displayName || email?.charAt(0) || 'U'}`,
+        createdAt: serverTimestamp(),
+        firefliesWebhookToken: null,
+        workspace: { name: defaultWorkspaceName },
+        ...additionalData,
+      });
+    }
+  } catch (error) {
+    console.error("Error in createUserProfile (reading or writing user profile in Firestore): ", error);
+    throw error;
+  }
+};
+
+export const getUserProfile = async (uid: string): Promise<AppUser | null> => {
+  const { db } = getFirebaseServices();
+  if (!db) throw new Error("Firebase not initialized.");
+  const userRef = doc(db, "users", uid);
+  try {
+    const userSnap = await getDoc(userRef);
+    if (userSnap.exists()) {
+      return userSnap.data() as AppUser;
+    } else {
+      return null;
+    }
+  } catch (error) {
+    console.error(`Error fetching user profile for UID ${uid}:`, error);
+    throw error;
+  }
+};

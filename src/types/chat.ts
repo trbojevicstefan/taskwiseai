@@ -1,0 +1,51 @@
+
+// src/types/chat.ts
+
+// Task schema extracted from AI flow
+export interface ExtractedTaskSchema {
+  id: string; // Temporary ID, will be replaced by Firestore ID on save
+  title: string;
+  description?: string | null; // Allow null
+  priority: 'high' | 'medium' | 'low';
+  dueAt?: string | Date | null; // Allow string, Date, or null
+  subtasks?: ExtractedTaskSchema[] | null; // Allow null
+  addedToProjectId?: string | null; // To mark if task has been added
+  addedToProjectName?: string | null; // To display which project it was added to
+  firestoreTaskId?: string | null; // ID of the task in Firestore once added
+  researchBrief?: string | null; 
+  aiAssistanceText?: string | null; // Added to store task assistance
+}
+
+export interface Message {
+  id: string; // Firestore document ID or temporary client-side ID
+  text: string;
+  sender: 'user' | 'ai';
+  timestamp: number; // Firestore Timestamp or client-side number
+  avatar?: string;
+  name?: string;
+}
+
+export interface BaseSession {
+    id: string;
+    userId?: string;
+    title: string;
+    createdAt: any;
+    lastActivityAt: any;
+    folderId?: string | null;
+}
+
+export interface ChatSession extends BaseSession {
+  messages: Message[]; 
+  suggestedTasks: ExtractedTaskSchema[];
+}
+
+export interface PlanningSession extends BaseSession {
+  inputText: string;
+  extractedTasks: ExtractedTaskSchema[]; 
+  projectId?: string;
+}
+
+export interface ExploreSession extends BaseSession {
+  inputText: string;
+  exploredTasks: ExtractedTaskSchema[]; 
+}

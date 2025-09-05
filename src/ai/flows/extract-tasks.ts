@@ -1,0 +1,194 @@
+
+// src/ai/flows/extract-tasks.ts
+'use server';
+
+/**
+ * @fileOverview This file defines a Genkit flow for automatically extracting tasks and subtasks from chat messages or breaking down existing tasks.
+ * It focuses on creating macro tasks for projects or sub-tasks for a given context. It also provides a textual summary for the chat.
+ *
+ * - extractTasksFromChat - A function that extracts tasks from chat messages or breaks down an existing task.
+ * - ExtractTasksFromChatInput - The input type for the extractTasksFromChat function.
+ * - ExtractTasksFromChatOutput - The output type for the extractTasksFromChat function.
+ */
+
+import {ai} from '@/ai/genkit';
+import {z} from 'genkit';
+
+const BaseTaskSchema = z.object({
+  title: z.string().describe('The meaningful and descriptive title of the task, topic, or item. Avoid using generic placeholders. Ensure title is not empty.'),
+  description: z.string().optional().describe('A more detailed description of the item.'),
+  priority: z.enum(['high', 'medium', 'low']).default('medium').describe('The priority of the item.'),
+  dueAt: z.string().optional().describe('The due date and time for the item in ISO 8601 format (YYYY-MM-DDTHH:mm:ss.sssZ), if mentioned.'),
+});
+
+type TaskType = z.infer<typeof BaseTaskSchema> & {
+  subtasks?: TaskType[];
+};
+
+const TaskSchema: z.ZodType<TaskType> = BaseTaskSchema.extend({
+  subtasks: z.array(z.lazy(() => TaskSchema)).optional().describe('A list of sub-topics or sub-items related to this main topic. Only create sub-items if they represent distinct, meaningful steps.'),
+});
+
+const ExtractTasksFromChatInputSchema = z.object({
+  message: z.string().describe('The chat message to extract tasks from, or a topic to create a mind map for.'),
+  requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).optional().describe("The user's desired level of task breakdown detail. Defaults to 'medium' if not specified."),
+  contextTaskTitle: z.string().optional().describe('The title of an existing task to break down further.'),
+  contextTaskDescription: z.string().optional().describe('The description of an existing task to break down further.'),
+  existingTasks: z.array(TaskSchema).optional().describe('An optional list of existing tasks in the current session. Use this context to modify, add to, or remove from the task list based on the user\'s message.'),
+});
+export type ExtractTasksFromChatInput = z.infer<typeof ExtractTasksFromChatInputSchema>;
+
+
+const ExtractTasksFromChatOutputSchema = z.object({
+  chatResponseText: z.string().describe('A concise textual response for the chat interface, summarizing the action taken.'),
+  tasks: z.array(TaskSchema).describe('The final list of tasks. If existingTasks were provided, this should be the modified list. If no existing tasks were provided, this is the newly extracted list.'),
+});
+
+export type ExtractTasksFromChatOutput = z.infer<typeof ExtractTasksFromChatOutputSchema>;
+
+export async function extractTasksFromChat(input: ExtractTasksFromChatInput): Promise<ExtractTasksFromChatOutput> {
+  return extractTasksFromChatFlow(input);
+}
+
+// Define a new input schema for the prompt that includes the stringified JSON
+const PromptInputSchema = ExtractTasksFromChatInputSchema.extend({
+    existingTasksJSON: z.string().optional().describe('The stringified JSON representation of the existing tasks.')
+});
+
+const extractTasksPrompt = ai.definePrompt({
+  name: 'extractTasksPrompt',
+  input: {schema: PromptInputSchema},
+  output: {schema: ExtractTasksFromChatOutputSchema},
+  prompt: `
+{{#if existingTasks}}
+You are an AI assistant helping a user manage a list of tasks. The user wants to modify their current task list.
+Your goal is to understand their request and return the *complete, final list* of tasks.
+
+Current Task List:
+\`\`\`json
+{{{existingTasksJSON}}}
+\`\`\`
+
+User's Modification Request: "{{{message}}}"
+
+Instructions for Modifying Tasks:
+1.  **Analyze the Request**: Determine if the user wants to add, remove, update, or re-order tasks.
+2.  **Apply the Changes**: Modify the provided \`existingTasks\` JSON structure to reflect the user's request.
+3.  **Return the Full List**: The \`tasks\` field in your JSON output MUST contain the entire, updated list of tasks. Do not just return the changed tasks.
+4.  **Formulate a Chat Response**: Create a concise \`chatResponseText\` that confirms the action taken. (e.g., "Okay, I've removed that task for you.", "I've added the new sub-task under 'Project X'.", "Done. I've updated the task list as you requested.")
+
+{{else if contextTaskTitle}}
+You are an AI assistant helping to break down an existing task into smaller, actionable sub-tasks.
+Existing Task Title: {{{contextTaskTitle}}}
+{{#if contextDescription}}Existing Task Description: {{{contextDescription}}}{{/if}}
+
+Your goal is to generate a list of sub-tasks for this specific existing task.
+The user's message might provide additional instructions or context for how to break it down.
+User's additional instructions/context for breakdown: {{{message}}}
+
+Detail Level for Sub-tasks:
+Prioritize the 'requestedDetailLevel' parameter ({{requestedDetailLevel}}) if provided.
+- 'light': Focus on a few major sub-tasks.
+- 'medium': Provide essential sub-tasks (default if not specified).
+- 'detailed': Break down into more fine-grained sub-tasks.
+
+Instructions for Sub-task Generation:
+1.  Analyze the existing task and any additional user instructions.
+2.  Generate a list of actionable sub-tasks. Each sub-task MUST have a meaningful, descriptive title.
+3.  For each sub-task, extract: \`title\`, \`description\` (optional), \`priority\` (optional, default 'medium'), \`dueAt\` (optional).
+4.  The output MUST be a list of these sub-tasks under the \`tasks\` field of the JSON output.
+5.  Formulate a concise \`chatResponseText\`. This text should confirm the breakdown and mention the number of sub-tasks created. Example: "Okay, I've broken down '{{contextTaskTitle}}' into [N] sub-tasks."
+
+{{else}}
+You are an expert project planner and concept visualizer AI. Your goal is to analyze a user's input and structure it as a hierarchical list of tasks.
+
+**Output Structure:**
+Your primary output should be a list of one or more root tasks representing the main topics of the user's input. These root nodes can contain nested sub-topics (subtasks), which can themselves contain further nested items. This creates a tree structure.
+
+**Instructions for Task Generation:**
+1.  **Identify Main Topics**: From the user's message, determine the central ideas or project titles. These will be the root tasks in your output array.
+2.  **Define Key Sub-Topics**: For each root task, break it down into its primary components or phases. These will be the direct children (subtasks) of that root node.
+3.  **Detail Granular Items**: For each sub-topic, break it down further into more detailed steps, actions, or concepts. These will be nested within their parent sub-topic.
+4.  **Extract Details**: For every node (topic, sub-topic, or item), extract:
+    *   \`title\`: A clear, descriptive, and meaningful title.
+    *   \`description\` (optional): A brief explanation.
+    *   \`priority\` (optional, default 'medium'): 'high', 'medium', or 'low'.
+    *   \`dueAt\` (optional): Any specified due dates.
+5.  **Task Output**: Populate the \`tasks\` array with the task objects containing the entire nested structure.
+6.  **Chat Response Text**: Formulate a concise \`chatResponseText\`. Example: "Okay, I've created a plan for '{{{message}}}'. You can see the breakdown in the Suggestions panel."
+
+Your output MUST be a valid JSON object adhering to the ExtractTasksFromChatOutputSchema.
+
+Current User's Message/Topic (Generate a new task list):
+{{{message}}}
+{{/if}}
+`,
+});
+
+
+// Helper function to validate if a title is meaningful
+function isValidTitle(title: string | undefined): boolean {
+  if (!title || title.trim() === "") {
+    return false;
+  }
+  // Requires at least one letter, allowing numbers/punctuation around it.
+  // This is a basic check; the prompt is the primary defense.
+  const hasLetterPattern = /[a-zA-Z]/;
+  if (!hasLetterPattern.test(title.trim())) {
+     return false;
+  }
+  // Avoid titles that are purely numerical or very short simple list markers
+  const purelyNumericOrAlpha = /^(?:[0-9]+|[a-zA-Z])$/; // e.g., "1" or "A"
+  const simpleListMarker = /^[0-9a-zA-Z]{1,2}[\.\)]?$/; // e.g., "1." or "a)" or "1a" (short)
+
+  if (purelyNumericOrAlpha.test(title.trim()) || (title.trim().length <=3 && simpleListMarker.test(title.trim())) ) {
+      return false;
+  }
+  return true;
+}
+
+// Recursive helper function to filter out tasks with invalid titles
+function filterTasksRecursive(tasks: TaskType[]): TaskType[] {
+  return tasks.filter(task => {
+    // Add a check to ensure the task object itself is not null or undefined
+    if (!task) {
+      return false;
+    }
+    if (!isValidTitle(task.title)) {
+      console.warn(`Filtering out task with invalid title: "${task.title}"`);
+      return false; // Discard task with invalid title
+    }
+    if (task.subtasks && task.subtasks.length > 0) {
+      task.subtasks = filterTasksRecursive(task.subtasks);
+    }
+    return true; // Keep task if title is valid
+  });
+}
+
+
+const extractTasksFromChatFlow = ai.defineFlow(
+  {
+    name: 'extractTasksFromChatFlow',
+    inputSchema: ExtractTasksFromChatInputSchema,
+    outputSchema: ExtractTasksFromChatOutputSchema,
+  },
+  async input => {
+    // Pre-process the input to stringify the existingTasks array
+    const promptInput = {
+      ...input,
+      existingTasksJSON: input.existingTasks ? JSON.stringify(input.existingTasks, null, 2) : undefined,
+    };
+    
+    const {output} = await extractTasksPrompt(promptInput);
+    
+    let filteredTasks: TaskType[] = [];
+    if (output?.tasks && output.tasks.length > 0) {
+        filteredTasks = filterTasksRecursive(output.tasks);
+    }
+
+    return { 
+        chatResponseText: output?.chatResponseText || "I processed your request, but couldn't generate a specific summary.", 
+        tasks: filteredTasks 
+    };
+  }
+);
