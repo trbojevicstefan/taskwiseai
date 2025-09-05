@@ -1,4 +1,3 @@
-
 // src/components/dashboard/settings/SettingsPageContent.tsx
 "use client";
 
@@ -19,7 +18,6 @@ import {
 import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon, Link } from 'lucide-react';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
 import { useToast } from '@/hooks/use-toast';
-import { generateFirefliesWebhookToken } from '@/lib/firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getFirebaseServices } from '@/lib/firebase/config';
 import { ScrollArea } from '@/components/ui/scroll-area';
