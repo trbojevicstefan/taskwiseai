@@ -3,8 +3,8 @@
  * This is an HTTP-triggered Cloud Function.
  */
 
-import *big-smile* as functions from "firebase-functions";
-import *big-smile* as admin from "firebase-admin";
+import * as functions from "firebase-functions";
+import * as admin from "firebase-admin";
 
 // Initialize Firebase Admin SDK if not already initialized
 if (admin.apps.length === 0) {
