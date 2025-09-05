@@ -2,7 +2,7 @@
 import { onRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { db } from './admin'; // Import the initialized db instance
-import { serverTimestamp } from 'firebase-admin/firestore';
+import { FieldValue } from 'firebase-admin/firestore';
 
 /**
  * A general webhook to receive text data from any source.
@@ -61,8 +61,8 @@ export const generalWebhook = onRequest(
             title: title,
             inputText: text,
             extractedTasks: [], // Initially empty, AI can be run on this text in the app.
-            createdAt: serverTimestamp(),
-            lastActivityAt: serverTimestamp(),
+            createdAt: FieldValue.serverTimestamp(),
+            lastActivityAt: FieldValue.serverTimestamp(),
             folderId: null,
         };
 

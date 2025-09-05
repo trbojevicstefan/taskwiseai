@@ -18,9 +18,6 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const options_1 = require("firebase-functions/v2/options");
 // Set the region for all functions
 (0, options_1.setGlobalOptions)({ region: 'us-central1' });
-// We will re-add other functions as we create them.
-// export * from './googleOAuth';
-// export * from './trelloOAuth';
-// export * from './invitations';
-__exportStar(require("./firefliesWebhook"), exports);
+// Export the general-purpose webhook function
+__exportStar(require("./generalWebhook"), exports);
 //# sourceMappingURL=index.js.map
