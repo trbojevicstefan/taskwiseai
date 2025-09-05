@@ -18,13 +18,13 @@ const googleProvider = new GoogleAuthProvider();
 
 export const FloginWithEmail = (email: string, password: string): Promise<FirebaseUser> => {
   const { auth } = getFirebaseServices();
-  if (!auth) throw new Error("Firebase not initialized.");
+  if (!auth) throw new Error("Firebase Auth is not initialized. Check your Firebase config.");
   return signInWithEmailAndPassword(auth, email, password).then(userCredential => userCredential.user);
 };
 
 export const FsignUpWithEmail = async (email: string, password: string, displayName?: string): Promise<FirebaseUser> => {
   const { auth } = getFirebaseServices();
-  if (!auth) throw new Error("Firebase not initialized.");
+  if (!auth) throw new Error("Firebase Auth is not initialized. Check your Firebase config.");
   const userCredential = await createUserWithEmailAndPassword(auth, email, password);
   const user = userCredential.user;
   if (user && displayName) {
@@ -35,14 +35,14 @@ export const FsignUpWithEmail = async (email: string, password: string, displayN
 
 export const FloginWithGoogle = async (): Promise<FirebaseUser> => {
   const { auth } = getFirebaseServices();
-  if (!auth) throw new Error("Firebase not initialized.");
+  if (!auth) throw new Error("Firebase Auth is not initialized. Check your Firebase config.");
   const result = await signInWithPopup(auth, googleProvider);
   return result.user;
 };
 
 export const Flogout = (): Promise<void> => {
   const { auth } = getFirebaseServices();
-  if (!auth) throw new Error("Firebase not initialized.");
+  if (!auth) throw new Error("Firebase Auth is not initialized. Check your Firebase config.");
   return firebaseSignOut(auth);
 };
 
@@ -63,7 +63,7 @@ export const FupdateFirebaseAuthProfile = async (user: FirebaseUser, authData: {
 // Only updates the Firestore user document
 export const FupdateUserProfile = async (uid: string, firestoreData: Partial<AppUser>) => {
   const { db } = getFirebaseServices();
-  if (!db) throw new Error("Firebase not initialized.");
+  if (!db) throw new Error("Firestore is not initialized. Check your Firebase config.");
 
   const userRef = doc(db, "users", uid);
   try {
@@ -78,7 +78,7 @@ export const FupdateUserProfile = async (uid: string, firestoreData: Partial<App
 // Firestore user profile functions
 export const createUserProfile = async (user: FirebaseUser, additionalData: Record<string, any> = {}) => {
   const { db } = getFirebaseServices();
-  if (!db) throw new Error("Firebase not initialized.");
+  if (!db) throw new Error("Firestore is not initialized. Check your Firebase config.");
   const userRef = doc(db, "users", user.uid);
   try {
     const userSnap = await getDoc(userRef);
@@ -105,7 +105,7 @@ export const createUserProfile = async (user: FirebaseUser, additionalData: Reco
 
 export const getUserProfile = async (uid: string): Promise<AppUser | null> => {
   const { db } = getFirebaseServices();
-  if (!db) throw new Error("Firebase not initialized.");
+  if (!db) throw new Error("Firestore is not initialized. Check your Firebase config.");
   const userRef = doc(db, "users", uid);
   try {
     const userSnap = await getDoc(userRef);
