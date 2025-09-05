@@ -8,14 +8,15 @@
       "**/node_modules/**"
     ],
     "frameworksBackend": {
-      "region": "us-central1"
+      "region": "us-central1",
+      "rewrites": [
+        {
+          "source": "/generalWebhook",
+          "function": "generalWebhook"
+        }
+      ]
     },
-    "rewrites": [
-      {
-        "source": "/generalWebhook",
-        "function": "generalWebhook"
-      }
-    ]
+    "trailingSlash": false
   },
   "firestore": {
     "rules": "firestore.rules"
