@@ -2,7 +2,7 @@
 // src/components/dashboard/settings/SettingsPageContent.tsx
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -67,6 +67,7 @@ export default function SettingsPageContent() {
   const [selectedAvatarUrl, setSelectedAvatarUrl] = useState('');
   const [customAvatarUrl, setCustomAvatarUrl] = useState('');
   const randomSeed = useMemo(() => user?.uid || Math.random().toString(36).substring(7), [user]);
+  const webhookUrlInputRef = useRef<HTMLInputElement>(null);
 
 
   useEffect(() => {
@@ -125,23 +126,45 @@ export default function SettingsPageContent() {
     if (!user) return;
     setIsGeneratingToken(true);
     try {
-        const newToken = await generateFirefliesWebhookToken(user.uid);
+        const { app } = getFirebaseServices();
+        const functions = getFunctions(app, 'us-central1');
+        const generateTokenFn = httpsCallable(functions, 'user-generateWebhookToken');
+        const result = await generateTokenFn();
+        const newToken = (result.data as { token: string }).token;
         setFirefliesToken(newToken);
         toast({ title: "Webhook Token Generated", description: "Your new webhook URL is ready to be used." });
     } catch (error) {
+        console.error("Error calling generateWebhookToken function", error);
         toast({ title: "Error", description: "Could not generate a new webhook URL.", variant: "destructive" });
     } finally {
         setIsGeneratingToken(false);
     }
   };
 
-  const handleCopyWebhook = () => {
-      if (!webhookUrl) return;
-      navigator.clipboard.writeText(webhookUrl).then(() => {
+  const handleSelectAndCopy = () => {
+      if (!webhookUrlInputRef.current) return;
+      webhookUrlInputRef.current.select();
+      
+      try {
+        // First, try the modern clipboard API
+        navigator.clipboard.writeText(webhookUrlInputRef.current.value).then(() => {
           setHasCopied(true);
-          setTimeout(() => setHasCopied(false), 2000);
+          setTimeout(() => setHasCopied(false), 2500);
           toast({ title: "Copied!", description: "Webhook URL copied to clipboard." });
-      });
+        }).catch(() => {
+          // If that fails, fall back to the older execCommand
+          document.execCommand('copy');
+          setHasCopied(true);
+          setTimeout(() => setHasCopied(false), 2500);
+          toast({ title: "Selected!", description: "URL selected. Press Ctrl+C to copy." });
+        });
+      } catch (err) {
+        // Catch any other errors and just select the text
+        document.execCommand('copy');
+        setHasCopied(true);
+        setTimeout(() => setHasCopied(false), 2500);
+        toast({ title: "Selected!", description: "URL selected. Press Ctrl+C to copy." });
+      }
   };
 
   const getInitials = (name: string | null | undefined) => {
@@ -149,7 +172,6 @@ export default function SettingsPageContent() {
     return name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
   };
   
-  // This now constructs the "pretty" URL that will be proxied by Firebase Hosting
   const webhookUrl = firefliesToken
     ? `https://taskwise.ai/generalWebhook?token=${firefliesToken}`
     : "";
@@ -304,8 +326,8 @@ export default function SettingsPageContent() {
               {firefliesToken ? (
                   <div className='space-y-3'>
                       <div className="flex items-center gap-2">
-                          <Input id="webhookUrl" value={webhookUrl} readOnly className="bg-muted/50" />
-                          <Button variant="outline" size="icon" onClick={handleCopyWebhook}>
+                          <Input ref={webhookUrlInputRef} id="webhookUrl" value={webhookUrl} readOnly className="bg-muted/50" />
+                          <Button variant="outline" size="icon" onClick={handleSelectAndCopy}>
                              {hasCopied ? <Check className="h-4 w-4 text-green-500"/> : <Copy className="h-4 w-4" />}
                           </Button>
                       </div>
