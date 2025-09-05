@@ -1,4 +1,3 @@
-
 // src/app/api/generateWebhookToken/route.ts
 import { NextResponse, type NextRequest } from 'next/server';
 import { adminAuth, db } from '@/lib/firebase/admin';
@@ -26,6 +25,7 @@ export async function POST(request: NextRequest) {
     } catch (error: any) {
         console.error('Error in generateWebhookToken API route:', error);
         
+        // Specifically check for auth errors from verifyIdToken
         if (error.code && error.code.startsWith('auth/')) {
             return new NextResponse(JSON.stringify({ error: 'Unauthorized: Invalid token.' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
         }
