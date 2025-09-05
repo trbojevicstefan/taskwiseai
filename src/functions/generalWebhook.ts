@@ -1,19 +1,20 @@
-// src/functions/genericWebhook.ts
+// src/functions/generalWebhook.ts
 import { onRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { db } from './admin'; // Import the initialized db instance
 import { serverTimestamp } from 'firebase-admin/firestore';
 
 /**
- * A generic webhook to receive text data from any source.
+ * A general webhook to receive text data from any source.
  * Expects a POST request with a JSON body containing:
  *  - text: The text content to be processed.
  *  - title (optional): A title for the new plan.
  * The URL must contain a `token` query parameter for authentication.
  */
-export const genericWebhook = onRequest(
+export const generalWebhook = onRequest(
+  { secrets: ["FIREBASE_API_KEY", "NEXT_PUBLIC_FIREBASE_API_KEY"] },
   async (req, res) => {
-    logger.info('Generic webhook received a request.');
+    logger.info('General webhook received a request.');
 
     if (req.method !== 'POST') {
       logger.warn('Request received with non-POST method.');
@@ -52,13 +53,14 @@ export const genericWebhook = onRequest(
 
         const title = payload.title || `New Plan from Webhook - ${new Date().toLocaleDateString()}`;
 
-        // In a real scenario, you would call your Genkit flow here to parse `text` into tasks.
-        // For now, we will create a plan with the raw text and an empty task list.
+        // Here you would call your Genkit flow to parse `text` into tasks.
+        // For this implementation, we will create a plan with the raw text.
+        // The AI task extraction can be triggered manually in the app later.
         const newPlanData = {
             userId: userId,
             title: title,
             inputText: text,
-            extractedTasks: [], // The Genkit flow would populate this.
+            extractedTasks: [], // Initially empty, AI can be run on this text in the app.
             createdAt: serverTimestamp(),
             lastActivityAt: serverTimestamp(),
             folderId: null,

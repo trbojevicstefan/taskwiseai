@@ -4,5 +4,5 @@ import { setGlobalOptions } from 'firebase-functions/v2/options';
 // Set the region for all functions
 setGlobalOptions({ region: 'us-central1' });
 
-// Export the new generic webhook function
-export * from './genericWebhook';
+// Export the general-purpose webhook function
+export * from './generalWebhook';
