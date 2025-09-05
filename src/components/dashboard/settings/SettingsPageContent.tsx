@@ -1,3 +1,4 @@
+
 // src/components/dashboard/settings/SettingsPageContent.tsx
 "use client";
 
@@ -120,37 +121,40 @@ export default function SettingsPageContent() {
 
   const handleGenerateWebhook = async () => {
     if (!user || !firebaseUser) {
-        toast({ title: "Not Authenticated", description: "You must be logged in to perform this action.", variant: "destructive"});
-        return;
-    };
+      toast({ title: "Not Authenticated", description: "You must be logged in to perform this action.", variant: "destructive" });
+      return;
+    }
     setIsGeneratingToken(true);
     try {
-        const idToken = await firebaseUser.getIdToken();
-        const response = await fetch('/api/generateWebhookToken', {
-            method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${idToken}`,
-            },
-        });
-        
-        if (!response.ok) {
-            const errorData = await response.json();
-            throw new Error(errorData.error || 'Failed to generate token');
-        }
+      const idToken = await firebaseUser.getIdToken(true); // Force refresh the token
+      const response = await fetch('/api/generateWebhookToken', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${idToken}`,
+          'Content-Type': 'application/json',
+        },
+      });
 
-        const { token } = await response.json();
-        
-        await updateUserProfile({ firefliesWebhookToken: token });
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to generate token');
+      }
 
-        setFirefliesToken(token);
-        toast({ title: "Webhook Token Generated", description: "Your new webhook URL is ready to be used." });
+      const { token } = await response.json();
+      
+      // Update the user profile in Firestore directly via the context method
+      await updateUserProfile({ firefliesWebhookToken: token });
+
+      setFirefliesToken(token); // Update local state to reflect the change immediately
+      toast({ title: "Webhook Token Generated", description: "Your new webhook URL is ready to be used." });
     } catch (error) {
-        console.error("Error calling generateWebhookToken API route", error);
-        toast({ title: "Error", description: (error as Error).message || "Could not generate a new webhook URL.", variant: "destructive" });
+      console.error("Error calling generateWebhookToken API route", error);
+      toast({ title: "Error", description: (error as Error).message || "Could not generate a new webhook URL.", variant: "destructive" });
     } finally {
-        setIsGeneratingToken(false);
+      setIsGeneratingToken(false);
     }
   };
+
 
   const handleSelectAndCopy = () => {
       if (!webhookUrlInputRef.current) return;

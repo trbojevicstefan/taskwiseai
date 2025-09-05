@@ -1,3 +1,4 @@
+
 // src/app/api/generateWebhookToken/route.ts
 import { NextResponse, type NextRequest } from 'next/server';
 import { adminAuth, db } from '@/lib/firebase/admin';
@@ -8,10 +9,14 @@ export async function POST(request: NextRequest) {
     try {
         const authorization = headers().get('Authorization');
         if (!authorization?.startsWith('Bearer ')) {
-            return new NextResponse(JSON.stringify({ error: 'Unauthorized: Missing or invalid token.' }), { status: 401 });
+            return new NextResponse(JSON.stringify({ error: 'Unauthorized: Missing or invalid token format.' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
         }
 
         const idToken = authorization.split('Bearer ')[1];
+        if (!idToken) {
+            return new NextResponse(JSON.stringify({ error: 'Unauthorized: Token is missing.' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
+        }
+
         const decodedIdToken = await adminAuth.verifyIdToken(idToken);
         const userId = decodedIdToken.uid;
         
@@ -22,12 +27,14 @@ export async function POST(request: NextRequest) {
 
         return NextResponse.json({ token: newToken });
 
-    } catch (error) {
+    } catch (error: any) {
         console.error('Error in generateWebhookToken API route:', error);
+        
         // Differentiate between auth errors and other errors
-        if ((error as any).code === 'auth/id-token-expired' || (error as any).code === 'auth/argument-error') {
-            return new NextResponse(JSON.stringify({ error: 'Unauthorized: Invalid token.' }), { status: 401 });
+        if (error.code && error.code.startsWith('auth/')) {
+            return new NextResponse(JSON.stringify({ error: 'Unauthorized: Invalid token.' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
         }
-        return new NextResponse(JSON.stringify({ error: 'Internal Server Error' }), { status: 500 });
+        
+        return new NextResponse(JSON.stringify({ error: 'Internal Server Error' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
     }
 }
