@@ -126,13 +126,13 @@ export default function SettingsPageContent() {
     }
     setIsGeneratingToken(true);
     try {
-      const idToken = await firebaseUser.getIdToken(true); // Force refresh the token
+      const idToken = await firebaseUser.getIdToken(true);
       const response = await fetch('/api/generateWebhookToken', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${idToken}`,
           'Content-Type': 'application/json',
         },
+        body: JSON.stringify({ idToken: idToken }),
       });
 
       if (!response.ok) {
@@ -142,13 +142,12 @@ export default function SettingsPageContent() {
 
       const { token } = await response.json();
       
-      // Update the user profile in Firestore directly via the context method
       await updateUserProfile({ firefliesWebhookToken: token });
 
-      setFirefliesToken(token); // Update local state to reflect the change immediately
+      setFirefliesToken(token);
       toast({ title: "Webhook Token Generated", description: "Your new webhook URL is ready to be used." });
     } catch (error) {
-      console.error("Error calling generateWebhookToken API route", error);
+      console.error("Error calling generateWebhookToken API route:", error);
       toast({ title: "Error", description: (error as Error).message || "Could not generate a new webhook URL.", variant: "destructive" });
     } finally {
       setIsGeneratingToken(false);
