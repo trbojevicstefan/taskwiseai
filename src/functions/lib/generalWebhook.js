@@ -13,7 +13,7 @@ const firestore_1 = require("firebase-admin/firestore");
  *  - title (optional): A title for the new plan.
  * The URL must contain a `token` query parameter for authentication.
  */
-exports.generalWebhook = (0, https_1.onRequest)({ secrets: ["FIREBASE_API_KEY", "NEXT_PUBLIC_FIREBASE_API_KEY"] }, async (req, res) => {
+exports.generalWebhook = (0, https_1.onRequest)(async (req, res) => {
     firebase_functions_1.logger.info('General webhook received a request.');
     if (req.method !== 'POST') {
         firebase_functions_1.logger.warn('Request received with non-POST method.');

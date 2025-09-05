@@ -25,7 +25,7 @@ export function Logo({ size = 'md', className, isIconOnly = false }: LogoProps) 
     <div className={cn('flex items-center gap-2', className)}>
       <div className={cn('flex-shrink-0')}>
          <Image
-            src="/logo.png"
+            src="/logo.svg"
             alt="TaskWiseAI Logo"
             width={iconSizeMap[size]}
             height={iconSizeMap[size]}
