@@ -3,16 +3,21 @@
     "module": "commonjs",
     "noImplicitReturns": true,
     "noUnusedLocals": true,
-    "outDir": "lib",
+    "outDir": "./lib",
     "sourceMap": true,
     "strict": true,
     "target": "es2017",
     "skipLibCheck": true,
     "esModuleInterop": true,
-    "moduleResolution": "node"
+    "moduleResolution": "node",
+    "baseUrl": "."
   },
   "compileOnSave": true,
   "include": [
-    "src"
+    "*.ts"
+  ],
+  "exclude": [
+    "lib",
+    "node_modules"
   ]
 }
