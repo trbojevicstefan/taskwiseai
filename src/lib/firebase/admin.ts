@@ -1,10 +1,16 @@
 // src/lib/firebase/admin.ts
 import * as admin from 'firebase-admin';
 
-// Initialize the Admin SDK only if it hasn't been initialized yet.
-// This is safe to run on the server and prevents errors in different environments.
-if (admin.apps.length === 0) {
-  admin.initializeApp();
+// This is the robust way to initialize the Admin SDK.
+// It checks if an app is already initialized, preventing errors in hot-reload environments.
+if (!admin.apps.length) {
+  try {
+    admin.initializeApp({
+      credential: admin.credential.applicationDefault(),
+    });
+  } catch (error) {
+    console.error('Firebase admin initialization error', error);
+  }
 }
 
 export const db = admin.firestore();
