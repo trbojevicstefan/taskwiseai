@@ -128,7 +128,7 @@ export default function SettingsPageContent() {
     try {
         const { app } = getFirebaseServices();
         const functions = getFunctions(app, 'us-central1');
-        const generateTokenFn = httpsCallable(functions, 'user-generateWebhookToken');
+        const generateTokenFn = httpsCallable(functions, 'generateWebhookToken');
         const result = await generateTokenFn();
         const newToken = (result.data as { token: string }).token;
         setFirefliesToken(newToken);
@@ -173,7 +173,7 @@ export default function SettingsPageContent() {
   };
   
   const webhookUrl = firefliesToken
-    ? `https://taskwise.ai/generalWebhook?token=${firefliesToken}`
+    ? `${window.location.origin}/api/generalWebhook?token=${firefliesToken}`
     : "";
 
 
