@@ -117,11 +117,7 @@ export default function SettingsPageContent() {
         const { app } = getFirebaseServices();
         if (!app) throw new Error("Firebase not initialized");
         
-        // Specify the region for the functions instance
         const functions = getFunctions(app, 'us-central1');
-        
-        // Even for onRequest, httpsCallable is the simplest way to call it from the client SDK
-        // It correctly handles passing the auth token.
         const generateTokenFunction = httpsCallable(functions, 'generateWebhookToken');
         
         const result = await generateTokenFunction();
@@ -132,12 +128,7 @@ export default function SettingsPageContent() {
             throw new Error("Function response did not include a token.");
         }
         
-        // No need to call updateUserProfile here as the function does it.
-        // We just need to update the local state to reflect the change.
         setFirefliesToken(token);
-
-        // Manually update the user object in the auth context to reflect the new token
-        // without a full re-fetch, providing instant UI feedback.
         await updateUserProfile({ firefliesWebhookToken: token });
 
         toast({ title: "Webhook Token Generated", description: "Your new webhook URL is ready to be used." });
@@ -180,7 +171,7 @@ export default function SettingsPageContent() {
   };
   
   const webhookUrl = firefliesToken
-    ? `${window.location.origin}/api/generalWebhook?token=${firefliesToken}`
+    ? `https://us-central1-taskwiseai-v0.cloudfunctions.net/generalWebhook?token=${firefliesToken}`
     : "";
 
 
