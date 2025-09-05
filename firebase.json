@@ -4,25 +4,16 @@
     "source": ".",
     "ignore": [
       "firebase.json",
+      ".firebase/**",
       "**/.*",
       "**/node_modules/**"
     ],
     "frameworksBackend": {
-      "region": "us-central1",
-      "rewrites": [
-        {
-          "source": "/generalWebhook",
-          "function": "generalWebhook"
-        }
-      ]
+      "region": "us-central1"
     },
     "trailingSlash": false
   },
   "firestore": {
     "rules": "firestore.rules"
-  },
-  "functions": {
-    "source": "src/functions",
-    "runtime": "nodejs18"
   }
 }
