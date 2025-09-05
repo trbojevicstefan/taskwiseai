@@ -8,7 +8,8 @@ import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { usePlanningHistory } from '@/contexts/PlanningHistoryContext';
 import { useExploreHistory } from '@/contexts/ExploreHistoryContext';
 import { useToast } from '@/hooks/use-toast';
-import { processPastedContent, type StyleOption } from '@/ai/flows/process-pasted-content';
+import { processPastedContent } from '@/ai/flows/process-pasted-content';
+import type { StyleOption } from '@/types/paste-options'; // Corrected import
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';

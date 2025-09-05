@@ -13,9 +13,7 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import type { ExtractedTaskSchema } from '@/types/chat'; // Import the unified type
-
-const styleOptions = z.enum(['general', 'vibe_coding', 'ai_chatgpt', 'ai_claude', 'ai_gemini']);
-export type StyleOption = z.infer<typeof styleOptions>;
+import { styleOptions, type StyleOption } from '@/types/paste-options'; // Updated import
 
 const ProcessPastedContentInputSchema = z.object({
   pastedText: z.string().describe('The text content pasted by the user.'),
