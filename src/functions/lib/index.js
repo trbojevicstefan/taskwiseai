@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.generalWebhook = exports.generateWebhookToken = void 0;
 // src/functions/index.ts
+const functions = require("firebase-functions");
 const admin = require("firebase-admin");
 const uuid_1 = require("uuid");
 // The 'onCall' function handles CORS and auth automatically
