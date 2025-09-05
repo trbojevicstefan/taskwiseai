@@ -8,26 +8,14 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon, Link } from 'lucide-react';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
 import { useToast } from '@/hooks/use-toast';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { formatDistanceToNow } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getFirebaseServices } from '@/lib/firebase/config';
 
-
-interface RecentMeeting {
-    name: string; // "conferenceRecords/..."
-    displayName: string;
-    startTime: string;
-}
 
 const AVATAR_STYLES = [
   'adventurer', 'adventurer-neutral', 'avataaars', 'big-ears', 'big-smile', 
@@ -38,7 +26,7 @@ const AVATAR_STYLES = [
 
 
 export default function SettingsPageContent() {
-  const { user, firebaseUser, loading: authLoading, updateUserProfile } = useAuth();
+  const { user, loading: authLoading, updateUserProfile } = useAuth();
   const {
     isGoogleTasksConnected,
     isLoadingGoogleConnection,
@@ -119,35 +107,24 @@ export default function SettingsPageContent() {
   };
 
   const handleGenerateWebhook = async () => {
-    if (!firebaseUser) {
-      toast({ title: "Not Authenticated", description: "You must be logged in to perform this action.", variant: "destructive" });
-      return;
-    }
     setIsGeneratingToken(true);
     try {
-      const idToken = await firebaseUser.getIdToken(true);
-      const response = await fetch('/api/generateWebhookToken', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ idToken }),
-      });
+      const { app } = getFirebaseServices();
+      if (!app) throw new Error("Firebase not initialized");
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || `Request failed with status ${response.status}`);
-      }
-
-      const { token } = await response.json();
+      const functions = getFunctions(app, 'us-central1'); // Ensure region matches your function
+      const generateTokenFunction = httpsCallable(functions, 'generateWebhookToken');
       
+      const result = await generateTokenFunction();
+      const { token } = result.data as { token: string };
+
       // Update the user profile in Firestore via the context
       await updateUserProfile({ firefliesWebhookToken: token });
 
-      setFirefliesToken(token); // Update local state to reflect the change immediately
+      setFirefliesToken(token);
       toast({ title: "Webhook Token Generated", description: "Your new webhook URL is ready to be used." });
     } catch (error) {
-      console.error("Error calling generateWebhookToken API route:", error);
+      console.error("Error calling generateWebhookToken function:", error);
       toast({ title: "Error", description: (error as Error).message || "Could not generate a new webhook URL.", variant: "destructive" });
     } finally {
       setIsGeneratingToken(false);
@@ -160,20 +137,17 @@ export default function SettingsPageContent() {
       webhookUrlInputRef.current.select();
       
       try {
-        // First, try the modern clipboard API
         navigator.clipboard.writeText(webhookUrlInputRef.current.value).then(() => {
           setHasCopied(true);
           setTimeout(() => setHasCopied(false), 2500);
           toast({ title: "Copied!", description: "Webhook URL copied to clipboard." });
         }).catch(() => {
-          // If that fails, fall back to the older execCommand
           document.execCommand('copy');
           setHasCopied(true);
           setTimeout(() => setHasCopied(false), 2500);
           toast({ title: "Selected!", description: "URL selected. Press Ctrl+C to copy." });
         });
       } catch (err) {
-        // Catch any other errors and just select the text
         document.execCommand('copy');
         setHasCopied(true);
         setTimeout(() => setHasCopied(false), 2500);
