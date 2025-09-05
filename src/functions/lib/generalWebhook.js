@@ -53,8 +53,8 @@ exports.generalWebhook = (0, https_1.onRequest)({ secrets: ["FIREBASE_API_KEY", 
             title: title,
             inputText: text,
             extractedTasks: [], // Initially empty, AI can be run on this text in the app.
-            createdAt: (0, firestore_1.serverTimestamp)(),
-            lastActivityAt: (0, firestore_1.serverTimestamp)(),
+            createdAt: firestore_1.FieldValue.serverTimestamp(),
+            lastActivityAt: firestore_1.FieldValue.serverTimestamp(),
             folderId: null,
         };
         const planningSessionsRef = admin_1.db.collection(`users/${userId}/planningSessions`);

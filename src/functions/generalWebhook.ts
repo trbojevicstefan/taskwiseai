@@ -12,7 +12,6 @@ import { FieldValue } from 'firebase-admin/firestore';
  * The URL must contain a `token` query parameter for authentication.
  */
 export const generalWebhook = onRequest(
-  { secrets: ["FIREBASE_API_KEY", "NEXT_PUBLIC_FIREBASE_API_KEY"] },
   async (req, res) => {
     logger.info('General webhook received a request.');
 
