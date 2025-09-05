@@ -26,7 +26,7 @@ const AVATAR_STYLES = [
 
 
 export default function SettingsPageContent() {
-  const { user, loading: authLoading, updateUserProfile } = useAuth();
+  const { user, firebaseUser, loading: authLoading, updateUserProfile } = useAuth();
   const {
     isGoogleTasksConnected,
     isLoadingGoogleConnection,
@@ -108,28 +108,47 @@ export default function SettingsPageContent() {
 
   const handleGenerateWebhook = async () => {
     setIsGeneratingToken(true);
-    try {
-      const { app } = getFirebaseServices();
-      if (!app) throw new Error("Firebase not initialized");
-
-      const functions = getFunctions(app, 'us-central1'); // Ensure region matches your function
-      const generateTokenFunction = httpsCallable(functions, 'generateWebhookToken');
-      
-      const result = await generateTokenFunction();
-      const { token } = result.data as { token: string };
-
-      // Update the user profile in Firestore via the context
-      await updateUserProfile({ firefliesWebhookToken: token });
-
-      setFirefliesToken(token);
-      toast({ title: "Webhook Token Generated", description: "Your new webhook URL is ready to be used." });
-    } catch (error) {
-      console.error("Error calling generateWebhookToken function:", error);
-      toast({ title: "Error", description: (error as Error).message || "Could not generate a new webhook URL.", variant: "destructive" });
-    } finally {
-      setIsGeneratingToken(false);
+    if (!firebaseUser) {
+        toast({ title: "Not Authenticated", description: "You must be logged in to generate a token.", variant: "destructive" });
+        setIsGeneratingToken(false);
+        return;
     }
-  };
+    try {
+        const { app } = getFirebaseServices();
+        if (!app) throw new Error("Firebase not initialized");
+        
+        // Specify the region for the functions instance
+        const functions = getFunctions(app, 'us-central1');
+        
+        // Even for onRequest, httpsCallable is the simplest way to call it from the client SDK
+        // It correctly handles passing the auth token.
+        const generateTokenFunction = httpsCallable(functions, 'generateWebhookToken');
+        
+        const result = await generateTokenFunction();
+        
+        const { token } = result.data as { token: string };
+
+        if (!token) {
+            throw new Error("Function response did not include a token.");
+        }
+        
+        // No need to call updateUserProfile here as the function does it.
+        // We just need to update the local state to reflect the change.
+        setFirefliesToken(token);
+
+        // Manually update the user object in the auth context to reflect the new token
+        // without a full re-fetch, providing instant UI feedback.
+        await updateUserProfile({ firefliesWebhookToken: token });
+
+        toast({ title: "Webhook Token Generated", description: "Your new webhook URL is ready to be used." });
+    } catch (error: any) {
+        console.error("Error calling generateWebhookToken function:", error);
+        const errorMessage = error.details?.message || error.message || "Could not generate a new webhook URL.";
+        toast({ title: "Error", description: errorMessage, variant: "destructive" });
+    } finally {
+        setIsGeneratingToken(false);
+    }
+};
 
 
   const handleSelectAndCopy = () => {
