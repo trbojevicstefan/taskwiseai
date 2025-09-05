@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon } from 'lucide-react';
+import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon, Link } from 'lucide-react';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
 import { useToast } from '@/hooks/use-toast';
 import { generateFirefliesWebhookToken } from '@/lib/firebase/firestore';
@@ -126,7 +126,7 @@ export default function SettingsPageContent() {
     try {
         const newToken = await generateFirefliesWebhookToken(user.uid);
         setFirefliesToken(newToken);
-        toast({ title: "Webhook URL Generated", description: "Your new webhook URL is ready to be used." });
+        toast({ title: "Webhook Token Generated", description: "Your new webhook URL is ready to be used." });
     } catch (error) {
         toast({ title: "Error", description: "Could not generate a new webhook URL.", variant: "destructive" });
     } finally {
@@ -148,7 +148,10 @@ export default function SettingsPageContent() {
     return name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
   };
   
-  const webhookUrl = firefliesToken ? `https://taskwise.ai/firefliesWebhook?token=${firefliesToken}` : "";
+  // This constructs the URL to the *actual* Cloud Function endpoint
+  const webhookUrl = firefliesToken && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    ? `https://us-central1-${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID}.cloudfunctions.net/genericWebhook?token=${firefliesToken}`
+    : "";
 
 
   const handleSaveAvatar = async () => {
@@ -284,15 +287,18 @@ export default function SettingsPageContent() {
         {/* Integrations Settings */}
          <Card className="shadow-lg rounded-xl">
           <CardHeader>
-            <CardTitle className="font-headline text-xl">Integrations</CardTitle>
-            <CardDescription>Connect TaskWiseAI with other services to streamline your workflow.</CardDescription>
+             <div className="flex items-center gap-3">
+                <Link className="h-6 w-6 text-muted-foreground" />
+                <CardTitle className="font-headline text-xl">Incoming Webhook</CardTitle>
+            </div>
+            <CardDescription>Generate a unique webhook URL to send text data from any external service into a new Plan in TaskWiseAI.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            {/* Fireflies Integration */}
+            {/* Generic Webhook */}
              <div className="space-y-3 p-4 border rounded-md">
-              <h3 className="font-semibold text-md">Fireflies.ai</h3>
+              <h3 className="font-semibold text-md">General Purpose Webhook</h3>
               <p className="text-sm text-muted-foreground">
-                  Generate a unique webhook URL to automatically send meeting transcripts from Fireflies.ai to a new Plan in TaskWiseAI.
+                  Use this URL in any service that supports webhooks (like Zapier, IFTTT, or custom scripts) to send text to TaskWiseAI. The request must be a POST with a JSON body containing a "text" field.
               </p>
               {firefliesToken ? (
                   <div className='space-y-3'>
