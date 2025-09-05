@@ -3,6 +3,9 @@
 
 runConfig:
   maxInstances: 1
+backend:
+  runConfig:
+    minInstances: 0
 env:
   - variable: NEXT_PUBLIC_GOOGLE_CLIENT_ID
     secret: NEXT_PUBLIC_GOOGLE_CLIENT_ID
