@@ -1,15 +1,51 @@
-/**
- * This file is the main entry point for your Cloud Functions.
- * It exports all the functions that will be deployed.
- */
+// src/functions/index.ts
+import * as admin from "firebase-admin";
+import { v4 as uuidv4 } from "uuid";
+// The 'onCall' function handles CORS and auth automatically
+import { onCall } from "firebase-functions/v2/https";
+import { setGlobalOptions } from "firebase-functions/v2/options";
+import { logger } from "firebase-functions";
 
-// We are importing and re-exporting the functions from their individual files.
-// This keeps our main index file clean and organized.
-
-// Import and export the generalWebhook function
+// Import other functions
 import { generalWebhook } from "./generalWebhook";
-export { generalWebhook };
 
-// Import and export the new generateWebhookToken function
-import { generateWebhookToken } from "./generateWebhookToken";
-export { generateWebhookToken };
+// Set the region for all functions
+setGlobalOptions({ region: "us-central1" });
+
+// Initialize Firebase Admin SDK if not already initialized
+if (admin.apps.length === 0) {
+  admin.initializeApp();
+}
+
+const db = admin.firestore();
+
+export const generateWebhookToken = onCall(async (req) => {
+  // Authentication is handled automatically. The user's UID is in the context.
+  const userId = req.auth?.uid;
+
+  if (!userId) {
+    // This is the correct way to handle unauthenticated calls for an onCall function
+    logger.error("Unauthorized: No authorization token provided.");
+    throw new functions.https.HttpsError("unauthenticated", "You must be logged in to generate a token.");
+  }
+
+  const newToken = uuidv4();
+
+  try {
+    const userRef = db.collection("users").doc(userId);
+    await userRef.update({ firefliesWebhookToken: newToken });
+
+    logger.info(`Generated new webhook token for user ${userId}.`);
+    
+    // Return the new token. The SDK will handle the JSON wrapper.
+    return { token: newToken };
+
+  } catch (error) {
+    logger.error(`Error generating token for user ${userId}:`, error);
+    // Throw an HttpsError to send a clean error back to the client.
+    throw new functions.https.HttpsError("internal", "An error occurred while generating the token.", error);
+  }
+});
+
+// Re-export the existing generalWebhook
+export { generalWebhook };
