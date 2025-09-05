@@ -18,8 +18,6 @@ import {
 import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon, Link } from 'lucide-react';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
 import { useToast } from '@/hooks/use-toast';
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import { getFirebaseServices } from '@/lib/firebase/config';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { formatDistanceToNow } from 'date-fns';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
@@ -121,22 +119,32 @@ export default function SettingsPageContent() {
   };
 
   const handleGenerateWebhook = async () => {
-    if (!user) return;
-    setIsGeneratingToken(true);
-    try {
-        const { app } = getFirebaseServices();
-        const functions = getFunctions(app, 'us-central1');
-        const generateTokenFn = httpsCallable(functions, 'generateWebhookToken');
-        const result = await generateTokenFn();
-        const newToken = (result.data as { token: string }).token;
-        setFirefliesToken(newToken);
-        toast({ title: "Webhook Token Generated", description: "Your new webhook URL is ready to be used." });
-    } catch (error) {
-        console.error("Error calling generateWebhookToken function", error);
-        toast({ title: "Error", description: "Could not generate a new webhook URL.", variant: "destructive" });
-    } finally {
-        setIsGeneratingToken(false);
-    }
+      if (!user) return;
+      setIsGeneratingToken(true);
+      try {
+          // Make a request to our new API route
+          const response = await fetch('/api/generateWebhookToken', {
+              method: 'POST',
+          });
+          
+          if (!response.ok) {
+              const errorData = await response.json();
+              throw new Error(errorData.error || 'Failed to generate token');
+          }
+
+          const { token } = await response.json();
+          
+          // Update user profile which will update local state via AuthContext
+          await updateUserProfile({ firefliesWebhookToken: token });
+
+          setFirefliesToken(token); // Also update local state immediately for responsiveness
+          toast({ title: "Webhook Token Generated", description: "Your new webhook URL is ready to be used." });
+      } catch (error) {
+          console.error("Error calling generateWebhookToken API route", error);
+          toast({ title: "Error", description: (error as Error).message || "Could not generate a new webhook URL.", variant: "destructive" });
+      } finally {
+          setIsGeneratingToken(false);
+      }
   };
 
   const handleSelectAndCopy = () => {
