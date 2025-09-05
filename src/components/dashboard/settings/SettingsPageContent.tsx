@@ -1,3 +1,4 @@
+
 // src/components/dashboard/settings/SettingsPageContent.tsx
 "use client";
 
@@ -148,9 +149,9 @@ export default function SettingsPageContent() {
     return name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
   };
   
-  // This constructs the URL to the *actual* Cloud Function endpoint
-  const webhookUrl = firefliesToken && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID
-    ? `https://us-central1-${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID}.cloudfunctions.net/genericWebhook?token=${firefliesToken}`
+  // This now constructs the "pretty" URL that will be proxied by Firebase Hosting
+  const webhookUrl = firefliesToken
+    ? `https://taskwise.ai/generalWebhook?token=${firefliesToken}`
     : "";
 
 

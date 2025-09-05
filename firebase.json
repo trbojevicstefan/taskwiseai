@@ -9,7 +9,13 @@
     ],
     "frameworksBackend": {
       "region": "us-central1"
-    }
+    },
+    "rewrites": [
+      {
+        "source": "/generalWebhook",
+        "function": "generalWebhook"
+      }
+    ]
   },
   "firestore": {
     "rules": "firestore.rules"
