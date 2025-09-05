@@ -2,21 +2,25 @@
 import { onRequest } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
 import { db } from './admin'; // Import the initialized db instance
-import type { ExtractedTaskSchema } from '../types/chat';
+import { serverTimestamp } from 'firebase-admin/firestore';
 
 /**
  * A generic webhook to receive text data from any source.
  * Expects a POST request with a JSON body containing:
- *  - token: The user's unique webhook token for authentication.
  *  - text: The text content to be processed.
  *  - title (optional): A title for the new plan.
+ * The URL must contain a `token` query parameter for authentication.
  */
 export const genericWebhook = onRequest(
-  { secrets: ["FIREFLIES_WEBHOOK_SECRET"] }, // Keeping for potential future use, but not enforcing in code
   async (req, res) => {
     logger.info('Generic webhook received a request.');
 
-    // We will validate the token to find the user
+    if (req.method !== 'POST') {
+      logger.warn('Request received with non-POST method.');
+      res.status(405).send('Method Not Allowed');
+      return;
+    }
+
     const token = req.query.token as string;
     if (!token) {
         logger.warn('Request received without a token.');
@@ -25,8 +29,6 @@ export const genericWebhook = onRequest(
     }
 
     const payload = req.body;
-    logger.info('Received payload:', { payload: JSON.stringify(payload, null, 2) });
-
     const text = payload.text;
     if (!text) {
         logger.warn('Payload received without a "text" field.');
@@ -35,7 +37,6 @@ export const genericWebhook = onRequest(
     }
 
     try {
-        // Find user by webhook token
         const usersRef = db.collection('users');
         const userQuery = await usersRef.where('firefliesWebhookToken', '==', token).limit(1).get();
 
@@ -51,16 +52,24 @@ export const genericWebhook = onRequest(
 
         const title = payload.title || `New Plan from Webhook - ${new Date().toLocaleDateString()}`;
 
-        // Here we would call the Genkit flow to process the text.
-        // This is a placeholder for that future implementation.
-        logger.info(`Processing text for user ${userId} with title: "${title}"`);
-        logger.info(`Text snippet: ${text.substring(0, 150)}...`);
+        // In a real scenario, you would call your Genkit flow here to parse `text` into tasks.
+        // For now, we will create a plan with the raw text and an empty task list.
+        const newPlanData = {
+            userId: userId,
+            title: title,
+            inputText: text,
+            extractedTasks: [], // The Genkit flow would populate this.
+            createdAt: serverTimestamp(),
+            lastActivityAt: serverTimestamp(),
+            folderId: null,
+        };
 
-        // Placeholder: Creating a new plan would happen here.
-        // const newPlan = await createNewPlanningSession(userId, text, []);
-        // logger.info(`Successfully created new plan with ID: ${newPlan.id}`);
+        const planningSessionsRef = db.collection(`users/${userId}/planningSessions`);
+        const newPlanRef = await planningSessionsRef.add(newPlanData);
         
-        res.status(200).send('Webhook data is being processed.');
+        logger.info(`Successfully created new plan with ID: ${newPlanRef.id} for user ${userId}`);
+        
+        res.status(200).send({ success: true, message: 'Plan created successfully.', planId: newPlanRef.id });
 
     } catch (error) {
         logger.error('Error processing webhook:', error);
