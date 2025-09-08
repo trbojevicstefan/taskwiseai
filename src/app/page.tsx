@@ -58,8 +58,8 @@ const Section = ({
   subtitle?: string;
   children: React.ReactNode;
 }) => (
-  <section id={id} className="relative mx-auto w-full max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-    <div className="mb-10 flex flex-col items-start gap-3">
+  <section id={id} className="relative mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
+    <div className="mb-8 flex flex-col items-start gap-3 sm:mb-10">
       <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
         {title}
       </h2>
@@ -93,15 +93,15 @@ function DemoExtractor() {
 
   return (
     <Card className="border-white/10 bg-white/5 backdrop-blur">
-      <CardContent className="p-6">
+      <CardContent className="p-4 sm:p-6">
         <div className="grid gap-6 lg:grid-cols-2">
           <div>
             <div className="mb-2 flex items-center gap-2">
               <Pill>
-                <Mic className="h-3.5 w-3.5" /> Transcript / Notes
+                <Mic className="h-3.5 w-3.5" /> Transcript
               </Pill>
               <Pill>
-                <Sparkles className="h-3.5 w-3.5" /> AI Extractor
+                <Sparkles className="h-3.5 w-3.5" /> AI
               </Pill>
             </div>
             <Textarea
@@ -112,7 +112,7 @@ function DemoExtractor() {
             />
             <div className="mt-3 flex items-center gap-2 text-xs text-white/60">
               <Upload className="h-3.5 w-3.5" />
-              Supports: audio, video, text · Zoom/Meet/Teams imports
+              Supports: audio, video, text
             </div>
           </div>
 
@@ -131,13 +131,13 @@ function DemoExtractor() {
               {tasks.map((t, i) => (
                 <li
                   key={i}
-                  className="group flex items-start gap-3 rounded-lg border border-white/10 bg-black/30 p-4 text-sm text-white/90"
+                  className="group flex items-start gap-3 rounded-lg border border-white/10 bg-black/30 p-3 text-sm text-white/90"
                 >
                   <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FF4D4D] via-[#FF9900] to-[#FF2E97] text-[10px] font-bold text-white">
                     {i + 1}
                   </span>
                   <span className="flex-1 leading-5">{t}</span>
-                  <Button size="sm" variant="secondary" className="bg-white/10 text-white hover:bg-white/20">
+                  <Button size="sm" variant="secondary" className="hidden sm:inline-flex bg-white/10 text-white hover:bg-white/20">
                     Assign
                   </Button>
                 </li>
@@ -161,11 +161,11 @@ function ExploreMindmapTabs() {
       <TabsList className="mb-6 grid w-full grid-cols-3 bg-white/10 text-white">
         <TabsTrigger value="explore">Explore</TabsTrigger>
         <TabsTrigger value="mindmap">Mindmap</TabsTrigger>
-        <TabsTrigger value="chat">Chat to Tasks</TabsTrigger>
+        <TabsTrigger value="chat">Chat</TabsTrigger>
       </TabsList>
       <TabsContent value="explore">
         <Card className="border-white/10 bg-white/5 backdrop-blur">
-          <CardContent className="p-6">
+          <CardContent className="p-4 sm:p-6">
             <div className="grid gap-4 sm:grid-cols-3">
               {[
                 { icon: FileText, title: "Themes", text: "AI groups key themes across your transcript." },
@@ -190,18 +190,18 @@ function ExploreMindmapTabs() {
       <TabsContent value="mindmap">
         <Card className="border-white/10 bg-white/5 backdrop-blur">
           <CardContent className="p-6">
-            <div className="relative mx-auto h-[340px] w-full max-w-3xl">
+            <div className="relative mx-auto h-[300px] w-full max-w-3xl sm:h-[340px]">
               {/* Simple mindmap mock */}
               <div className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-xl border border-white/10 bg-black/40 px-4 py-2 text-white shadow-lg">Project Alpha</div>
               {[
                 { x: "10%", y: "15%", t: "Kickoff" },
-                { x: "82%", y: "18%", t: "Legal Review" },
-                { x: "18%", y: "80%", t: "Beta Ship" },
-                { x: "80%", y: "78%", t: "Investor Deck" },
+                { x: "82%", y: "18%", t: "Legal" },
+                { x: "18%", y: "80%", t: "Beta" },
+                { x: "80%", y: "78%", t: "Deck" },
               ].map((n, i) => (
                 <div
                   key={i}
-                  className="absolute rounded-xl border border-white/10 bg-black/30 px-3 py-1 text-sm text-white"
+                  className="absolute rounded-lg border border-white/10 bg-black/30 px-3 py-1 text-sm text-white sm:rounded-xl"
                   style={{ left: n.x, top: n.y }}
                 >
                   {n.t}
@@ -228,8 +228,8 @@ function ExploreMindmapTabs() {
 
       <TabsContent value="chat">
         <Card className="border-white/10 bg-white/5 backdrop-blur">
-          <CardContent className="p-6">
-            <div className="grid gap-4 sm:grid-cols-[1fr_280px]">
+          <CardContent className="p-4 sm:p-6">
+            <div className="grid gap-4 md:grid-cols-[1fr_280px]">
               <div className="rounded-xl border border-white/10 bg-black/30 p-4 text-white/90">
                 <div className="mb-3 flex items-center gap-2 text-xs text-white/60">
                   <MessageSquare className="h-3.5 w-3.5" /> Chat with AI
@@ -280,7 +280,7 @@ export default function TaskwiseAIPage() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
              <Logo size="md" />
-            <Badge className="ml-2 bg-white/10 text-white">Beta</Badge>
+            <Badge className="hidden sm:inline-flex bg-white/10 text-white">Beta</Badge>
           </div>
           <nav className="hidden items-center gap-6 text-sm text-white/70 md:flex">
             <a href="#features" className="hover:text-white">Features</a>
@@ -289,7 +289,7 @@ export default function TaskwiseAIPage() {
             <a href="#pricing" className="hover:text-white">Pricing</a>
           </nav>
           <div className="flex items-center gap-3">
-            <Button variant="secondary" className="bg-white/10 text-white hover:bg-white/20" asChild>
+            <Button variant="secondary" className="hidden sm:inline-flex bg-white/10 text-white hover:bg-white/20" asChild>
                 <Link href="/login">Sign in</Link>
             </Button>
             <Button className="bg-gradient-to-r from-[#FF4D4D] via-[#FF9900] to-[#FF2E97] text-white shadow-lg shadow-[#ff4d4d]/20" asChild>
@@ -303,7 +303,7 @@ export default function TaskwiseAIPage() {
       <section className="relative overflow-hidden">
         <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(800px_400px_at_50%_-10%,rgba(255,255,255,0.12),transparent)]" />
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-24 lg:px-8">
-          <div>
+          <div className="text-center lg:text-left">
             <motion.h1
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -312,24 +312,21 @@ export default function TaskwiseAIPage() {
             >
               Turn meetings into <GradientText>actionable plans</GradientText> in seconds
             </motion.h1>
-            <p className="mb-6 max-w-xl text-base text-white/70">
+            <p className="mb-6 max-w-xl mx-auto lg:mx-0 text-base text-white/70 sm:text-lg">
               TaskwiseAI breaks down transcripts, notes, or loose ideas into prioritized tasks, timelines, and mind‑maps. Explore your work, plan visually, or chat with AI to extract what matters.
             </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button className="bg-gradient-to-r from-[#FF4D4D] via-[#FF9900] to-[#FF2E97] text-white shadow-lg shadow-[#ff4d4d]/20" asChild>
+            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3">
+              <Button size="lg" className="bg-gradient-to-r from-[#FF4D4D] via-[#FF9900] to-[#FF2E97] text-white shadow-lg shadow-[#ff4d4d]/20" asChild>
                 <Link href="/signup">Try it free</Link>
               </Button>
-              <Button variant="secondary" className="bg-white/10 text-white hover:bg-white/20">
+              <Button size="lg" variant="secondary" className="bg-white/10 text-white hover:bg-white/20">
                 Watch demo <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
-              <div className="ml-2 flex items-center gap-2 text-xs text-white/60">
-                <Zap className="h-4 w-4" /> No credit card · 7‑day trial
-              </div>
             </div>
-            <div className="mt-6 flex flex-wrap items-center gap-4 text-xs text-white/60">
-              <span className="inline-flex items-center gap-2"><Brain className="h-4 w-4" /> GPT‑powered insights</span>
+             <div className="mt-6 flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-2 text-sm text-white/60">
+              <span className="inline-flex items-center gap-2"><Zap className="h-4 w-4" /> No credit card</span>
+              <span className="inline-flex items-center gap-2"><Brain className="h-4 w-4" /> GPT‑powered</span>
               <span className="inline-flex items-center gap-2"><GitBranch className="h-4 w-4" /> Clear dependencies</span>
-              <span className="inline-flex items-center gap-2"><CalendarCheck className="h-4 w-4" /> Auto timelines</span>
             </div>
           </div>
 
@@ -337,7 +334,7 @@ export default function TaskwiseAIPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
-            className="relative"
+            className="relative mt-8 lg:mt-0"
           >
             <div className="rounded-2xl border border-white/10 bg-white/5 p-2 shadow-2xl backdrop-blur">
               <div className="rounded-xl border border-white/10 bg-black/40 p-4">
@@ -400,7 +397,7 @@ export default function TaskwiseAIPage() {
         title={<><GradientText>Works with your stack</GradientText></>}
         subtitle="Sync tasks to Asana, Jira, Trello, Notion, Linear, and calendars. Import from Zoom, Google Meet, Teams; attach CRM context from HubSpot or Salesforce."
       >
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
           {["Zoom","Meet","Teams","Slack","Notion","Asana","Trello","Jira","Linear","Google Calendar","HubSpot","Salesforce"].map((name) => (
             <div key={name} className="flex items-center justify-center rounded-xl border border-white/10 bg-white/5 px-3 py-4 text-sm text-white/70 backdrop-blur">
               {name}
@@ -413,11 +410,11 @@ export default function TaskwiseAIPage() {
       <Section id="pricing" title="Simple, fair pricing">
         <div className="grid gap-6 md:grid-cols-3">
           {[
-            { tier: "Starter", price: "Free", blurb: "100 min / mo, basic export" },
+            { tier: "Starter", price: "$0", blurb: "100 min / mo, basic export" },
             { tier: "Pro", price: "$19", blurb: "1,000 min / mo, integrations" },
             { tier: "Team", price: "$49", blurb: "Unlimited internal users, SSO" },
           ].map((p, i) => (
-            <div key={p.tier} className="rounded-2xl border border-white/10 bg-white/5 p-6 text-white backdrop-blur">
+            <div key={p.tier} className="rounded-2xl border border-white/10 bg-white/5 p-6 text-white backdrop-blur flex flex-col">
               <div className="mb-2 text-sm text-white/60">{p.tier}</div>
               <div className="mb-1 text-3xl font-semibold">{p.price}<span className="text-base font-normal text-white/60">/mo</span></div>
               <p className="mb-4 text-sm text-white/70">{p.blurb}</p>
@@ -426,7 +423,7 @@ export default function TaskwiseAIPage() {
                 <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4"/> Explore & Mindmap views</li>
                 <li className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4"/> Exports & integrations</li>
               </ul>
-              <Button className="w-full bg-gradient-to-r from-[#FF4D4D] via-[#FF9900] to-[#FF2E97] text-white">Choose {p.tier}</Button>
+              <Button className="w-full mt-auto bg-gradient-to-r from-[#FF4D4D] via-[#FF9900] to-[#FF2E97] text-white">Choose {p.tier}</Button>
             </div>
           ))}
         </div>
@@ -434,13 +431,13 @@ export default function TaskwiseAIPage() {
 
       {/* Footer */}
       <footer className="border-t border-white/10 bg-black/30">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-6 px-4 py-10 sm:px-6 md:grid-cols-2 lg:px-8">
-          <div className="flex items-center gap-3 text-white/80">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-y-4 gap-x-6 px-4 py-8 sm:px-6 md:grid-cols-2 lg:px-8">
+          <div className="flex items-center justify-center md:justify-start gap-3 text-white/80">
             <Logo size="sm" isIconOnly={true}/>
             <span className="text-sm">TaskwiseAI</span>
             <span className="text-white/40">© {new Date().getFullYear()}</span>
           </div>
-          <div className="flex items-center justify-start gap-4 md:justify-end">
+          <div className="flex items-center justify-center md:justify-end gap-4">
             <a className="text-sm text-white/60 hover:text-white" href="#">Privacy</a>
             <a className="text-sm text-white/60 hover:text-white" href="#">Terms</a>
             <a className="text-sm text-white/60 hover:text-white" href="#">Contact</a>
@@ -450,3 +447,5 @@ export default function TaskwiseAIPage() {
     </main>
   );
 }
+
+    
