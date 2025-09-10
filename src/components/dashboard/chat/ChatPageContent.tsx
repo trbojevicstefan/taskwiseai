@@ -307,25 +307,27 @@ const useTypingEffect = (text: string, speed = 50) => {
 };
 
 
-const MessageDisplay: React.FC<{ message: ChatMessageType, onShowFullText: (text: string) => void }> = ({ message, onShowFullText }) => {
-  const isTyping = message.sender === 'ai' && message.id === 'ai-typing-indicator';
+const MessageDisplay: React.FC<{ message: ChatMessageType; onShowFullText: (text: string) => void }> = ({ message, onShowFullText }) => {
+  const isTyping = message.id === 'ai-typing-indicator';
   const displayedText = useTypingEffect(message.text, 50);
 
   if (isTyping) {
-      return (
-        <div className="flex items-center gap-2">
-            <div className="h-2 w-2 bg-primary rounded-full animate-pulse [animation-delay:-0.3s]" />
-            <div className="h-2 w-2 bg-primary rounded-full animate-pulse [animation-delay:-0.15s]" />
-            <div className="h-2 w-2 bg-primary rounded-full animate-pulse" />
-        </div>
-      );
+    return (
+      <div className="flex items-end gap-2 p-3">
+        <div className="h-2 w-2 bg-primary rounded-full animate-wave-breath" />
+        <div className="h-2 w-2 bg-primary rounded-full animate-wave-breath" style={{ animationDelay: '0.2s' }} />
+        <div className="h-2 w-2 bg-primary rounded-full animate-wave-breath" style={{ animationDelay: '0.4s' }} />
+      </div>
+    );
   }
 
   return (
     <div className={`p-3 rounded-xl shadow-md ${message.sender === 'user' ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-card text-card-foreground border rounded-bl-none'}`}>
-      <p className="text-sm font-body whitespace-pre-wrap">
-        {message.sender === 'ai' ? displayedText : message.text}
-      </p>
+      {message.text && (
+        <p className="text-sm font-body whitespace-pre-wrap">
+          {message.sender === 'ai' ? displayedText : message.text}
+        </p>
+      )}
       {message.attachedContent && (
         <Button variant="secondary" size="sm" className="mt-3 gap-2" onClick={() => onShowFullText(message.attachedContent ?? '')}>
           <Paperclip size={14} /> Attached Content ({message.attachedContent.length.toLocaleString()} chars)
@@ -534,7 +536,10 @@ export default function ChatPageContent() {
         timestamp: Date.now(),
         name: aiName,
       };
-      await addMessageToActiveSession(tempTypingIndicator);
+      // Add the indicator immediately
+      if(activeSessionId) {
+        await addMessageToActiveSession(tempTypingIndicator);
+      }
 
       let aiChatResponseText = "I'm having a little trouble. Could you rephrase?";
       let extractedDisplayTasks: ExtractedTaskSchema[] = [];
@@ -589,7 +594,14 @@ export default function ChatPageContent() {
         // Don't clear suggestions on error, keep the old ones
       }
 
-      await addMessageToActiveSession({ id: 'ai-typing-indicator', text: aiChatResponseText, sender: 'ai', timestamp: Date.now(), name: aiName });
+      // Final step: replace indicator with final message
+      if(activeSessionId) {
+        await addMessageToActiveSession({
+            ...tempTypingIndicator, // Use same ID to signal replacement
+            text: aiChatResponseText
+        });
+      }
+
       setIsSendingMessage(false);
   };
 
@@ -1012,7 +1024,7 @@ export default function ChatPageContent() {
             <div className="flex-1 flex flex-col min-h-0 bg-transparent"> {/* Ensure this panel allows content to shrink */}
               <div className="flex-1 p-0 overflow-hidden"> {/* Content area, no padding here, scrollarea handles it */}
                 <ScrollArea className="h-full p-4" ref={scrollAreaRef}> {/* ScrollArea takes full height and adds its own padding */}
-                  {currentMessages.length === 0 && !isSendingMessage && (
+                  {currentMessages.length === 0 && (
                     <Alert className="max-w-2xl mx-auto my-10 border-dashed">
                       <Info className="h-4 w-4" />
                       <AlertTitle>What's on your mind?</AlertTitle>

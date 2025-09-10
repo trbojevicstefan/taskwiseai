@@ -233,4 +233,20 @@
   .animate-main-task-fade-in {
     animation: fade-in-main-task 8s ease-in-out infinite;
   }
+
+  /* New animation for the AI typing indicator */
+  @keyframes wave-breath {
+    0%, 100% {
+      transform: translateY(0);
+      opacity: 0.5;
+    }
+    50% {
+      transform: translateY(-6px);
+      opacity: 1;
+    }
+  }
+
+  .animate-wave-breath {
+    animation: wave-breath 1.5s ease-in-out infinite;
+  }
 }
