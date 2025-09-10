@@ -1,4 +1,3 @@
-
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -7,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -29,7 +28,9 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
 import {
   ResizablePanelGroup,
   ResizablePanel,
@@ -318,6 +319,7 @@ export default function ChatPageContent() {
   const { folders } = useFolders();
 
   const [inputValue, setInputValue] = useState('');
+  const [pastedContent, setPastedContent] = useState('');
   const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [_suggestedTasksPanel, _setSuggestedTasksPanel] = useState<ExtractedTaskSchema[]>([]);
   const [_selectedTaskIds, _setSelectedTaskIds] = useState<Set<string>>(new Set());
@@ -332,14 +334,16 @@ export default function ChatPageContent() {
   const [taskForDetailView, setTaskForDetailView] = useState<ExtractedTaskSchema | null>(null);
 
   const [isFullTextViewerOpen, setIsFullTextViewerOpen] = useState(false);
-  const [textForViewer, setTextForViewer] = useState("");
+  const [editedPastedContent, setEditedPastedContent] = useState("");
+  const [isEditingPastedContent, setIsEditingPastedContent] = useState(false);
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const currentMessages = getActiveSession()?.messages || [];
   const prevMessagesLengthRef = useRef(currentMessages.length);
 
   const handleShowFullText = (text: string) => {
-    setTextForViewer(text);
+    setEditedPastedContent(text);
+    setIsEditingPastedContent(false);
     setIsFullTextViewerOpen(true);
   };
 
@@ -383,6 +387,7 @@ export default function ChatPageContent() {
     }
     _setSelectedTaskIds(new Set());
     setIsEditingTitle(false);
+    setPastedContent('');
   }, [activeSessionId, getActiveSession]);
 
 
@@ -482,7 +487,7 @@ export default function ChatPageContent() {
   const areAllUnaddedSuggestionsSelected = unaddedTasksInPanel > 0 && _selectedTaskIds.size === unaddedTasksInPanel;
 
 
-  const processTaskGeneration = async (messageContent: string, detailLevel?: 'light' | 'medium' | 'detailed', isRegeneration: boolean = false) => {
+  const processTaskGeneration = async (fullMessageContent: string, detailLevel?: 'light' | 'medium' | 'detailed', isRegeneration: boolean = false) => {
       setIsSendingMessage(true);
       let aiChatResponseText = "I'm having a little trouble. Could you rephrase?";
       let extractedDisplayTasks: ExtractedTaskSchema[] = [];
@@ -491,7 +496,7 @@ export default function ChatPageContent() {
         const currentTasks = getActiveSession()?.suggestedTasks || [];
         const sanitizedCurrentTasks = sanitizeTasksForAI(currentTasks);
         const extractInput: ExtractTasksFromChatInput = {
-          message: messageContent,
+          message: fullMessageContent,
           requestedDetailLevel: detailLevel,
           existingTasks: sanitizedCurrentTasks.length > 0 ? sanitizedCurrentTasks : undefined,
         };
@@ -500,7 +505,7 @@ export default function ChatPageContent() {
 
         aiChatResponseText = result.chatResponseText;
         if (!isRegeneration) {
-          setLastMessageForTaskGeneration(messageContent);
+          setLastMessageForTaskGeneration(fullMessageContent);
         }
 
         if (result.tasks) { // Always update with the full task list returned by the AI
@@ -550,38 +555,37 @@ export default function ChatPageContent() {
 
 
   const handleSendMessage = async () => {
-    if (inputValue.trim() === '') return;
-    const currentInput = inputValue;
-    setInputValue(''); 
+    if (inputValue.trim() === '' && pastedContent.trim() === '') return;
 
-    const userMessage: ChatMessageType = { 
-        id: `msg-${Date.now()}`, 
-        text: currentInput, 
-        sender: 'user', 
-        timestamp: Date.now(), 
-        avatar: userAvatar, 
-        name: userName 
+    const fullMessage = pastedContent
+        ? `${inputValue}\n\n--- Attached Content ---\n${pastedContent}`
+        : inputValue;
+
+    setInputValue('');
+    setPastedContent('');
+
+    const userMessage: ChatMessageType = {
+        id: `msg-${Date.now()}`,
+        text: fullMessage,
+        sender: 'user',
+        timestamp: Date.now(),
+        avatar: userAvatar,
+        name: userName
     };
-    
-    // Create new session if one doesn't exist.
-    // addMessageToActiveSession will now handle this internally, but it's safer to be explicit.
+
     let currentSessionId = activeSessionId;
     if (!currentSessionId) {
-        const newSession = await createNewSession();
-        if (newSession) {
-            currentSessionId = newSession.id;
-        } else {
-            // handle error, maybe show a toast
-            toast({title: "Error", description: "Could not start a new chat session.", variant: "destructive"});
+        const newSession = await createNewSession(userMessage); // Pass message to set title
+        if (!newSession) {
+            toast({ title: "Error", description: "Could not start a new chat session.", variant: "destructive" });
             return;
         }
+        currentSessionId = newSession.id;
+    } else {
+       await addMessageToActiveSession(userMessage);
     }
     
-    // Add user message to context/state.
-    await addMessageToActiveSession(userMessage);
-
-    // Now process the AI response.
-    await processTaskGeneration(currentInput, undefined, false);
+    await processTaskGeneration(fullMessage, undefined, false);
 };
 
   const handleRegenerateSuggestions = async (level: 'light' | 'medium' | 'detailed') => {
@@ -816,6 +820,12 @@ export default function ChatPageContent() {
     toast({ title: 'Chat Moved', description: `Chat has been moved successfully.` });
   };
   
+  const handleSavePastedContent = () => {
+    setPastedContent(editedPastedContent);
+    setIsFullTextViewerOpen(false);
+    toast({ title: "Content Updated", description: "The attached content has been saved."});
+  };
+
   const renderFolderMenuItems = (
       folderList: (Folder & { children: Folder[] })[],
       currentLevel = 0,
@@ -987,7 +997,26 @@ export default function ChatPageContent() {
                   )}
                 </ScrollArea>
               </div>
-              <div className="p-4 bg-transparent border-t">
+              <div className="p-4 bg-transparent border-t space-y-2">
+                  {pastedContent && (
+                      <div className="relative rounded-md border bg-muted/50 p-3">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <ClipboardPaste className="h-5 w-5 text-muted-foreground" />
+                                <div className="font-semibold">Pasted Content</div>
+                                <Badge variant="secondary">{pastedContent.length.toLocaleString()} chars</Badge>
+                            </div>
+                            <div className="flex items-center gap-1">
+                                <Button size="xs" variant="ghost" className="h-7" onClick={() => {setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(true);}}>Edit</Button>
+                                <Button size="xs" variant="ghost" className="h-7" onClick={() => {setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(false);}}>View</Button>
+                                <Button size="xs" variant="ghost" className="h-7 text-destructive hover:text-destructive" onClick={() => setPastedContent('')}>
+                                    <ClearIcon className="mr-1.5 h-3 w-3" />
+                                    Clear
+                                </Button>
+                            </div>
+                        </div>
+                      </div>
+                    )}
                   <div className="flex w-full items-center gap-2">
                       <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary"><Paperclip className="h-5 w-5" /><span className="sr-only">Attach file</span></Button>
                       <div className="animated-gradient-border-wrapper flex-1">
@@ -997,11 +1026,19 @@ export default function ChatPageContent() {
                               value={inputValue}
                               onChange={(e) => setInputValue(e.target.value)}
                               onKeyPress={(e) => e.key === 'Enter' && !isSendingMessage && handleSendMessage()}
+                               onPaste={(e) => {
+                                const paste = e.clipboardData.getData('text');
+                                if (paste.length > 200) { // Heuristic for large content
+                                  setPastedContent(prev => prev ? `${prev}\n\n${paste}` : paste);
+                                  toast({ title: "Content Attached", description: "Large text has been attached. You can add instructions below."});
+                                  e.preventDefault();
+                                }
+                              }}
                               className="w-full"
-                              disabled={isSendingMessage || (!activeSessionId && currentMessages.length === 0 && !inputValue) || isProcessingAiAction}
+                              disabled={isSendingMessage || (!activeSessionId && !inputValue && !pastedContent) || isProcessingAiAction}
                           />
                       </div>
-                      <Button onClick={handleSendMessage} disabled={isSendingMessage || !inputValue.trim() || isProcessingAiAction} className="bg-primary text-primary-foreground hover:bg-primary/90"><Send className="h-5 w-5 mr-0 sm:mr-2" /><span className="hidden sm:inline">Send</span></Button>
+                      <Button onClick={handleSendMessage} disabled={isSendingMessage || (!inputValue.trim() && !pastedContent.trim()) || isProcessingAiAction} className="bg-primary text-primary-foreground hover:bg-primary/90"><Send className="h-5 w-5 mr-0 sm:mr-2" /><span className="hidden sm:inline">Send</span></Button>
                   </div>
               </div>
             </div>
@@ -1074,14 +1111,22 @@ export default function ChatPageContent() {
       <Dialog open={isFullTextViewerOpen} onOpenChange={setIsFullTextViewerOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Full Text</DialogTitle>
-            <DialogDescription>
-              Viewing the complete text content.
-            </DialogDescription>
+            <DialogTitle>{isEditingPastedContent ? "Edit" : "View"} Attached Content</DialogTitle>
           </DialogHeader>
-          <ScrollArea className="max-h-[70vh] my-4 rounded-md border p-4">
-            <pre className="text-sm whitespace-pre-wrap font-sans">{textForViewer}</pre>
-          </ScrollArea>
+          <div className="py-4">
+            <Textarea
+              value={isEditingPastedContent ? editedPastedContent : pastedContent}
+              onChange={(e) => isEditingPastedContent && setEditedPastedContent(e.target.value)}
+              readOnly={!isEditingPastedContent}
+              className="h-[60vh] max-h-[70vh] min-h-[300px]"
+            />
+          </div>
+          {isEditingPastedContent && (
+            <DialogFooter>
+                <Button variant="outline" onClick={() => setIsFullTextViewerOpen(false)}>Cancel</Button>
+                <Button onClick={handleSavePastedContent}>Save Content</Button>
+            </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
     </>

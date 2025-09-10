@@ -1,4 +1,3 @@
-
 // src/components/dashboard/explore/ExplorePageContent.tsx
 "use client";
 
@@ -6,7 +5,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input'; // Added for title editing
-import { Loader2, Sparkles, Brain, PlusCircle, Edit2, X, Network, Maximize, Minimize, ClipboardCopy, ImageDown, Info, Rows, Columns, Undo, Redo, Folder as FolderIcon, FolderOpen, Eye } from 'lucide-react';
+import { Loader2, Sparkles, Brain, PlusCircle, Edit2, X, Network, Maximize, Minimize, ClipboardCopy, ImageDown, Info, Rows, Columns, Undo, Redo, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { generateMindMap, type GenerateMindMapInput } from '@/ai/flows/generate-mind-map-flow';
 import { extractTasksFromChat } from '@/ai/flows/extract-tasks';
@@ -40,8 +39,10 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Badge } from '@/components/ui/badge';
 
 
 const sanitizeTaskForInternalState = (task: any): DisplayTask => {
@@ -83,6 +84,7 @@ export default function ExplorePageContent() {
   const { folders } = useFolders();
 
   const [inputText, setInputText] = useState('');
+  const [pastedContent, setPastedContent] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [isProcessingNodeAction, setIsProcessingNodeAction] = useState(false); // New state for node actions
   const [exploredRootTask, setExploredRootTask] = useState<DisplayTask | null>(null);
@@ -96,6 +98,9 @@ export default function ExplorePageContent() {
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [isFullTextViewerOpen, setIsFullTextViewerOpen] = useState(false);
+  const [editedPastedContent, setEditedPastedContent] = useState("");
+  const [isEditingPastedContent, setIsEditingPastedContent] = useState(false);
+
 
   // State for undo/redo
   const [history, setHistory] = useState<(DisplayTask | null)[]>([]);
@@ -154,7 +159,18 @@ export default function ExplorePageContent() {
 
   useEffect(() => {
     if (activeSession) {
-      setInputText(activeSession.inputText);
+      const fullInput = activeSession.inputText;
+      // Simple heuristic: if input contains our separator, split it.
+      const separator = "\n\n--- Attached Content ---\n";
+      if (fullInput.includes(separator)) {
+        const parts = fullInput.split(separator);
+        setInputText(parts[0]);
+        setPastedContent(parts[1] || "");
+      } else {
+        setInputText(fullInput);
+        setPastedContent("");
+      }
+
       const rootTask = activeSession.exploredTasks?.[0] || null;
       setExploredRootTask(rootTask);
       setEditableTitle(activeSession.title);
@@ -174,6 +190,7 @@ export default function ExplorePageContent() {
       
     } else {
       setInputText('');
+      setPastedContent('');
       setExploredRootTask(null);
       setEditableTitle("New Exploration");
       setIsInputAreaVisible(true);
@@ -265,15 +282,17 @@ export default function ExplorePageContent() {
   }, [exploredRootTask, toast]);
 
   const handleExplore = async () => {
-    if (inputText.trim() === '') {
+    if (inputText.trim() === '' && pastedContent.trim() === '') {
       toast({ title: "Input Empty", description: "Please enter some text to explore.", variant: "destructive" });
       return;
     }
     setIsProcessing(true);
     setExploredRootTask(null);
 
+    const fullPrompt = pastedContent ? `${inputText}\n\n--- Attached Content ---\n${pastedContent}` : inputText;
+
     try {
-      const generateInput: GenerateMindMapInput = { topic: inputText };
+      const generateInput: GenerateMindMapInput = { topic: fullPrompt };
       const result = await generateMindMap(generateInput);
       let newRootTask: DisplayTask | null = null;
 
@@ -297,11 +316,13 @@ export default function ExplorePageContent() {
       updateStateAndHistory(newRootTask);
 
       const sessionTitle = result.rootTask?.title || "Untitled Exploration";
+      const fullInputTextForSaving = pastedContent ? `${inputText}\n\n--- Attached Content ---\n${pastedContent}` : inputText;
       
       if (!activeExploreSessionId) {
-        await createNewExploreSession(inputText, newRootTask ? [sanitizeTaskForFirestore(newRootTask)] : [], sessionTitle);
+        await createNewExploreSession(fullInputTextForSaving, newRootTask ? [sanitizeTaskForFirestore(newRootTask)] : [], sessionTitle);
       } else {
         await updateExploreSessionTitle(activeExploreSessionId, sessionTitle);
+        await updateActiveExploreSession({ inputText: fullInputTextForSaving });
         setEditableTitle(sessionTitle);
       }
 
@@ -490,6 +511,12 @@ export default function ExplorePageContent() {
       setExpandedNodes(rootIds);
   };
   
+    const handleSavePastedContent = () => {
+    setPastedContent(editedPastedContent);
+    setIsFullTextViewerOpen(false);
+    toast({ title: "Content Updated", description: "The attached content has been saved."});
+  };
+
   const renderFolderMenuItems = (
       folderList: (Folder & { children: Folder[] })[],
       currentLevel = 0,
@@ -535,8 +562,7 @@ export default function ExplorePageContent() {
 
   const anyProcessing = isProcessing || isProcessingNodeAction;
   const currentFolderId = getActiveExploreSession()?.folderId;
-  const showInputSnippet = !isInputAreaVisible && exploredRootTask;
-
+  
   return (
     <>
     <div className="flex flex-col h-full space-y-4" ref={containerRef}>
@@ -602,15 +628,6 @@ export default function ExplorePageContent() {
             </div>
           </div>
 
-          {showInputSnippet && (
-            <div className="mt-4 p-3 rounded-md bg-muted/50 border border-dashed">
-              <p className="text-sm text-muted-foreground truncate">
-                <span className="font-semibold text-foreground">Original Input:</span> {activeSession?.inputText}
-              </p>
-              <Button variant="link" className="p-0 h-auto text-xs" onClick={() => setIsFullTextViewerOpen(true)}>View Full Input</Button>
-            </div>
-          )}
-
           {isInputAreaVisible && (
             <div className="mt-4 space-y-3">
                 <Alert className="border-primary/30 bg-primary/5">
@@ -620,18 +637,47 @@ export default function ExplorePageContent() {
                     Provide a topic, project idea, or question, and the AI will generate a visual mind map to help you explore its components. Use <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono text-xs">Ctrl+V</kbd> to paste from anywhere.
                   </AlertDescription>
                 </Alert>
+                
+                {pastedContent && (
+                  <div className="relative rounded-md border bg-muted/50 p-3">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                            <ClipboardPaste className="h-5 w-5 text-muted-foreground" />
+                            <div className="font-semibold">Pasted Content</div>
+                            <Badge variant="secondary">{pastedContent.length.toLocaleString()} chars</Badge>
+                        </div>
+                        <div className="flex items-center gap-1">
+                            <Button size="xs" variant="ghost" className="h-7" onClick={() => {setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(true);}}>Edit</Button>
+                            <Button size="xs" variant="ghost" className="h-7" onClick={() => {setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(false);}}>View</Button>
+                            <Button size="xs" variant="ghost" className="h-7 text-destructive hover:text-destructive" onClick={() => setPastedContent('')}>
+                                <ClearIcon className="mr-1.5 h-3 w-3" />
+                                Clear
+                            </Button>
+                        </div>
+                    </div>
+                  </div>
+                )}
+                
                 <div className="animated-gradient-border-wrapper">
                     <Textarea
-                        placeholder="Paste your notes, ideas, or a block of text here... The AI will generate a visual mind map."
+                        placeholder={pastedContent ? "Add instructions for the AI or provide a title for the attached content..." : "Paste your notes, ideas, or a block of text here..."}
                         value={inputText}
                         onChange={(e) => setInputText(e.target.value)}
+                        onPaste={(e) => {
+                            const paste = e.clipboardData.getData('text');
+                            if (paste.length > 200) {
+                                setPastedContent(prev => prev ? `${prev}\n\n${paste}` : paste);
+                                toast({ title: "Content Attached", description: "Large text has been attached. You can add a title or instructions above."});
+                                e.preventDefault();
+                            }
+                        }}
                         rows={6}
                         className="resize-none !border-none !ring-0 !shadow-none !ring-offset-0"
                         disabled={anyProcessing}
                     />
                 </div>
               <div className="flex gap-2">
-                <Button onClick={handleExplore} disabled={anyProcessing || !inputText.trim()} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                <Button onClick={handleExplore} disabled={anyProcessing || (!inputText.trim() && !pastedContent.trim())} className="bg-primary hover:bg-primary/90 text-primary-foreground">
                   {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
                   {activeExploreSessionId && exploredRootTask ? "Update Mind Map" : "Generate Mind Map"}
                 </Button>
@@ -693,14 +739,25 @@ export default function ExplorePageContent() {
     <Dialog open={isFullTextViewerOpen} onOpenChange={setIsFullTextViewerOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Full Input Text</DialogTitle>
-            <DialogDescription>
-              The complete original text used to generate this exploration.
+            <DialogTitle>{isEditingPastedContent ? "Edit" : "View"} Pasted Content</DialogTitle>
+             <DialogDescription>
+              {isEditingPastedContent ? "Make changes to the attached content." : "The complete original text used to generate this exploration."}
             </DialogDescription>
           </DialogHeader>
-          <ScrollArea className="max-h-[70vh] my-4 rounded-md border p-4">
-            <pre className="text-sm whitespace-pre-wrap font-sans">{activeSession?.inputText}</pre>
-          </ScrollArea>
+          <div className="py-4">
+              <Textarea
+                  value={isEditingPastedContent ? editedPastedContent : pastedContent}
+                  onChange={(e) => isEditingPastedContent && setEditedPastedContent(e.target.value)}
+                  readOnly={!isEditingPastedContent}
+                  className="h-[60vh] max-h-[70vh] min-h-[300px]"
+              />
+          </div>
+          {isEditingPastedContent && (
+            <DialogFooter>
+                <Button variant="outline" onClick={() => setIsFullTextViewerOpen(false)}>Cancel</Button>
+                <Button onClick={handleSavePastedContent}>Save Content</Button>
+            </DialogFooter>
+          )}
         </DialogContent>
     </Dialog>
     </>

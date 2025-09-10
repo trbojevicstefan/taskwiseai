@@ -1,4 +1,3 @@
-
 // src/components/dashboard/planning/PlanningPageContent.tsx
 "use client";
 
@@ -58,6 +57,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 
@@ -198,7 +198,8 @@ export default function PlanningPageContent() {
   const [editableTitle, setEditableTitle] = useState(""); // For title editing input
 
   const [isFullTextViewerOpen, setIsFullTextViewerOpen] = useState(false);
-  const [textForViewer, setTextForViewer] = useState("");
+  const [editedPastedContent, setEditedPastedContent] = useState("");
+  const [isEditingPastedContent, setIsEditingPastedContent] = useState(false);
 
 
   const stableGetActivePlanningSession = useCallback(getActivePlanningSession, [getActivePlanningSession]);
@@ -206,7 +207,7 @@ export default function PlanningPageContent() {
   useEffect(() => {
     const activeSession = stableGetActivePlanningSession();
     if (activeSession) {
-      setPastedContent(activeSession.inputText); // All content goes here now
+      setPastedContent(activeSession.inputText);
       setTypedInput(''); // Typed input is transient
       setExtractedTasks(activeSession.extractedTasks || []); 
       setSelectedTaskIds(new Set());
@@ -237,8 +238,8 @@ export default function PlanningPageContent() {
     setSelectedTaskIds(new Set());
 
     // Combine pasted content with typed instructions
-    const fullPrompt = pastedContent ? 
-        `User instructions: "${typedInput}"\n\n---Pasted Content---\n${pastedContent}` 
+    const fullPrompt = pastedContent 
+        ? `${typedInput}\n\n--- Attached Content ---\n${pastedContent}` 
         : typedInput;
 
     try {
@@ -744,6 +745,12 @@ export default function PlanningPageContent() {
     updatePlanningSession(activePlanningSessionId, { folderId });
     toast({ title: 'Plan Moved', description: `Plan has been moved successfully.` });
   };
+
+  const handleSavePastedContent = () => {
+    setPastedContent(editedPastedContent);
+    setIsFullTextViewerOpen(false);
+    toast({ title: "Content Updated", description: "The attached content has been saved."});
+  };
   
   const renderFolderMenuItems = (
       folderList: (Folder & { children: Folder[] })[],
@@ -871,7 +878,8 @@ export default function PlanningPageContent() {
                             <Badge variant="secondary">{pastedContent.length.toLocaleString()} chars</Badge>
                         </div>
                         <div className="flex items-center gap-1">
-                            <Button size="xs" variant="ghost" className="h-7" onClick={() => {setTextForViewer(pastedContent); setIsFullTextViewerOpen(true);}}>View</Button>
+                            <Button size="xs" variant="ghost" className="h-7" onClick={() => {setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(true);}}>Edit</Button>
+                            <Button size="xs" variant="ghost" className="h-7" onClick={() => {setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(false);}}>View</Button>
                             <Button size="xs" variant="ghost" className="h-7 text-destructive hover:text-destructive" onClick={() => setPastedContent('')}>
                                 <ClearIcon className="mr-1.5 h-3 w-3" />
                                 Clear
@@ -1083,14 +1091,25 @@ export default function PlanningPageContent() {
       <Dialog open={isFullTextViewerOpen} onOpenChange={setIsFullTextViewerOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Full Input Text</DialogTitle>
+            <DialogTitle>{isEditingPastedContent ? "Edit" : "View"} Pasted Content</DialogTitle>
             <DialogDescription>
-              The complete original text used to generate this plan.
+              {isEditingPastedContent ? "Make changes to the attached content." : "The complete original text used to generate this plan."}
             </DialogDescription>
           </DialogHeader>
-          <ScrollArea className="max-h-[70vh] my-4 rounded-md border p-4">
-            <pre className="text-sm whitespace-pre-wrap font-sans">{textForViewer}</pre>
-          </ScrollArea>
+          <div className="py-4">
+            <Textarea
+              value={isEditingPastedContent ? editedPastedContent : pastedContent}
+              onChange={(e) => isEditingPastedContent && setEditedPastedContent(e.target.value)}
+              readOnly={!isEditingPastedContent}
+              className="h-[60vh] max-h-[70vh] min-h-[300px]"
+            />
+          </div>
+          {isEditingPastedContent && (
+            <DialogFooter>
+                <Button variant="outline" onClick={() => setIsFullTextViewerOpen(false)}>Cancel</Button>
+                <Button onClick={handleSavePastedContent}>Save Content</Button>
+            </DialogFooter>
+          )}
         </DialogContent>
       </Dialog>
     </>
