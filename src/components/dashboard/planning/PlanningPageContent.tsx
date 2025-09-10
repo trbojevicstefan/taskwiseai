@@ -867,7 +867,7 @@ export default function PlanningPageContent() {
                         value={inputText}
                         onChange={(e) => setInputText(e.target.value)}
                         rows={6}
-                        className="resize-none !border-none !ring-0 !shadow-none !ring-offset-0"
+                        className="resize-none bg-background"
                         disabled={anyProcessing}
                     />
                 </div>
