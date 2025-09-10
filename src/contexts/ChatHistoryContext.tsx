@@ -132,49 +132,50 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
     if (!user?.uid || !activeSessionId) return;
 
     setSessions(currentSessions => {
-        const sessionIndex = currentSessions.findIndex(s => s.id === activeSessionId);
+        const newSessions = [...currentSessions];
+        const sessionIndex = newSessions.findIndex(s => s.id === activeSessionId);
         if (sessionIndex === -1) return currentSessions;
 
-        const newSessions = [...currentSessions];
         const targetSession = { ...newSessions[sessionIndex] };
         
-        let newMessages: Message[];
+        let newMessagesArray;
+        const existingIndicatorIndex = targetSession.messages.findIndex(m => m.id === 'ai-typing-indicator');
 
-        if (message.id === 'ai-typing-indicator' && message.text === '') {
-            // Add the typing indicator if it doesn't exist
-            if (!targetSession.messages.some(m => m.id === 'ai-typing-indicator')) {
-                newMessages = [...targetSession.messages, message];
+        if (message.id === 'ai-typing-indicator') {
+            // Add the indicator if it doesn't already exist
+            if (existingIndicatorIndex === -1) {
+                newMessagesArray = [...targetSession.messages, message];
             } else {
-                newMessages = targetSession.messages; // Already exists, do nothing
+                return currentSessions; // Do nothing if it's already there
             }
-        } else if (message.id === 'ai-typing-indicator' && message.text !== '') {
-            // This is the final response. Remove indicator and add final message.
-            const messagesWithoutIndicator = targetSession.messages.filter(m => m.id !== 'ai-typing-indicator');
-            newMessages = [...messagesWithoutIndicator, { ...message, id: `ai-msg-${Date.now()}` }];
+        } else if (message.sender === 'ai' && message.id !== 'ai-typing-indicator') {
+            // This is the final AI response. Remove the indicator and add the new message.
+             const messagesWithoutIndicator = targetSession.messages.filter(m => m.id !== 'ai-typing-indicator');
+             newMessagesArray = [...messagesWithoutIndicator, message];
         } else {
-            // This is a user message
-            newMessages = [...targetSession.messages, message];
+            // This is a user message. Just add it.
+            newMessagesArray = [...targetSession.messages, message];
         }
 
         const updatedSession = {
             ...targetSession,
-            messages: newMessages,
+            messages: newMessagesArray,
             lastActivityAt: new Date(),
         };
 
         newSessions[sessionIndex] = updatedSession;
         
-        // Only persist to Firestore when it's not a temporary indicator
-        if (message.text !== '') {
+        // Persist to Firestore only for non-indicator messages or final AI messages.
+        if (message.id !== 'ai-typing-indicator') {
             updateChatSessionInFirestore(user.uid, activeSessionId, { messages: updatedSession.messages }).catch(error => {
                 console.error("Failed to update session messages in Firestore", error);
                 toast({ title: "Error", description: "Could not save message.", variant: "destructive" });
             });
         }
-
+        
         return newSessions;
     });
-  }, [user, activeSessionId, toast]);
+}, [user, activeSessionId, toast]);
 
 
   const getActiveSession = useCallback((): ChatSession | undefined => {
