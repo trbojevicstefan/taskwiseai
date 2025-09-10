@@ -133,41 +133,40 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
 
     setSessions(currentSessions => {
         const sessionIndex = currentSessions.findIndex(s => s.id === activeSessionId);
-        if (sessionIndex === -1) {
-            console.error(`Could not find session with ID ${activeSessionId} to add message.`);
-            return currentSessions;
-        }
+        if (sessionIndex === -1) return currentSessions;
 
         const newSessions = [...currentSessions];
         const targetSession = { ...newSessions[sessionIndex] };
-        let updatedMessages: Message[];
+        
+        let newMessages: Message[];
 
-        const indicatorIndex = targetSession.messages.findIndex(m => m.id === 'ai-typing-indicator');
-
-        // This is a user message, or the first time the typing indicator is added
-        if (message.sender === 'user' || (message.sender === 'ai' && message.text === '' && indicatorIndex === -1)) {
-            updatedMessages = [...targetSession.messages, message];
-        } 
-        // This is the final AI response, meant to replace the indicator
-        else if (message.sender === 'ai' && message.text !== '' && indicatorIndex !== -1) {
-            updatedMessages = [...targetSession.messages];
-            // Replace the indicator with the final message content
-            updatedMessages[indicatorIndex] = { ...message, id: `ai-msg-${Date.now()}` }; 
-        } 
-        else {
-             // Fallback to avoid adding duplicate indicators or other weird states
-            updatedMessages = targetSession.messages;
+        if (message.id === 'ai-typing-indicator' && message.text === '') {
+            // Add the typing indicator if it doesn't exist
+            if (!targetSession.messages.some(m => m.id === 'ai-typing-indicator')) {
+                newMessages = [...targetSession.messages, message];
+            } else {
+                newMessages = targetSession.messages; // Already exists, do nothing
+            }
+        } else if (message.id === 'ai-typing-indicator' && message.text !== '') {
+            // This is the final response. Remove indicator and add final message.
+            const messagesWithoutIndicator = targetSession.messages.filter(m => m.id !== 'ai-typing-indicator');
+            newMessages = [...messagesWithoutIndicator, { ...message, id: `ai-msg-${Date.now()}` }];
+        } else {
+            // This is a user message
+            newMessages = [...targetSession.messages, message];
         }
 
-        newSessions[sessionIndex] = {
+        const updatedSession = {
             ...targetSession,
-            messages: updatedMessages,
+            messages: newMessages,
             lastActivityAt: new Date(),
         };
 
+        newSessions[sessionIndex] = updatedSession;
+        
         // Only persist to Firestore when it's not a temporary indicator
         if (message.text !== '') {
-            updateChatSessionInFirestore(user.uid, activeSessionId, { messages: updatedMessages }).catch(error => {
+            updateChatSessionInFirestore(user.uid, activeSessionId, { messages: updatedSession.messages }).catch(error => {
                 console.error("Failed to update session messages in Firestore", error);
                 toast({ title: "Error", description: "Could not save message.", variant: "destructive" });
             });
