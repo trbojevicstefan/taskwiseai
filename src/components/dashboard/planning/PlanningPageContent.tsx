@@ -59,6 +59,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
 
 
 // Helper to sanitize a single task for Firestore compatibility
@@ -787,7 +788,6 @@ export default function PlanningPageContent() {
     return rootFolders;
   }, [folders]);
 
-  const showInputSnippet = !isInputAreaVisible && extractedTasks.length > 0;
   const anyProcessing = isGeneratingInitialPlan || isProcessingSubtasks || isProcessingBatchBriefs || isProcessingSimplify;
 
   return (
@@ -852,16 +852,6 @@ export default function PlanningPageContent() {
             </div>
           </div>
           
-          {showInputSnippet && (
-            <div className="mt-4 p-3 rounded-md bg-muted/50 border border-dashed">
-              <p className="text-sm text-muted-foreground truncate">
-                <span className="font-semibold text-foreground">Original Input:</span> {getActivePlanningSession()?.inputText}
-              </p>
-              <Button variant="link" className="p-0 h-auto text-xs" onClick={() => {setTextForViewer(pastedContent); setIsFullTextViewerOpen(true);}}>View Full Input</Button>
-            </div>
-          )}
-
-
           {isInputAreaVisible && (
             <div className="mt-4 space-y-3">
                 <Alert className="border-primary/30 bg-primary/5">
