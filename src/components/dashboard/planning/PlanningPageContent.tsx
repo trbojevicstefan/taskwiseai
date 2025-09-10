@@ -6,7 +6,7 @@ import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input'; // Added for title editing
-import { Loader2, Sparkles, Brain, ListTree, Share2, PlusCircle, Settings, Edit2, AlertTriangle, X, CalendarDays, Zap as SimplifyIcon, Copy, Info, Folder as FolderIcon, FolderOpen, Eye } from 'lucide-react';
+import { Loader2, Sparkles, Brain, ListTree, Share2, PlusCircle, Settings, Edit2, AlertTriangle, X, CalendarDays, Zap as SimplifyIcon, Copy, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { extractTasksFromChat, type ExtractTasksFromChatInput, type ExtractTasksFromChatOutput } from '@/ai/flows/extract-tasks';
 import { generateResearchBrief, type GenerateResearchBriefInput, type GenerateResearchBriefOutput } from '@/ai/flows/generate-research-brief-flow';
@@ -198,6 +198,8 @@ export default function PlanningPageContent() {
 
   const [isFullTextViewerOpen, setIsFullTextViewerOpen] = useState(false);
 
+  const [isInputCollapsed, setIsInputCollapsed] = useState(false);
+
 
   const stableGetActivePlanningSession = useCallback(getActivePlanningSession, [getActivePlanningSession]);
 
@@ -222,6 +224,16 @@ export default function PlanningPageContent() {
     }
     setIsEditingTitle(false); // Ensure editing mode is off when session changes
   }, [activePlanningSessionId, stableGetActivePlanningSession]);
+
+  useEffect(() => {
+    // Collapse input if text is long
+    const TEXT_COLLAPSE_THRESHOLD = 200;
+    if (inputText.length > TEXT_COLLAPSE_THRESHOLD) {
+      setIsInputCollapsed(true);
+    } else {
+      setIsInputCollapsed(false);
+    }
+  }, [inputText]);
 
   const handleGeneratePlan = async () => {
     if (inputText.trim() === '') {
@@ -862,14 +874,31 @@ export default function PlanningPageContent() {
                   </AlertDescription>
                 </Alert>
                 <div className="animated-gradient-border-wrapper">
-                    <Textarea
-                        placeholder="Paste your notes, ideas, or a block of text here... The AI will break it down into actionable tasks."
-                        value={inputText}
-                        onChange={(e) => setInputText(e.target.value)}
-                        rows={6}
-                        className="resize-none bg-background"
-                        disabled={anyProcessing}
-                    />
+                    {isInputCollapsed && inputText ? (
+                         <div className="relative flex min-h-[128px] w-full items-center justify-center rounded-md border border-input bg-background p-4">
+                            <div className="text-center">
+                                <ClipboardPaste className="mx-auto h-8 w-8 text-muted-foreground" />
+                                <p className="mt-2 font-semibold">Pasted Content</p>
+                                <p className="text-sm text-muted-foreground">{inputText.length.toLocaleString()} characters</p>
+                                <div className="mt-3 flex items-center gap-2 justify-center">
+                                    <Button size="sm" variant="secondary" onClick={() => setIsFullTextViewerOpen(true)}>View Content</Button>
+                                    <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setInputText('')}>
+                                        <ClearIcon className="mr-1.5 h-4 w-4" />
+                                        Clear
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    ) : (
+                        <Textarea
+                            placeholder="Paste your notes, ideas, or a block of text here... The AI will break it down into actionable tasks."
+                            value={inputText}
+                            onChange={(e) => setInputText(e.target.value)}
+                            rows={6}
+                            className="resize-none bg-background"
+                            disabled={anyProcessing}
+                        />
+                    )}
                 </div>
               <div className="flex gap-2">
                 <Button onClick={handleGeneratePlan} disabled={anyProcessing || !inputText.trim()} className="bg-primary hover:bg-primary/90 text-primary-foreground">
