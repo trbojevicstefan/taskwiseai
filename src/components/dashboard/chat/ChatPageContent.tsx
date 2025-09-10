@@ -1,3 +1,4 @@
+
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -282,18 +283,52 @@ const sanitizeTasksForAI = (tasks: ExtractedTaskSchema[]): any[] => {
   });
 };
 
+const useTypingEffect = (text: string, speed = 50) => {
+    const [displayedText, setDisplayedText] = useState('');
+    const words = useMemo(() => text.split(' '), [text]);
+
+    useEffect(() => {
+        setDisplayedText('');
+        if (text) {
+            let i = 0;
+            const timer = setInterval(() => {
+                if (i < words.length) {
+                    setDisplayedText(prev => prev + (prev ? ' ' : '') + words[i]);
+                    i++;
+                } else {
+                    clearInterval(timer);
+                }
+            }, speed);
+            return () => clearInterval(timer);
+        }
+    }, [text, words, speed]);
+
+    return displayedText;
+};
+
+
 const MessageDisplay: React.FC<{ message: ChatMessageType, onShowFullText: (text: string) => void }> = ({ message, onShowFullText }) => {
-  const MAX_SNIPPET_LENGTH = 400;
-  const isLongText = message.text.length > MAX_SNIPPET_LENGTH;
+  const isTyping = message.sender === 'ai' && message.id === 'ai-typing-indicator';
+  const displayedText = useTypingEffect(message.text, 50);
+
+  if (isTyping) {
+      return (
+        <div className="flex items-center gap-2">
+            <div className="h-2 w-2 bg-primary rounded-full animate-pulse [animation-delay:-0.3s]" />
+            <div className="h-2 w-2 bg-primary rounded-full animate-pulse [animation-delay:-0.15s]" />
+            <div className="h-2 w-2 bg-primary rounded-full animate-pulse" />
+        </div>
+      );
+  }
 
   return (
     <div className={`p-3 rounded-xl shadow-md ${message.sender === 'user' ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-card text-card-foreground border rounded-bl-none'}`}>
       <p className="text-sm font-body whitespace-pre-wrap">
-        {isLongText ? `${message.text.substring(0, MAX_SNIPPET_LENGTH)}...` : message.text}
+        {message.sender === 'ai' ? displayedText : message.text}
       </p>
-      {isLongText && (
-        <Button variant="link" className="p-0 h-auto text-current mt-2 text-sm" onClick={() => onShowFullText(message.text)}>
-          Show full text
+      {message.attachedContent && (
+        <Button variant="secondary" size="sm" className="mt-3 gap-2" onClick={() => onShowFullText(message.attachedContent ?? '')}>
+          <Paperclip size={14} /> Attached Content ({message.attachedContent.length.toLocaleString()} chars)
         </Button>
       )}
     </div>
@@ -336,13 +371,14 @@ export default function ChatPageContent() {
   const [isFullTextViewerOpen, setIsFullTextViewerOpen] = useState(false);
   const [editedPastedContent, setEditedPastedContent] = useState("");
   const [isEditingPastedContent, setIsEditingPastedContent] = useState(false);
+  const [textForViewer, setTextForViewer] = useState("");
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const currentMessages = getActiveSession()?.messages || [];
   const prevMessagesLengthRef = useRef(currentMessages.length);
 
   const handleShowFullText = (text: string) => {
-    setEditedPastedContent(text);
+    setTextForViewer(text);
     setIsEditingPastedContent(false);
     setIsFullTextViewerOpen(true);
   };
@@ -487,8 +523,19 @@ export default function ChatPageContent() {
   const areAllUnaddedSuggestionsSelected = unaddedTasksInPanel > 0 && _selectedTaskIds.size === unaddedTasksInPanel;
 
 
-  const processTaskGeneration = async (fullMessageContent: string, detailLevel?: 'light' | 'medium' | 'detailed', isRegeneration: boolean = false) => {
+  const processTaskGeneration = async (promptText: string, contextText: string | null, detailLevel?: 'light' | 'medium' | 'detailed', isRegeneration: boolean = false) => {
       setIsSendingMessage(true);
+      const fullMessageForAI = contextText ? `${promptText}\n\n--- Attached Content ---\n${contextText}` : promptText;
+
+      const tempTypingIndicator: ChatMessageType = {
+        id: 'ai-typing-indicator',
+        text: '',
+        sender: 'ai',
+        timestamp: Date.now(),
+        name: aiName,
+      };
+      await addMessageToActiveSession(tempTypingIndicator);
+
       let aiChatResponseText = "I'm having a little trouble. Could you rephrase?";
       let extractedDisplayTasks: ExtractedTaskSchema[] = [];
 
@@ -496,7 +543,7 @@ export default function ChatPageContent() {
         const currentTasks = getActiveSession()?.suggestedTasks || [];
         const sanitizedCurrentTasks = sanitizeTasksForAI(currentTasks);
         const extractInput: ExtractTasksFromChatInput = {
-          message: fullMessageContent,
+          message: fullMessageForAI,
           requestedDetailLevel: detailLevel,
           existingTasks: sanitizedCurrentTasks.length > 0 ? sanitizedCurrentTasks : undefined,
         };
@@ -505,7 +552,7 @@ export default function ChatPageContent() {
 
         aiChatResponseText = result.chatResponseText;
         if (!isRegeneration) {
-          setLastMessageForTaskGeneration(fullMessageContent);
+          setLastMessageForTaskGeneration(fullMessageForAI);
         }
 
         if (result.tasks) { // Always update with the full task list returned by the AI
@@ -542,14 +589,7 @@ export default function ChatPageContent() {
         // Don't clear suggestions on error, keep the old ones
       }
 
-      const aiMessage: ChatMessageType = {
-        id: `msg-${Date.now() + 1}`,
-        text: aiChatResponseText,
-        sender: 'ai',
-        timestamp: Date.now(),
-        name: aiName
-      };
-      await addMessageToActiveSession(aiMessage);
+      await addMessageToActiveSession({ id: 'ai-typing-indicator', text: aiChatResponseText, sender: 'ai', timestamp: Date.now(), name: aiName });
       setIsSendingMessage(false);
   };
 
@@ -557,22 +597,19 @@ export default function ChatPageContent() {
   const handleSendMessage = async () => {
     if (inputValue.trim() === '' && pastedContent.trim() === '') return;
 
-    const fullMessage = pastedContent
-        ? `${inputValue}\n\n--- Attached Content ---\n${pastedContent}`
-        : inputValue;
-
-    setInputValue('');
-    setPastedContent('');
-
     const userMessage: ChatMessageType = {
         id: `msg-${Date.now()}`,
-        text: fullMessage,
+        text: inputValue,
+        attachedContent: pastedContent || null,
         sender: 'user',
         timestamp: Date.now(),
         avatar: userAvatar,
         name: userName
     };
 
+    setInputValue('');
+    setPastedContent('');
+    
     let currentSessionId = activeSessionId;
     if (!currentSessionId) {
         const newSession = await createNewSession(userMessage); // Pass message to set title
@@ -585,7 +622,7 @@ export default function ChatPageContent() {
        await addMessageToActiveSession(userMessage);
     }
     
-    await processTaskGeneration(fullMessage, undefined, false);
+    await processTaskGeneration(inputValue, pastedContent, undefined, false);
 };
 
   const handleRegenerateSuggestions = async (level: 'light' | 'medium' | 'detailed') => {
@@ -593,7 +630,8 @@ export default function ChatPageContent() {
       toast({ title: "Cannot Regenerate", description: "No previous message context found for task generation.", variant: "destructive"});
       return;
     }
-    await processTaskGeneration(lastMessageForTaskGeneration, level, true);
+    // lastMessageForTaskGeneration contains the full prompt with attached content if any
+    await processTaskGeneration(lastMessageForTaskGeneration, null, level, true);
   };
 
 
@@ -826,6 +864,18 @@ export default function ChatPageContent() {
     toast({ title: "Content Updated", description: "The attached content has been saved."});
   };
 
+  const handleOpenEditPastedContent = () => {
+    setEditedPastedContent(pastedContent);
+    setIsEditingPastedContent(true);
+    setIsFullTextViewerOpen(true);
+  };
+
+  const handleOpenViewPastedContent = () => {
+    setTextForViewer(pastedContent);
+    setIsEditingPastedContent(false);
+    setIsFullTextViewerOpen(true);
+  };
+
   const renderFolderMenuItems = (
       folderList: (Folder & { children: Folder[] })[],
       currentLevel = 0,
@@ -987,14 +1037,7 @@ export default function ChatPageContent() {
                       {msg.sender === 'user' && <Avatar className="h-9 w-9 border shrink-0"><AvatarImage src={msg.avatar} alt={msg.name || 'User'} data-ai-hint="profile picture"/><AvatarFallback>{getInitials(msg.name)}</AvatarFallback></Avatar>}
                     </div>
                   ))}
-                  {isSendingMessage && currentMessages.length > 0 && currentMessages[currentMessages.length-1].sender === 'user' && (
-                    <div className="flex items-start gap-3 my-4">
-                       <div className="h-9 w-9 border rounded-full flex items-center justify-center bg-background shrink-0">
-                          <Logo size="sm" isIconOnly={true} />
-                        </div>
-                      <div className="p-3 rounded-lg shadow bg-muted text-muted-foreground rounded-bl-none"><Loader2 className="h-5 w-5 animate-spin" /></div>
-                    </div>
-                  )}
+                  
                 </ScrollArea>
               </div>
               <div className="p-4 bg-transparent border-t space-y-2">
@@ -1007,8 +1050,8 @@ export default function ChatPageContent() {
                                 <Badge variant="secondary">{pastedContent.length.toLocaleString()} chars</Badge>
                             </div>
                             <div className="flex items-center gap-1">
-                                <Button size="xs" variant="ghost" className="h-7" onClick={() => {setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(true);}}>Edit</Button>
-                                <Button size="xs" variant="ghost" className="h-7" onClick={() => {setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(false);}}>View</Button>
+                                <Button size="xs" variant="ghost" className="h-7" onClick={handleOpenEditPastedContent}>Edit</Button>
+                                <Button size="xs" variant="ghost" className="h-7" onClick={handleOpenViewPastedContent}>View</Button>
                                 <Button size="xs" variant="ghost" className="h-7 text-destructive hover:text-destructive" onClick={() => setPastedContent('')}>
                                     <ClearIcon className="mr-1.5 h-3 w-3" />
                                     Clear
@@ -1115,7 +1158,7 @@ export default function ChatPageContent() {
           </DialogHeader>
           <div className="py-4">
             <Textarea
-              value={isEditingPastedContent ? editedPastedContent : pastedContent}
+              value={isEditingPastedContent ? editedPastedContent : textForViewer}
               onChange={(e) => isEditingPastedContent && setEditedPastedContent(e.target.value)}
               readOnly={!isEditingPastedContent}
               className="h-[60vh] max-h-[70vh] min-h-[300px]"

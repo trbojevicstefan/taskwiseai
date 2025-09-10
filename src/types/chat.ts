@@ -19,6 +19,7 @@ export interface ExtractedTaskSchema {
 export interface Message {
   id: string; // Firestore document ID or temporary client-side ID
   text: string;
+  attachedContent?: string | null; // New field for large pasted content
   sender: 'user' | 'ai';
   timestamp: number; // Firestore Timestamp or client-side number
   avatar?: string;
