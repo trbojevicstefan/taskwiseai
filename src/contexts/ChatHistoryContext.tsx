@@ -1,3 +1,4 @@
+
 // src/contexts/ChatHistoryContext.tsx
 "use client";
 
@@ -137,36 +138,40 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
             return currentSessions;
         }
 
+        const newSessions = [...currentSessions];
+        const targetSession = { ...newSessions[sessionIndex] };
         let updatedMessages: Message[];
-        const targetSession = currentSessions[sessionIndex];
 
-        // If the incoming message is the typing indicator, just add it.
-        if (message.id === 'ai-typing-indicator') {
+        const indicatorIndex = targetSession.messages.findIndex(m => m.id === 'ai-typing-indicator');
+
+        // This is a user message, or the first time the typing indicator is added
+        if (message.sender === 'user' || (message.sender === 'ai' && message.text === '' && indicatorIndex === -1)) {
             updatedMessages = [...targetSession.messages, message];
-        } else {
-            // This is a final AI response or a user message.
-            // We need to filter out any existing typing indicators.
-            const messagesWithoutIndicator = targetSession.messages.filter(
-                m => m.id !== 'ai-typing-indicator'
-            );
-            // And add the new message.
-            updatedMessages = [...messagesWithoutIndicator, { ...message, id: message.id || `msg-${Date.now()}` }];
+        } 
+        // This is the final AI response, meant to replace the indicator
+        else if (message.sender === 'ai' && message.text !== '' && indicatorIndex !== -1) {
+            updatedMessages = [...targetSession.messages];
+            // Replace the indicator with the final message content
+            updatedMessages[indicatorIndex] = { ...message, id: `ai-msg-${Date.now()}` }; 
+        } 
+        else {
+             // Fallback to avoid adding duplicate indicators or other weird states
+            updatedMessages = targetSession.messages;
         }
 
-        const newSessions = [...currentSessions];
         newSessions[sessionIndex] = {
             ...targetSession,
             messages: updatedMessages,
             lastActivityAt: new Date(),
         };
 
-        // Persist the final state of messages to Firestore.
-        // This is an optimistic update.
-        updateChatSessionInFirestore(user.uid, activeSessionId, { messages: updatedMessages }).catch(error => {
-            console.error("Failed to update session messages in Firestore", error);
-            toast({ title: "Error", description: "Could not save message.", variant: "destructive" });
-            // Optionally revert state here if Firestore update fails.
-        });
+        // Only persist to Firestore when it's not a temporary indicator
+        if (message.text !== '') {
+            updateChatSessionInFirestore(user.uid, activeSessionId, { messages: updatedMessages }).catch(error => {
+                console.error("Failed to update session messages in Firestore", error);
+                toast({ title: "Error", description: "Could not save message.", variant: "destructive" });
+            });
+        }
 
         return newSessions;
     });
