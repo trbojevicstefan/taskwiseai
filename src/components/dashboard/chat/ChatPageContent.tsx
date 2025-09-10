@@ -423,7 +423,7 @@ export default function ChatPageContent() {
         if (scrollAreaRef.current) {
           scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
         }
-      }, 2);
+      }, 2); // Small delay to allow DOM to update
     }
     prevMessagesLengthRef.current = currentMessages.length;
   }, [currentMessages]);
