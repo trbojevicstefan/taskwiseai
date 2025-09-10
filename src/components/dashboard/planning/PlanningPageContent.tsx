@@ -39,7 +39,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
   DropdownMenu,
@@ -161,7 +160,8 @@ const truncateTitle = (title: string | undefined, maxLength: number = 30): strin
 
 export default function PlanningPageContent() {
   const { user } = useAuth();
-  const [inputText, setInputText] = useState('');
+  const [pastedContent, setPastedContent] = useState('');
+  const [typedInput, setTypedInput] = useState('');
   const [isGeneratingInitialPlan, setIsGeneratingInitialPlan] = useState(false);
   const [extractedTasks, setExtractedTasks] = useState<DisplayTask[]>([]);
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
@@ -197,8 +197,7 @@ export default function PlanningPageContent() {
   const [editableTitle, setEditableTitle] = useState(""); // For title editing input
 
   const [isFullTextViewerOpen, setIsFullTextViewerOpen] = useState(false);
-
-  const [isInputCollapsed, setIsInputCollapsed] = useState(false);
+  const [textForViewer, setTextForViewer] = useState("");
 
 
   const stableGetActivePlanningSession = useCallback(getActivePlanningSession, [getActivePlanningSession]);
@@ -206,7 +205,8 @@ export default function PlanningPageContent() {
   useEffect(() => {
     const activeSession = stableGetActivePlanningSession();
     if (activeSession) {
-      setInputText(activeSession.inputText);
+      setPastedContent(activeSession.inputText); // All content goes here now
+      setTypedInput(''); // Typed input is transient
       setExtractedTasks(activeSession.extractedTasks || []); 
       setSelectedTaskIds(new Set());
       setEditableTitle(activeSession.title); // Initialize editable title
@@ -216,7 +216,8 @@ export default function PlanningPageContent() {
         setIsInputAreaVisible(true);
       }
     } else {
-      setInputText('');
+      setPastedContent('');
+      setTypedInput('');
       setExtractedTasks([]);
       setSelectedTaskIds(new Set());
       setIsInputAreaVisible(true);
@@ -225,26 +226,22 @@ export default function PlanningPageContent() {
     setIsEditingTitle(false); // Ensure editing mode is off when session changes
   }, [activePlanningSessionId, stableGetActivePlanningSession]);
 
-  useEffect(() => {
-    // Collapse input if text is long
-    const TEXT_COLLAPSE_THRESHOLD = 200;
-    if (inputText.length > TEXT_COLLAPSE_THRESHOLD) {
-      setIsInputCollapsed(true);
-    } else {
-      setIsInputCollapsed(false);
-    }
-  }, [inputText]);
 
   const handleGeneratePlan = async () => {
-    if (inputText.trim() === '') {
+    if (pastedContent.trim() === '' && typedInput.trim() === '') {
       toast({ title: "Input Empty", description: "Please enter some text to generate a plan.", variant: "destructive" });
       return;
     }
     setIsGeneratingInitialPlan(true);
     setSelectedTaskIds(new Set());
 
+    // Combine pasted content with typed instructions
+    const fullPrompt = pastedContent ? 
+        `User instructions: "${typedInput}"\n\n---Pasted Content---\n${pastedContent}` 
+        : typedInput;
+
     try {
-      const extractInput: ExtractTasksFromChatInput = { message: inputText }; 
+      const extractInput: ExtractTasksFromChatInput = { message: fullPrompt }; 
       const result: ExtractTasksFromChatOutput = await extractTasksFromChat(extractInput);
       let newDisplayTasks: DisplayTask[] = [];
 
@@ -266,12 +263,13 @@ export default function PlanningPageContent() {
       }
 
       if (activePlanningSessionId) {
-        updateActivePlanningSession({ inputText, extractedTasks: newDisplayTasks.map(sanitizeTaskForFirestoreUtil) });
-        setEditableTitle(getActivePlanningSession()?.title || inputText.substring(0,40) || "Updated Plan");
+        updateActivePlanningSession({ inputText: pastedContent, extractedTasks: newDisplayTasks.map(sanitizeTaskForFirestoreUtil) });
+        setEditableTitle(getActivePlanningSession()?.title || typedInput.substring(0,40) || "Updated Plan");
       } else {
-        const newSession = await createNewPlanningSession(inputText, newDisplayTasks.map(sanitizeTaskForFirestoreUtil));
+        const newSession = await createNewPlanningSession(pastedContent, newDisplayTasks.map(sanitizeTaskForFirestoreUtil), typedInput);
         if(newSession) setEditableTitle(newSession.title);
       }
+      setTypedInput(''); // Clear typed input after generation
 
     } catch (error) {
       console.error("Error generating plan:", error);
@@ -376,7 +374,7 @@ export default function PlanningPageContent() {
     const newExtractedTasks = updateRecursively(extractedTasks);
     setExtractedTasks(newExtractedTasks);
     if(activePlanningSessionId) {
-        updateActivePlanningSession({ inputText: inputText, extractedTasks: newExtractedTasks.map(sanitizeTaskForFirestoreUtil) });
+        updateActivePlanningSession({ inputText: pastedContent, extractedTasks: newExtractedTasks.map(sanitizeTaskForFirestoreUtil) });
     }
     setIsTaskDetailDialogVisible(false);
     toast({ title: "Task Updated", description: `Details for "${sanitizedUpdatedTask.title}" saved.`});
@@ -437,7 +435,7 @@ export default function PlanningPageContent() {
       
       setExtractedTasks(finalUpdatedTasks);
       if(activePlanningSessionId){
-          updateActivePlanningSession({ inputText: inputText, extractedTasks: finalUpdatedTasks.map(sanitizeTaskForFirestoreUtil) });
+          updateActivePlanningSession({ inputText: pastedContent, extractedTasks: finalUpdatedTasks.map(sanitizeTaskForFirestoreUtil) });
       }
 
     } catch (error) {
@@ -502,7 +500,7 @@ export default function PlanningPageContent() {
     
     setExtractedTasks(tempExtractedTasks); 
     if(activePlanningSessionId) {
-        updateActivePlanningSession({ inputText: inputText, extractedTasks: tempExtractedTasks.map(sanitizeTaskForFirestoreUtil) });
+        updateActivePlanningSession({ inputText: pastedContent, extractedTasks: tempExtractedTasks.map(sanitizeTaskForFirestoreUtil) });
     }
 
     setIsProcessingBatchBriefs(false);
@@ -558,7 +556,7 @@ export default function PlanningPageContent() {
     });
 
     if (activePlanningSessionId) {
-      updateActivePlanningSession({ inputText, extractedTasks: newExtractedTasks.map(sanitizeTaskForFirestoreUtil) });
+      updateActivePlanningSession({ inputText: pastedContent, extractedTasks: newExtractedTasks.map(sanitizeTaskForFirestoreUtil) });
     }
 
     toast({ title: "Task Deleted", description: `"${taskToDelete.title}" and its subtasks have been removed.` });
@@ -633,7 +631,7 @@ export default function PlanningPageContent() {
         
         setExtractedTasks(finalUpdatedTasks);
         if (activePlanningSessionId) {
-            updateActivePlanningSession({ inputText: inputText, extractedTasks: finalUpdatedTasks.map(sanitizeTaskForFirestoreUtil) });
+            updateActivePlanningSession({ inputText: pastedContent, extractedTasks: finalUpdatedTasks.map(sanitizeTaskForFirestoreUtil) });
         }
         
         setSelectedTaskIds(prev => {
@@ -698,7 +696,7 @@ export default function PlanningPageContent() {
     const newExtractedTasks = updateDueDatesRecursively(extractedTasks, selectedTaskIds);
     setExtractedTasks(newExtractedTasks);
     if (activePlanningSessionId) {
-      updateActivePlanningSession({ inputText, extractedTasks: newExtractedTasks.map(sanitizeTaskForFirestoreUtil) });
+      updateActivePlanningSession({ inputText: pastedContent, extractedTasks: newExtractedTasks.map(sanitizeTaskForFirestoreUtil) });
     }
     toast({ title: "Due Dates Updated", description: `Due dates set for selected task(s) and their subtasks.` });
     setIsSetDueDateDialogOpen(false);
@@ -731,7 +729,7 @@ export default function PlanningPageContent() {
       // Or, we can directly update the local `editableTitle` used for display if the session object itself in context is updated
     } catch (error) {
       console.error("Error renaming plan:", error);
-      toast({ title: "Rename Failed", description: "Could not rename the plan.", variant: "destructive" });
+      toast({ title: "Error", description: "Could not rename the plan.", variant: "destructive" });
     }
   };
 
@@ -859,7 +857,7 @@ export default function PlanningPageContent() {
               <p className="text-sm text-muted-foreground truncate">
                 <span className="font-semibold text-foreground">Original Input:</span> {getActivePlanningSession()?.inputText}
               </p>
-              <Button variant="link" className="p-0 h-auto text-xs" onClick={() => setIsFullTextViewerOpen(true)}>View Full Input</Button>
+              <Button variant="link" className="p-0 h-auto text-xs" onClick={() => {setTextForViewer(pastedContent); setIsFullTextViewerOpen(true);}}>View Full Input</Button>
             </div>
           )}
 
@@ -873,35 +871,43 @@ export default function PlanningPageContent() {
                     Paste your meeting notes, project brief, or any text to have AI structure it into a plan. You can also paste anywhere in the app with <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono text-xs">Ctrl+V</kbd>.
                   </AlertDescription>
                 </Alert>
-                <div className="animated-gradient-border-wrapper">
-                    {isInputCollapsed && inputText ? (
-                         <div className="relative flex min-h-[128px] w-full items-center justify-center rounded-md border border-input bg-background p-4">
-                            <div className="text-center">
-                                <ClipboardPaste className="mx-auto h-8 w-8 text-muted-foreground" />
-                                <p className="mt-2 font-semibold">Pasted Content</p>
-                                <p className="text-sm text-muted-foreground">{inputText.length.toLocaleString()} characters</p>
-                                <div className="mt-3 flex items-center gap-2 justify-center">
-                                    <Button size="sm" variant="secondary" onClick={() => setIsFullTextViewerOpen(true)}>View Content</Button>
-                                    <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setInputText('')}>
-                                        <ClearIcon className="mr-1.5 h-4 w-4" />
-                                        Clear
-                                    </Button>
-                                </div>
-                            </div>
+                
+                {pastedContent && (
+                  <div className="relative rounded-md border bg-muted/50 p-3">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                            <ClipboardPaste className="h-5 w-5 text-muted-foreground" />
+                            <div className="font-semibold">Pasted Content</div>
+                            <Badge variant="secondary">{pastedContent.length.toLocaleString()} chars</Badge>
                         </div>
-                    ) : (
-                        <Textarea
-                            placeholder="Paste your notes, ideas, or a block of text here... The AI will break it down into actionable tasks."
-                            value={inputText}
-                            onChange={(e) => setInputText(e.target.value)}
-                            rows={6}
-                            className="resize-none bg-background"
-                            disabled={anyProcessing}
-                        />
-                    )}
+                        <div className="flex items-center gap-1">
+                            <Button size="xs" variant="ghost" className="h-7" onClick={() => {setTextForViewer(pastedContent); setIsFullTextViewerOpen(true);}}>View</Button>
+                            <Button size="xs" variant="ghost" className="h-7 text-destructive hover:text-destructive" onClick={() => setPastedContent('')}>
+                                <ClearIcon className="mr-1.5 h-3 w-3" />
+                                Clear
+                            </Button>
+                        </div>
+                    </div>
+                  </div>
+                )}
+                
+                <div className="animated-gradient-border-wrapper">
+                    <Textarea
+                        placeholder={pastedContent ? "Now, add instructions for the AI..." : "Paste content here, or type a request..."}
+                        value={typedInput}
+                        onChange={(e) => setTypedInput(e.target.value)}
+                        onPaste={(e) => {
+                            const paste = e.clipboardData.getData('text');
+                            setPastedContent(prev => prev ? `${prev}\n\n${paste}` : paste);
+                            e.preventDefault();
+                        }}
+                        rows={4}
+                        className="resize-none bg-background"
+                        disabled={anyProcessing}
+                    />
                 </div>
               <div className="flex gap-2">
-                <Button onClick={handleGeneratePlan} disabled={anyProcessing || !inputText.trim()} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                <Button onClick={handleGeneratePlan} disabled={anyProcessing || (!pastedContent.trim() && !typedInput.trim())} className="bg-primary hover:bg-primary/90 text-primary-foreground">
                   {isGeneratingInitialPlan ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
                   {activePlanningSessionId && extractedTasks.length > 0 ? "Update Plan" : "Generate Plan"}
                 </Button>
@@ -1029,7 +1035,7 @@ export default function PlanningPageContent() {
           </ResizablePanelGroup>
         )}
         
-        {(!isGeneratingInitialPlan && !isProcessingSubtasks && !isProcessingBatchBriefs) && extractedTasks.length === 0 && (activePlanningSessionId || inputText) && !isInputAreaVisible && (
+        {(!isGeneratingInitialPlan && !isProcessingSubtasks && !isProcessingBatchBriefs) && extractedTasks.length === 0 && (activePlanningSessionId || pastedContent) && !isInputAreaVisible && (
              <div className="flex flex-col items-center justify-center text-muted-foreground p-10 flex-1">
                 <ListTree size={48} className="opacity-50 mb-4" />
                 <p className="text-lg font-medium">No tasks extracted for this plan.</p>
@@ -1093,7 +1099,7 @@ export default function PlanningPageContent() {
             </DialogDescription>
           </DialogHeader>
           <ScrollArea className="max-h-[70vh] my-4 rounded-md border p-4">
-            <pre className="text-sm whitespace-pre-wrap font-sans">{getActivePlanningSession()?.inputText}</pre>
+            <pre className="text-sm whitespace-pre-wrap font-sans">{textForViewer}</pre>
           </ScrollArea>
         </DialogContent>
       </Dialog>
