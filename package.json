@@ -42,7 +42,6 @@
     "date-fns": "^3.6.0",
     "dotenv": "^16.5.0",
     "firebase": "^10.12.3",
-    "firebase-functions": "^6.4.0",
     "framer-motion": "^11.2.12",
     "genkit": "^1.8.0",
     "html-to-image": "^1.11.11",

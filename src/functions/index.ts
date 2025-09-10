@@ -6,10 +6,6 @@ import { v4 as uuidv4 } from "uuid";
 import { onCall, onRequest } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2/options";
 import { logger } from "firebase-functions";
-import * as cors from "cors";
-
-// Initialize CORS middleware
-const corsHandler = cors({ origin: true });
 
 // Set the region for all functions
 setGlobalOptions({ region: "us-central1" });
@@ -54,39 +50,6 @@ export const generateWebhookToken = onCall(async (req) => {
 import { generalWebhook as generalWebhookV2 } from "./generalWebhook";
 export const generalWebhook = generalWebhookV2;
 
-// New saveTranscript function
-export const saveTranscript = onRequest({ cors: true }, (req, res) => {
-    corsHandler(req, res, async () => {
-        if (req.method !== "POST") {
-          res.status(405).send("Method not allowed");
-          return;
-        }
-
-        const authHeader = req.headers.authorization || "";
-        const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
-        if (!token) {
-            res.status(401).send("Missing Authorization header");
-            return;
-        }
-
-        try {
-            const decoded = await admin.auth().verifyIdToken(token);
-            const uid = decoded.uid;
-            const { url = "", transcript = "", createdAt = Date.now() } = req.body || {};
-
-            if (!transcript) {
-                res.status(400).send("Missing transcript text");
-                return;
-            }
-
-            const docRef = await admin.firestore()
-                .collection("users").doc(uid)
-                .collection("meetingTranscripts").add({ url, transcript, createdAt });
-
-            res.status(200).json({ ok: true, id: docRef.id });
-        } catch (e: any) {
-            logger.error("saveTranscript error:", e);
-            res.status(401).send(e.message);
-        }
-    });
-});
+// Import your other functions here...
+// e.g. import { anotherFunction } from "./anotherFunction";
+// export { anotherFunction };
