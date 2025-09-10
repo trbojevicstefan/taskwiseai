@@ -283,13 +283,13 @@ const sanitizeTasksForAI = (tasks: ExtractedTaskSchema[]): any[] => {
   });
 };
 
-const useTypingEffect = (text: string, speed = 50) => {
+const useTypingEffect = (fullText: string, speed = 50, onFinished?: () => void) => {
     const [displayedText, setDisplayedText] = useState('');
-    const words = useMemo(() => text.split(' '), [text]);
+    const words = useMemo(() => fullText.split(' '), [fullText]);
 
     useEffect(() => {
         setDisplayedText('');
-        if (text) {
+        if (fullText) {
             let i = 0;
             const timer = setInterval(() => {
                 if (i < words.length) {
@@ -297,20 +297,28 @@ const useTypingEffect = (text: string, speed = 50) => {
                     i++;
                 } else {
                     clearInterval(timer);
+                    if(onFinished) onFinished();
                 }
             }, speed);
             return () => clearInterval(timer);
         }
-    }, [text, words, speed]);
+    }, [fullText, words, speed, onFinished]);
 
     return displayedText;
 };
 
 
-const MessageDisplay: React.FC<{ message: ChatMessageType; onShowFullText: (text: string) => void }> = ({ message, onShowFullText }) => {
+const MessageDisplay: React.FC<{ message: ChatMessageType; onShowFullText: (text: string) => void; onAnimationComplete: (id: string) => void; hasAnimated: boolean; }> = ({ message, onShowFullText, onAnimationComplete, hasAnimated }) => {
   const isTyping = message.id === 'ai-typing-indicator';
-  const displayedText = useTypingEffect(message.text, 50);
+  
+  const handleAnimationFinish = useCallback(() => {
+    onAnimationComplete(message.id);
+  }, [onAnimationComplete, message.id]);
 
+  // Use the typing effect only if it's an AI message that hasn't been animated yet.
+  const animatedText = useTypingEffect(message.text, 50, handleAnimationFinish);
+  const displayedText = message.sender === 'ai' && !hasAnimated ? animatedText : message.text;
+  
   if (isTyping) {
     return (
       <div className="flex items-end gap-2 p-3">
@@ -325,7 +333,7 @@ const MessageDisplay: React.FC<{ message: ChatMessageType; onShowFullText: (text
     <div className={`p-3 rounded-xl shadow-md ${message.sender === 'user' ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-card text-card-foreground border rounded-bl-none'}`}>
       {message.text && (
         <p className="text-sm font-body whitespace-pre-wrap">
-          {message.sender === 'ai' ? displayedText : message.text}
+          {displayedText}
         </p>
       )}
       {message.attachedContent && (
@@ -374,6 +382,8 @@ export default function ChatPageContent() {
   const [editedPastedContent, setEditedPastedContent] = useState("");
   const [isEditingPastedContent, setIsEditingPastedContent] = useState(false);
   const [textForViewer, setTextForViewer] = useState("");
+  
+  const [animatedMessages, setAnimatedMessages] = useState<Set<string>>(new Set());
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const currentMessages = getActiveSession()?.messages || [];
@@ -384,6 +394,22 @@ export default function ChatPageContent() {
     setIsEditingPastedContent(false);
     setIsFullTextViewerOpen(true);
   };
+  
+  const handleAnimationComplete = useCallback((messageId: string) => {
+    setAnimatedMessages(prev => new Set(prev).add(messageId));
+  }, []);
+
+  useEffect(() => {
+    // When a session changes, populate the animated set with all of its message IDs
+    // so they don't re-animate.
+    const activeSession = getActiveSession();
+    if(activeSession) {
+      const allMessageIds = activeSession.messages.map(m => m.id);
+      setAnimatedMessages(new Set(allMessageIds));
+    } else {
+      setAnimatedMessages(new Set());
+    }
+  }, [activeSessionId, getActiveSession]);
 
 
   const getInitials = (name: string | null | undefined) => (name ? name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) : 'U');
@@ -527,8 +553,7 @@ export default function ChatPageContent() {
 
   const processTaskGeneration = async (promptText: string, contextText: string | null, detailLevel?: 'light' | 'medium' | 'detailed', isRegeneration: boolean = false) => {
       setIsSendingMessage(true);
-      const fullMessageForAI = contextText ? `${promptText}\n\n--- Attached Content ---\n${contextText}` : promptText;
-
+      
       const tempTypingIndicator: ChatMessageType = {
         id: 'ai-typing-indicator',
         text: '',
@@ -536,11 +561,12 @@ export default function ChatPageContent() {
         timestamp: Date.now(),
         name: aiName,
       };
-      // Add the indicator immediately
+      
       if(activeSessionId) {
         await addMessageToActiveSession(tempTypingIndicator);
       }
 
+      const fullMessageForAI = contextText ? `${promptText}\n\n--- Attached Content ---\n${contextText}` : promptText;
       let aiChatResponseText = "I'm having a little trouble. Could you rephrase?";
       let extractedDisplayTasks: ExtractedTaskSchema[] = [];
 
@@ -594,11 +620,13 @@ export default function ChatPageContent() {
         // Don't clear suggestions on error, keep the old ones
       }
 
-      // Final step: replace indicator with final message
       if(activeSessionId) {
         await addMessageToActiveSession({
-            ...tempTypingIndicator, // Use same ID to signal replacement
-            text: aiChatResponseText
+            id: `ai-msg-${Date.now()}`,
+            text: aiChatResponseText,
+            sender: 'ai',
+            timestamp: Date.now(),
+            name: aiName
         });
       }
 
@@ -1043,7 +1071,12 @@ export default function ChatPageContent() {
                         </div>
                       }
                       <div className={`flex flex-col max-w-[70%] ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
-                        <MessageDisplay message={msg} onShowFullText={handleShowFullText} />
+                        <MessageDisplay
+                           message={msg}
+                           onShowFullText={handleShowFullText}
+                           onAnimationComplete={handleAnimationComplete}
+                           hasAnimated={animatedMessages.has(msg.id)}
+                        />
                         <span className="text-xs text-muted-foreground mt-1">{msg.name}, {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                       </div>
                       {msg.sender === 'user' && <Avatar className="h-9 w-9 border shrink-0"><AvatarImage src={msg.avatar} alt={msg.name || 'User'} data-ai-hint="profile picture"/><AvatarFallback>{getInitials(msg.name)}</AvatarFallback></Avatar>}
