@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -66,6 +66,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Logo } from '@/components/ui/logo';
 import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
+import { exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF, formatTasksToText } from '@/lib/exportUtils';
 
 
 let selectedTaskIdsLexical: Set<string> = new Set();
@@ -546,6 +547,81 @@ export default function ChatPageContent() {
     }
     _setSelectedTaskIds(allUnaddedTaskIdsSet);
   };
+  
+    // Keyboard shortcut for copying selected tasks
+    useEffect(() => {
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if ((event.ctrlKey || event.metaKey) && event.key === 'c') {
+                if (_selectedTaskIds.size > 0) {
+                    event.preventDefault();
+                    
+                    const getSelectedTasksRecursive = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+                        return tasks.reduce((acc, task) => {
+                            if (_selectedTaskIds.has(task.id)) {
+                                acc.push(task);
+                            } else if (task.subtasks) {
+                                const selectedSubtasks = getSelectedTasksRecursive(task.subtasks);
+                                if (selectedSubtasks.length > 0) {
+                                    // If only subtasks are selected, we might want to represent the parent context
+                                    acc.push({ ...task, subtasks: selectedSubtasks });
+                                }
+                            }
+                            return acc;
+                        }, [] as ExtractedTaskSchema[]);
+                    };
+                    
+                    const tasksToCopy = getSelectedTasksRecursive(_suggestedTasksPanel);
+                    const textToCopy = formatTasksToText(tasksToCopy);
+                    
+                    navigator.clipboard.writeText(textToCopy).then(() => {
+                        toast({ title: "Copied!", description: `${_selectedTaskIds.size} tasks copied to clipboard.` });
+                    }).catch(err => {
+                        console.error('Failed to copy tasks: ', err);
+                        toast({ title: "Copy Failed", variant: "destructive" });
+                    });
+                }
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [_selectedTaskIds, _suggestedTasksPanel, toast]);
+
+    const handleExport = (format: 'csv' | 'md' | 'pdf') => {
+        if (_selectedTaskIds.size === 0) {
+            toast({ title: "No tasks selected", description: "Please select tasks to export.", variant: "destructive" });
+            return;
+        }
+
+        const getSelectedTasksRecursive = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+            return tasks.reduce((acc, task) => {
+                if (_selectedTaskIds.has(task.id)) {
+                    // If parent is selected, include all its children
+                    acc.push(task); 
+                } else if (task.subtasks) {
+                    const selectedSubtasks = getSelectedTasksRecursive(task.subtasks);
+                    if (selectedSubtasks.length > 0) {
+                        acc.push({ ...task, subtasks: selectedSubtasks });
+                    }
+                }
+                return acc;
+            }, [] as ExtractedTaskSchema[]);
+        };
+
+        const tasksToExport = getSelectedTasksRecursive(_suggestedTasksPanel);
+        const filename = `${currentSessionTitle.replace(/\s+/g, '_')}_export`;
+
+        if (format === 'csv') {
+            exportTasksToCSV(tasksToExport, `${filename}.csv`);
+        } else if (format === 'md') {
+            exportTasksToMarkdown(tasksToExport, `${filename}.md`);
+        } else if (format === 'pdf') {
+            exportTasksToPDF(tasksToExport, currentSessionTitle);
+        }
+    };
+
 
   const unaddedTasksInPanel = countUnaddedTasksRecursive(_suggestedTasksPanel);
   const areAllUnaddedSuggestionsSelected = unaddedTasksInPanel > 0 && _selectedTaskIds.size === unaddedTasksInPanel;
@@ -1133,28 +1209,45 @@ export default function ChatPageContent() {
           </ResizablePanel>
           <ResizableHandle withHandle />
           <ResizablePanel defaultSize={33} minSize={20} className="flex flex-col bg-transparent">
-            <div className="p-4 border-b">
-              {_suggestedTasksPanel.length > 0 && (
-                <div className="flex flex-col gap-2">
-                    <div className="flex items-center space-x-2">
-                        <Checkbox
-                            id="select-all-suggestions"
-                            checked={areAllUnaddedSuggestionsSelected}
-                            onCheckedChange={(checked) => handleSelectAllSuggestions(Boolean(checked))}
-                            disabled={unaddedTasksInPanel === 0 || isProcessingAiAction}
-                        />
-                        <Label htmlFor="select-all-suggestions" className="text-sm font-medium">
-                            {areAllUnaddedSuggestionsSelected ? "Deselect All" : "Select All Unadded"} ({unaddedTasksInPanel})
-                        </Label>
-                    </div>
-                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                       <span>Regenerate:</span>
-                        <DetailLevelButton level="light" />
-                        <DetailLevelButton level="medium" />
-                        <DetailLevelButton level="detailed" />
-                    </div>
+             <div className="p-4 border-b flex-wrap flex sm:flex-nowrap items-center justify-between gap-2">
+                <div className="flex items-center space-x-2">
+                    <Checkbox
+                        id="select-all-suggestions"
+                        checked={areAllUnaddedSuggestionsSelected}
+                        onCheckedChange={(checked) => handleSelectAllSuggestions(Boolean(checked))}
+                        disabled={unaddedTasksInPanel === 0 || isProcessingAiAction}
+                    />
+                    <Label htmlFor="select-all-suggestions" className="text-sm font-medium">
+                        {areAllUnaddedSuggestionsSelected ? "Deselect" : "Select"} All ({unaddedTasksInPanel})
+                    </Label>
                 </div>
-              )}
+                 <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={isProcessingAiAction || _selectedTaskIds.size === 0}
+                          className="h-8"
+                        >
+                          <FileDown className="mr-2 h-4 w-4" />
+                          Export
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                        <DropdownMenuItem onSelect={() => handleExport('md')}>Markdown (.md)</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => handleExport('csv')}>CSV (.csv)</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => handleExport('pdf')}>PDF (.pdf)</DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem disabled>
+                            <Copy className="mr-2 h-4 w-4" />
+                            <span>Copy (Ctrl+C)</span>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <DetailLevelButton level="light" />
+                    <DetailLevelButton level="medium" />
+                 </div>
             </div>
             <div className="flex-1 p-4 pt-0 overflow-y-auto">
               {_suggestedTasksPanel.length > 0 ? (
