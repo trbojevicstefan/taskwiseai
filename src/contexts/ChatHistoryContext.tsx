@@ -128,48 +128,45 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
   }, [user, toast]);
 
   const addMessageToActiveSession = useCallback(async (message: Message) => {
-    if (!user?.uid) return;
-    
-    // Use a function with setSessions to get the most recent state
-    // and avoid race conditions from async operations.
+    if (!user?.uid || !activeSessionId) return;
+
     setSessions(currentSessions => {
-      let targetSessionId = activeSessionId;
+        const sessionIndex = currentSessions.findIndex(s => s.id === activeSessionId);
+        if (sessionIndex === -1) {
+            console.error(`Could not find session with ID ${activeSessionId} to add message.`);
+            return currentSessions;
+        }
 
-      // If there's no active session, we must handle this synchronously
-      // Note: This path is complex. The UI flow should ensure a session exists.
-      // For now, we'll log a warning and proceed, which might have side effects.
-      // The `createNewSession` call in the UI is the preferred pattern.
-      if (!targetSessionId) {
-        console.warn("addMessageToActiveSession called without an active session ID.");
-        // We can't easily create a new session here without making this function much more complex.
-        // The UI should call createNewSession first, which sets the active ID.
-        return currentSessions; 
-      }
-      
-      const sessionIndex = currentSessions.findIndex(s => s.id === targetSessionId);
-      if (sessionIndex === -1) {
-        console.error(`Could not find session with ID ${targetSessionId} to add message.`);
-        return currentSessions;
-      }
+        const updatedSessions = [...currentSessions];
+        const targetSession = { ...updatedSessions[sessionIndex] };
+        
+        // Check if the message is a final AI response intended to replace the indicator
+        const indicatorIndex = targetSession.messages.findIndex(m => m.id === 'ai-typing-indicator');
 
-      const updatedSessions = [...currentSessions];
-      const targetSession = { ...updatedSessions[sessionIndex] };
-      const updatedMessages = [...targetSession.messages, message];
-      
-      updatedSessions[sessionIndex] = { ...targetSession, messages: updatedMessages, lastActivityAt: new Date() };
+        if (indicatorIndex !== -1) {
+            // Replace the indicator with the new message
+            const updatedMessages = [...targetSession.messages];
+            updatedMessages[indicatorIndex] = { ...message, id: `ai-msg-${Date.now()}` }; // Give it a new unique ID
+            targetSession.messages = updatedMessages;
+        } else {
+            // Just add the new message (could be user message or initial indicator)
+            targetSession.messages = [...targetSession.messages, message];
+        }
 
-      // Optimistically update local state immediately
-      // and then send the update to Firestore.
-      updateChatSessionInFirestore(user.uid, targetSessionId, { messages: updatedMessages }).catch(error => {
-          console.error("Failed to add message to session in Firestore", error);
-          toast({ title: "Error", description: "Could not send message.", variant: "destructive" });
-          // Optionally revert state here if Firestore update fails
-      });
-      
-      return updatedSessions;
+        targetSession.lastActivityAt = new Date();
+        updatedSessions[sessionIndex] = targetSession;
+
+        // Persist the final state of messages to Firestore
+        updateChatSessionInFirestore(user.uid, activeSessionId, { messages: targetSession.messages }).catch(error => {
+            console.error("Failed to update session messages in Firestore", error);
+            toast({ title: "Error", description: "Could not save message.", variant: "destructive" });
+            // Optionally revert state here if Firestore update fails
+        });
+
+        return updatedSessions;
     });
-
   }, [user, activeSessionId, toast]);
+
 
   const getActiveSession = useCallback((): ChatSession | undefined => {
     return sessions.find(s => s.id === activeSessionId);
