@@ -186,8 +186,8 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
               <Button variant="ghost" size="icon" onClick={onExpandAll}><Rows size={16}/></Button>
               <Button variant="ghost" size="icon" onClick={onCollapseAll}><Columns size={16}/></Button>
             </div>
-            <TransformComponent wrapperStyle={{ width: '100%', height: '100%' }} contentStyle={{ width: '100%', height: '100%' }}>
-              <div id="explore-canvas-content" className="relative w-auto h-auto" style={{ width: contentWidth, height: contentHeight }}>
+            <TransformComponent wrapperClass="!w-full !h-full" contentClass="!w-auto !h-auto">
+              <div id="explore-canvas-content" className="relative" style={{ width: contentWidth, height: contentHeight }}>
                  <svg
                     className="absolute top-0 left-0"
                     width={contentWidth}
