@@ -28,7 +28,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Calendar } from '@/components/ui/calendar';
-import { CalendarIcon, Sparkles, Loader2, Wand2, X } from 'lucide-react';
+import { CalendarIcon, Sparkles, Loader2, Wand2 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useToast } from "@/hooks/use-toast";
@@ -138,7 +138,7 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => { if (!open) handleDialogClose(); }}>
-      <SheetContent className="w-full sm:max-w-3xl flex flex-col p-0">
+      <SheetContent side="left" className="w-full sm:max-w-3xl flex flex-col p-0">
         <SheetHeader className="p-6 border-b">
           <SheetTitle className="text-2xl font-headline">Task Details</SheetTitle>
           <SheetDescription>
@@ -260,12 +260,6 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
           </SheetClose>
           <Button type="button" onClick={handleSaveChanges}>Save Changes</Button>
         </SheetFooter>
-         <SheetClose asChild>
-          <button className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
-            <X className="h-5 w-5" />
-            <span className="sr-only">Close</span>
-          </button>
-        </SheetClose>
       </SheetContent>
     </Sheet>
   );
