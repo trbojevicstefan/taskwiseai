@@ -317,7 +317,6 @@ const MessageDisplay: React.FC<{ message: ChatMessageType; onShowFullText: (text
     onAnimationComplete(message.id);
   }, [onAnimationComplete, message.id]);
 
-  // Use the typing effect only if it's an AI message that hasn't been animated yet.
   const animatedText = useTypingEffect(message.text, 50, handleAnimationFinish);
   const displayedText = message.sender === 'ai' && !hasAnimated ? animatedText : message.text;
   
@@ -331,27 +330,31 @@ const MessageDisplay: React.FC<{ message: ChatMessageType; onShowFullText: (text
     );
   }
 
+  const contentPreview = message.attachedContent ? message.attachedContent.substring(0, 300) + (message.attachedContent.length > 300 ? '...' : '') : null;
+
   return (
-    <div className={`p-3 rounded-xl shadow-md ${message.sender === 'user' ? 'bg-primary text-primary-foreground' : 'bg-card text-card-foreground border rounded-bl-none'}`}>
-      {message.text && (
-        <p className="text-sm font-body whitespace-pre-wrap">
-          {displayedText}
-        </p>
+    <div className={`max-w-[70%] ${message.sender === 'user' ? 'self-end' : 'self-start'}`}>
+      {contentPreview && (
+          <div
+            role="button"
+            tabIndex={0}
+            className="mb-2 p-3 rounded-xl shadow-md bg-muted text-muted-foreground border relative cursor-pointer hover:bg-muted/80"
+            onClick={() => onShowFullText(message.attachedContent ?? '')}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onShowFullText(message.attachedContent ?? '')}
+          >
+            <pre className="text-xs font-mono whitespace-pre-wrap break-words">
+                <code>{contentPreview}</code>
+            </pre>
+            <Badge variant="secondary" className="absolute bottom-2 right-2 text-xs">PASTED</Badge>
+          </div>
       )}
-      {message.attachedContent && (
-        <div 
-          role="button"
-          tabIndex={0}
-          className="mt-3 flex items-center gap-2 rounded-lg p-3 cursor-pointer transition-colors bg-black/10 hover:bg-black/20 dark:bg-white/10 dark:hover:bg-white/20"
-          onClick={() => onShowFullText(message.attachedContent ?? '')}
-          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onShowFullText(message.attachedContent ?? '')}
-        >
-          <Paperclip size={14} className="text-primary-foreground/70 dark:text-primary-foreground/70" />
-          <span className="text-sm font-medium text-primary-foreground/90 dark:text-primary-foreground/90">
-            Attached Content ({message.attachedContent.length.toLocaleString()} chars)
-          </span>
-        </div>
-      )}
+      <div className={`p-3 rounded-xl shadow-md ${message.sender === 'user' ? 'bg-primary text-primary-foreground' : 'bg-card text-card-foreground border'}`}>
+        {message.text && (
+          <p className="text-sm font-body whitespace-pre-wrap">
+            {displayedText}
+          </p>
+        )}
+      </div>
     </div>
   );
 };
@@ -411,8 +414,6 @@ export default function ChatPageContent() {
   }, []);
 
   useEffect(() => {
-    // When a session changes, populate the animated set with all of its message IDs
-    // so they don't re-animate.
     const activeSession = getActiveSession();
     if(activeSession) {
       const allMessageIds = activeSession.messages.map(m => m.id);
@@ -434,10 +435,10 @@ export default function ChatPageContent() {
         if (scrollAreaRef.current) {
           scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
         }
-      }, 2); // Small delay to allow DOM to update
+      }, 100); 
     }
     prevMessagesLengthRef.current = currentMessages.length;
-  }, [currentMessages]);
+  }, [currentMessages.length]); 
 
 
   useEffect(() => {
@@ -1135,42 +1136,46 @@ export default function ChatPageContent() {
           className="flex-1"
         >
           <ResizablePanel defaultSize={67} minSize={30} className="flex flex-col bg-transparent">
-            <div className="flex-1 flex flex-col min-h-0 bg-transparent"> {/* Ensure this panel allows content to shrink */}
-              <div className="flex-1 p-0 overflow-hidden"> {/* Content area, no padding here, scrollarea handles it */}
-                <ScrollArea className="h-full p-4" ref={scrollAreaRef}> {/* ScrollArea takes full height and adds its own padding */}
-                  {currentMessages.length === 0 && (
-                    <Alert className="max-w-2xl mx-auto my-10 border-dashed">
-                      <Info className="h-4 w-4" />
-                      <AlertTitle>What's on your mind?</AlertTitle>
-                      <AlertDescription>
-                        Describe your project, paste meeting notes, or just say hello!
-                        <br />
-                        <strong className="text-primary">Pro Tip:</strong> You can paste content from anywhere in the app using <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono text-xs">Ctrl+V</kbd> to get started.
-                      </AlertDescription>
-                    </Alert>
-                  )}
-                  {currentMessages.map((msg) => (
-                    <div key={msg.id} className={`flex items-start gap-3 my-4 ${msg.sender === 'user' ? 'justify-end' : ''}`}>
-                      {msg.sender === 'ai' && 
-                        <div className="h-9 w-9 border rounded-full flex items-center justify-center bg-background shrink-0">
-                            <Logo size="sm" isIconOnly={true} />
-                        </div>
-                      }
-                      <div className={`flex flex-col max-w-[70%] ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
-                        <MessageDisplay
-                           message={msg}
-                           onShowFullText={handleShowFullText}
-                           onAnimationComplete={handleAnimationComplete}
-                           hasAnimated={animatedMessages.has(msg.id)}
-                        />
-                        <span className="text-xs text-muted-foreground mt-1">{msg.name}, {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+            <div className="flex-1 flex flex-col min-h-0 bg-transparent">
+              <ScrollArea className="h-full flex-1" ref={scrollAreaRef}>
+                  <div className="p-4 space-y-6">
+                    {currentMessages.length === 0 && (
+                      <Alert className="max-w-2xl mx-auto my-10 border-dashed">
+                        <Info className="h-4 w-4" />
+                        <AlertTitle>What's on your mind?</AlertTitle>
+                        <AlertDescription>
+                          Describe your project, paste meeting notes, or just say hello!
+                          <br />
+                          <strong className="text-primary">Pro Tip:</strong> You can paste content from anywhere in the app using <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono text-xs">Ctrl+V</kbd> to get started.
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                    {currentMessages.map((msg) => (
+                      <div key={msg.id} className="flex flex-col gap-2">
+                          <div className={`flex items-start gap-3 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+                              {msg.sender === 'ai' && (
+                                  <div className="h-9 w-9 border rounded-full flex items-center justify-center bg-background shrink-0">
+                                      <Logo size="sm" isIconOnly={true} />
+                                  </div>
+                              )}
+                              <MessageDisplay
+                                message={msg}
+                                onShowFullText={handleShowFullText}
+                                onAnimationComplete={handleAnimationComplete}
+                                hasAnimated={animatedMessages.has(msg.id)}
+                              />
+                              {msg.sender === 'user' && (
+                                  <Avatar className="h-9 w-9 border shrink-0">
+                                      <AvatarImage src={msg.avatar} alt={msg.name || 'User'} data-ai-hint="profile picture" />
+                                      <AvatarFallback>{getInitials(msg.name)}</AvatarFallback>
+                                  </Avatar>
+                              )}
+                          </div>
+                          <span className={`text-xs text-muted-foreground ${msg.sender === 'user' ? 'text-right' : 'ml-12'}`}>{msg.name}, {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                       </div>
-                      {msg.sender === 'user' && <Avatar className="h-9 w-9 border shrink-0"><AvatarImage src={msg.avatar} alt={msg.name || 'User'} data-ai-hint="profile picture"/><AvatarFallback>{getInitials(msg.name)}</AvatarFallback></Avatar>}
-                    </div>
-                  ))}
-                  
-                </ScrollArea>
-              </div>
+                    ))}
+                  </div>
+              </ScrollArea>
               <div className="p-4 bg-transparent border-t space-y-2">
                   {pastedContent && (
                       <div className="relative rounded-md border bg-muted/50 p-3">
