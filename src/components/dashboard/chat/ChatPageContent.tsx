@@ -338,7 +338,12 @@ const MessageDisplay: React.FC<{ message: ChatMessageType; onShowFullText: (text
         </p>
       )}
       {message.attachedContent && (
-        <Button variant="secondary" size="sm" className="mt-3 gap-2" onClick={() => onShowFullText(message.attachedContent ?? '')}>
+        <Button 
+          variant="ghost" 
+          size="sm" 
+          className="mt-3 gap-2 bg-white/10 hover:bg-white/20 text-white" 
+          onClick={() => onShowFullText(message.attachedContent ?? '')}
+        >
           <Paperclip size={14} /> Attached Content ({message.attachedContent.length.toLocaleString()} chars)
         </Button>
       )}
