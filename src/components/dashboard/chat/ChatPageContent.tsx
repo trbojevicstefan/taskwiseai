@@ -1,4 +1,5 @@
 
+
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -331,21 +332,25 @@ const MessageDisplay: React.FC<{ message: ChatMessageType; onShowFullText: (text
   }
 
   return (
-    <div className={`p-3 rounded-xl shadow-md ${message.sender === 'user' ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-card text-card-foreground border rounded-bl-none'}`}>
+    <div className={`p-3 rounded-xl shadow-md ${message.sender === 'user' ? 'bg-primary text-primary-foreground' : 'bg-card text-card-foreground border rounded-bl-none'}`}>
       {message.text && (
         <p className="text-sm font-body whitespace-pre-wrap">
           {displayedText}
         </p>
       )}
       {message.attachedContent && (
-        <Button 
-          variant="ghost" 
-          size="sm" 
-          className="mt-3 gap-2 bg-white/10 hover:bg-white/20 text-white" 
+        <div 
+          role="button"
+          tabIndex={0}
+          className="mt-3 flex items-center gap-2 rounded-lg p-3 cursor-pointer transition-colors bg-black/10 hover:bg-black/20 dark:bg-white/10 dark:hover:bg-white/20"
           onClick={() => onShowFullText(message.attachedContent ?? '')}
+          onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onShowFullText(message.attachedContent ?? '')}
         >
-          <Paperclip size={14} /> Attached Content ({message.attachedContent.length.toLocaleString()} chars)
-        </Button>
+          <Paperclip size={14} className="text-primary-foreground/70 dark:text-primary-foreground/70" />
+          <span className="text-sm font-medium text-primary-foreground/90 dark:text-primary-foreground/90">
+            Attached Content ({message.attachedContent.length.toLocaleString()} chars)
+          </span>
+        </div>
       )}
     </div>
   );
