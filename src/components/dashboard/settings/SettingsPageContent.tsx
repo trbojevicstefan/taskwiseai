@@ -1,3 +1,4 @@
+
 // src/components/dashboard/settings/SettingsPageContent.tsx
 "use client";
 
@@ -8,13 +9,15 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon, Link } from 'lucide-react';
+import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon, Link, Settings as SettingsIcon, ZoomIn } from 'lucide-react';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
 import { useToast } from '@/hooks/use-toast';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getFirebaseServices } from '@/lib/firebase/config';
+import { useUIState, type UIScale } from '@/contexts/UIStateContext'; // New
+import { Slider } from '@/components/ui/slider'; // New
 
 
 const AVATAR_STYLES = [
@@ -24,9 +27,18 @@ const AVATAR_STYLES = [
   'shapes', 'thumbs'
 ];
 
+const scaleLabels: { [key in UIScale]: string } = {
+  small: 'Small',
+  medium: 'Medium',
+  large: 'Large',
+  'very-large': 'Very Large',
+};
+const scaleValues: UIScale[] = ['small', 'medium', 'large', 'very-large'];
+
 
 export default function SettingsPageContent() {
   const { user, firebaseUser, loading: authLoading, updateUserProfile } = useAuth();
+  const { uiScale, setUiScale } = useUIState(); // New
   const {
     isGoogleTasksConnected,
     isLoadingGoogleConnection,
@@ -200,6 +212,35 @@ export default function SettingsPageContent() {
         
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
           <div className="lg:col-span-2 space-y-8">
+              {/* Appearance Settings */}
+              <Card className="shadow-lg rounded-xl">
+                  <CardHeader>
+                      <div className="flex items-center gap-3">
+                          <SettingsIcon className="h-6 w-6 text-muted-foreground" />
+                          <CardTitle className="font-headline text-xl">Appearance</CardTitle>
+                      </div>
+                    <CardDescription>Customize the look and feel of the application.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-6 pt-2">
+                      <div>
+                          <Label htmlFor="ui-scale-slider" className="font-medium">UI Scale: <span className="text-primary font-semibold">{scaleLabels[uiScale]}</span></Label>
+                          <div className="flex items-center gap-4 mt-2">
+                            <ZoomIn size={16} className="text-muted-foreground" />
+                            <Slider
+                                id="ui-scale-slider"
+                                min={0}
+                                max={scaleValues.length - 1}
+                                step={1}
+                                value={[scaleValues.indexOf(uiScale)]}
+                                onValueChange={(value) => setUiScale(scaleValues[value[0]])}
+                                className="w-full"
+                            />
+                            <ZoomIn size={24} className="text-muted-foreground" />
+                          </div>
+                      </div>
+                  </CardContent>
+              </Card>
+
               {/* Workspace Settings */}
               <Card className="shadow-lg rounded-xl">
                   <CardHeader>

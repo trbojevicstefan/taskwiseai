@@ -12,7 +12,8 @@ import { PasteActionProvider } from '@/contexts/PasteActionContext';
 import GlobalPasteHandler from '@/components/common/GlobalPasteHandler';
 import { ExploreHistoryProvider } from '@/contexts/ExploreHistoryContext';
 import { FolderProvider } from '@/contexts/FolderContext';
-import { TaskProvider } from '@/contexts/TaskContext'; // Re-added TaskProvider
+import { TaskProvider } from '@/contexts/TaskContext';
+import { UIStateProvider } from '@/contexts/UIStateContext'; // New import
 
 export const metadata: Metadata = {
   title: 'TaskWiseAI',
@@ -38,25 +39,27 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <AuthProvider>
-            <IntegrationsProvider>
-              <TaskProvider>
-                <FolderProvider>
-                  <PasteActionProvider>
-                    <ChatHistoryProvider>
-                      <PlanningHistoryProvider>
-                        <ExploreHistoryProvider>
-                              <GlobalPasteHandler />
-                              {children}
-                              <Toaster />
-                        </ExploreHistoryProvider>
-                      </PlanningHistoryProvider>
-                    </ChatHistoryProvider>
-                  </PasteActionProvider>
-                </FolderProvider>
-              </TaskProvider>
-            </IntegrationsProvider>
-          </AuthProvider>
+          <UIStateProvider>
+            <AuthProvider>
+              <IntegrationsProvider>
+                <TaskProvider>
+                  <FolderProvider>
+                    <PasteActionProvider>
+                      <ChatHistoryProvider>
+                        <PlanningHistoryProvider>
+                          <ExploreHistoryProvider>
+                                <GlobalPasteHandler />
+                                {children}
+                                <Toaster />
+                          </ExploreHistoryProvider>
+                        </PlanningHistoryProvider>
+                      </ChatHistoryProvider>
+                    </PasteActionProvider>
+                  </FolderProvider>
+                </TaskProvider>
+              </IntegrationsProvider>
+            </AuthProvider>
+          </UIStateProvider>
         </ThemeProvider>
         <Script src="https://accounts.google.com/gsi/client" async defer />
       </body>

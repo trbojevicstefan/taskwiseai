@@ -52,6 +52,22 @@
     --sidebar-border: 0 0% 90%; /* #e5e5e5 */
     --sidebar-ring: 212 80% 58%;
 
+    /* Default UI Scale */
+    font-size: 16px;
+  }
+
+  /* UI Scale Adjustments */
+  html[data-ui-scale="small"] {
+    font-size: 14px;
+  }
+  html[data-ui-scale="medium"] {
+    font-size: 16px;
+  }
+  html[data-ui-scale="large"] {
+    font-size: 18px;
+  }
+  html[data-ui-scale="very-large"] {
+    font-size: 20px;
   }
 
   .dark {
