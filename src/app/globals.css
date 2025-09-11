@@ -5,7 +5,7 @@
 
 @layer base {
   :root {
-    --background: 240 10% 99%; /* Light mode: almost white */
+    --background: 0 0% 100%; /* Pure White */
     --foreground: 224 71.4% 4.1%;
 
     --card: 0 0% 100%;
@@ -14,25 +14,25 @@
     --popover: 0 0% 100%;
     --popover-foreground: 224 71.4% 4.1%;
 
-    --primary: 221 83% 53%; /* A more standard blue for light mode */
+    --primary: 212 80% 58%; /* A clearer, more vibrant blue */
     --primary-foreground: 210 20% 98%;
 
-    --secondary: 210 40% 96.1%;
+    --secondary: 220 13% 91%; /* Slightly cooler gray */
     --secondary-foreground: 222.2 47.4% 11.2%;
 
-    --muted: 210 40% 96.1%;
+    --muted: 220 13% 91%;
     --muted-foreground: 215.4 16.3% 46.9%;
 
-    --accent: 210 40% 96.1%;
+    --accent: 220 13% 91%;
     --accent-foreground: 222.2 47.4% 11.2%;
 
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --input-bg: 210 40% 98%;
-    --ring: 221 83% 53%;
+    --border: 220 13% 88%; /* Slightly darker border for contrast */
+    --input: 220 13% 88%;
+    --input-bg: 0 0% 100%;
+    --ring: 212 80% 58%;
 
     --radius: 0.75rem;
     
@@ -43,14 +43,14 @@
     --chart-5: 220 15% 70%;
 
     /* Light Mode Sidebar */
-    --sidebar-background: 0 0% 91%; /* #e8e8e8 */
-    --sidebar-foreground: 224 71.4% 4.1%;
-    --sidebar-primary: 210 40% 96.1%;
-    --sidebar-primary-foreground: 222.2 47.4% 11.2%;
-    --sidebar-accent: 210 40% 94.1%;
-    --sidebar-accent-foreground: 222.2 47.4% 11.2%;
-    --sidebar-border: 214.3 31.8% 85.4%;
-    --sidebar-ring: 221 83% 53%;
+    --sidebar-background: 0 0% 97%; /* #f7f7f7 */
+    --sidebar-foreground: 224 71.4% 10%;
+    --sidebar-primary: 212 80% 58%; /* #4A90E2 - Vibrant Blue */
+    --sidebar-primary-foreground: 0 0% 100%; /* White text on active */
+    --sidebar-accent: 212 80% 92%; /* Lighter blue for hover */
+    --sidebar-accent-foreground: 212 80% 20%;
+    --sidebar-border: 0 0% 90%; /* #e5e5e5 */
+    --sidebar-ring: 212 80% 58%;
 
   }
 
