@@ -348,13 +348,13 @@ const MessageDisplay: React.FC<{ message: ChatMessageType; onShowFullText: (text
             <Badge variant="secondary" className="absolute bottom-2 right-2 text-xs">PASTED</Badge>
           </div>
       )}
-      <div className={`p-3 rounded-xl shadow-md ${message.sender === 'user' ? 'bg-primary text-primary-foreground' : 'bg-card text-card-foreground border'}`}>
-        {message.text && (
+      {message.text && (
+        <div className={`p-3 rounded-xl shadow-md ${message.sender === 'user' ? 'bg-primary text-primary-foreground' : 'bg-card text-card-foreground border'}`}>
           <p className="text-sm font-body whitespace-pre-wrap">
             {displayedText}
           </p>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -430,15 +430,16 @@ export default function ChatPageContent() {
   const aiName = "TaskWise AI";
 
   useEffect(() => {
-    if (scrollAreaRef.current && currentMessages.length !== prevMessagesLengthRef.current) {
+    // This effect ensures the chat scrolls to the bottom when new messages are added.
+    if (scrollAreaRef.current) {
+      // A small timeout allows the DOM to update before we scroll.
       setTimeout(() => {
         if (scrollAreaRef.current) {
           scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
         }
       }, 100); 
     }
-    prevMessagesLengthRef.current = currentMessages.length;
-  }, [currentMessages.length]); 
+  }, [currentMessages.length]); // Re-run whenever the number of messages changes
 
 
   useEffect(() => {
