@@ -1,4 +1,3 @@
-
 // src/components/dashboard/explore/ExplorePageContent.tsx
 "use client";
 
@@ -20,7 +19,7 @@ import {
   sanitizeTaskForFirestore,
 } from '@/lib/firebase/firestore';
 import ExploreDisplay from './ExploreDisplay'; 
-import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog'; 
+import TaskDetailDialog from './TaskDetailDialog'; 
 import { toPng } from 'html-to-image';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -45,7 +44,6 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 
 
 const sanitizeTaskForInternalState = (task: any): DisplayTask => {
@@ -668,11 +666,8 @@ export default function ExplorePageContent() {
                         onChange={(e) => setInputText(e.target.value)}
                         onPaste={(e) => {
                             const paste = e.clipboardData.getData('text');
-                            if (paste.length > 200) {
-                                setPastedContent(prev => prev ? `${prev}\n\n${paste}` : paste);
-                                toast({ title: "Content Attached", description: "Large text has been attached. You can add a title or instructions above."});
-                                e.preventDefault();
-                            }
+                            setPastedContent(prev => prev ? `${prev}\n\n${paste}` : paste);
+                            e.preventDefault();
                         }}
                         rows={6}
                         className="resize-none !border-none !ring-0 !shadow-none !ring-offset-0"
@@ -695,14 +690,14 @@ export default function ExplorePageContent() {
         </div>
 
       <div className="flex-grow rounded-lg border overflow-hidden relative min-h-0 min-w-0 flex">
-        <ResizablePanelGroup direction="horizontal">
-          <AnimatePresence>
+         <AnimatePresence>
             {isTaskDetailPanelVisible && (
-              <ResizablePanel
-                defaultSize={30}
-                minSize={25}
-                maxSize={40}
-                className="bg-card/30 dark:bg-stone-900/50"
+              <motion.div
+                initial={{ opacity: 0, x: -300 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -300 }}
+                transition={{ duration: 0.3, ease: "easeInOut" }}
+                className="absolute top-4 left-4 z-20"
               >
                   <TaskDetailDialog
                     isOpen={isTaskDetailPanelVisible}
@@ -710,11 +705,10 @@ export default function ExplorePageContent() {
                     task={taskForDetailView}
                     onSave={handleSaveTaskDetails}
                   />
-              </ResizablePanel>
+              </motion.div>
             )}
           </AnimatePresence>
-          {isTaskDetailPanelVisible && <ResizableHandle withHandle />}
-          <ResizablePanel className="flex-1 min-w-0 relative">
+          <div className="flex-1 min-w-0 relative">
             {anyProcessing ? (
               <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground p-10 bg-background/80 backdrop-blur-sm z-30 absolute inset-0">
                 <Loader2 size={48} className="animate-spin mb-4 text-primary" />
@@ -750,10 +744,8 @@ export default function ExplorePageContent() {
                     </div>
                 </div>
             ) : null}
-          </ResizablePanel>
-        </ResizablePanelGroup>
+          </div>
       </div>
-
     </div>
     
     <Dialog open={isFullTextViewerOpen} onOpenChange={setIsFullTextViewerOpen}>

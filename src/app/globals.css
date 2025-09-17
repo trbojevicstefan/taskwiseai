@@ -386,6 +386,20 @@
       background: linear-gradient(110deg, transparent 40%, hsla(var(--primary), 0.3), transparent 60%);
       background-size: 200% 100%;
   }
+
+  .gem-button {
+      @apply shadow-[inset_0_-2px_4px_rgba(0,0,0,0.3),_inset_0_1px_2px_rgba(255,255,255,0.4)];
+      transition: all 0.2s ease-in-out;
+  }
+  .gem-button:hover {
+      @apply shadow-[inset_0_-3px_6px_rgba(0,0,0,0.4),_inset_0_2px_3px_rgba(255,255,255,0.5),0_0_15px_rgba(255,255,255,0.2)];
+      transform: translateY(-1px);
+  }
+   .gem-button:active {
+      @apply shadow-[inset_0_2px_4px_rgba(0,0,0,0.5)] scale-[0.98];
+      transform: translateY(1px);
+  }
+
 }
 
     
