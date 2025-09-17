@@ -22,7 +22,8 @@ import { Calendar } from '@/components/ui/calendar';
 import { CalendarIcon, Sparkles, Loader2 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
-import { generateTaskAssistance, type GenerateTaskAssistanceInput, type GenerateTaskAssistanceOutput } from '@/ai/flows/generate-task-assistance-flow';
+import { generateTaskAssistance, type GenerateTaskAssistanceOutput } from '@/ai/flows/generate-task-assistance-flow';
+import { generateResearchBrief, type GenerateResearchBriefOutput } from '@/ai/flows/generate-research-brief-flow';
 import { useToast } from "@/hooks/use-toast";
 import { ScrollArea } from '@/components/ui/scroll-area';
 
@@ -38,7 +39,9 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<DisplayTask['priority']>('medium');
   const [dueAt, setDueAt] = useState<Date | undefined>(undefined);
+  const [researchBrief, setResearchBrief] = useState<string | null>(null);
   const [aiAssistanceText, setAiAssistanceText] = useState<string | null>(null);
+  const [isGeneratingBrief, setIsGeneratingBrief] = useState(false);
   const [isGeneratingAssistance, setIsGeneratingAssistance] = useState(false);
   const { toast } = useToast();
   
@@ -48,6 +51,7 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
       setDescription(task.description || '');
       setPriority(task.priority || 'medium');
       setDueAt(task.dueAt ? (typeof task.dueAt === 'string' ? parseISO(task.dueAt) : new Date(task.dueAt)) : undefined);
+      setResearchBrief(task.researchBrief || null);
       setAiAssistanceText(task.aiAssistanceText || null);
     } else {
       // Reset state when there's no task (e.g., dialog closes)
@@ -55,10 +59,31 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
       setDescription('');
       setPriority('medium');
       setDueAt(undefined);
+      setResearchBrief(null);
       setAiAssistanceText(null);
     }
   }, [task, isOpen]);
 
+  const handleGenerateBrief = async () => {
+    if (!task) return;
+    setIsGeneratingBrief(true);
+    toast({ title: "Generating Research Brief...", description: "Please wait a moment." });
+    try {
+      const result: GenerateResearchBriefOutput = await generateResearchBrief({
+        taskTitle: title,
+        taskDescription: description,
+      });
+      setResearchBrief(result.researchBrief);
+      toast({ title: "Brief Generated!", description: "AI Research Brief is now available." });
+    } catch (error) {
+      console.error("Error generating research brief:", error);
+      setResearchBrief("Failed to generate brief. Please try again.");
+      toast({ title: "AI Error", description: "Could not generate research brief.", variant: "destructive" });
+    } finally {
+      setIsGeneratingBrief(false);
+    }
+  };
+  
   const handleGenerateAssistance = async () => {
     if (!task) return;
     setIsGeneratingAssistance(true);
@@ -88,7 +113,8 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
       description,
       priority,
       dueAt: dueAt ? dueAt.toISOString() : null,
-      aiAssistanceText: aiAssistanceText || null, // Ensure we save the new assistance text
+      researchBrief,
+      aiAssistanceText,
     };
     onSave(updatedTask);
     onClose();
@@ -98,98 +124,76 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>Task Details</DialogTitle>
           <DialogDescription>
-            Edit the details of your task or use AI to get help.
+            View, edit, and enhance your task with AI-powered tools.
           </DialogDescription>
         </DialogHeader>
         <ScrollArea className="max-h-[70vh] p-1">
-          <div className="grid gap-4 py-4 pr-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="title" className="text-right">
-                Title
-              </Label>
-              <Input
-                id="title"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="col-span-3"
-              />
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 py-4 pr-4">
+                {/* Left Column */}
+                <div className="md:col-span-2 space-y-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="title">Title</Label>
+                        <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="description">Description</Label>
+                        <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} className="min-h-[100px]" placeholder="Add a more detailed description..."/>
+                    </div>
+                    <div className="space-y-2">
+                        <div className="flex justify-between items-center">
+                            <Label htmlFor="ai-research-brief">AI Research Brief</Label>
+                            <Button size="sm" variant="ghost" onClick={handleGenerateBrief} disabled={isGeneratingBrief}>
+                                {isGeneratingBrief ? <Loader2 className="h-4 w-4 animate-spin"/> : <Sparkles className="h-4 w-4"/> }
+                                <span className="ml-2">Generate Brief</span>
+                            </Button>
+                        </div>
+                        <Textarea id="ai-research-brief" value={researchBrief || ""} onChange={(e) => setResearchBrief(e.target.value)} className="min-h-[120px]" placeholder="AI-generated research brief will appear here..."/>
+                    </div>
+                    <div className="space-y-2">
+                         <div className="flex justify-between items-center">
+                            <Label htmlFor="ai-assistance">AI Task Assistance</Label>
+                             <Button size="sm" variant="ghost" onClick={handleGenerateAssistance} disabled={isGeneratingAssistance}>
+                                {isGeneratingAssistance ? <Loader2 className="h-4 w-4 animate-spin"/> : <Sparkles className="h-4 w-4"/> }
+                               <span className="ml-2">Get Assistance</span>
+                            </Button>
+                        </div>
+                        <Textarea id="ai-assistance" value={aiAssistanceText || ""} onChange={(e) => setAiAssistanceText(e.target.value)} className="min-h-[120px]" placeholder="AI-generated task assistance, obstacles, and strategies will appear here..."/>
+                    </div>
+                </div>
+
+                {/* Right Column */}
+                <div className="space-y-4">
+                    <div className="p-4 rounded-lg bg-muted/50 space-y-4">
+                         <div className="space-y-2">
+                            <Label htmlFor="priority">Priority</Label>
+                            <Select value={priority} onValueChange={(value: DisplayTask['priority']) => setPriority(value)}>
+                                <SelectTrigger><SelectValue placeholder="Select priority" /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="low">Low</SelectItem>
+                                    <SelectItem value="medium">Medium</SelectItem>
+                                    <SelectItem value="high">High</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="dueAt">Due Date</Label>
+                            <Popover>
+                                <PopoverTrigger asChild>
+                                <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !dueAt && "text-muted-foreground")}>
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {dueAt ? format(dueAt, "PPP") : <span>Pick a date</span>}
+                                </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={dueAt} onSelect={setDueAt} initialFocus /></PopoverContent>
+                            </Popover>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div className="grid grid-cols-4 items-start gap-4">
-              <Label htmlFor="description" className="text-right pt-2">
-                Description
-              </Label>
-              <Textarea
-                id="description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="col-span-3 min-h-[100px]"
-                placeholder="Add a more detailed description..."
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="priority" className="text-right">
-                Priority
-              </Label>
-              <Select value={priority} onValueChange={(value: DisplayTask['priority']) => setPriority(value)}>
-                <SelectTrigger className="col-span-3">
-                  <SelectValue placeholder="Select priority" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="low">Low</SelectItem>
-                  <SelectItem value="medium">Medium</SelectItem>
-                  <SelectItem value="high">High</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="dueAt" className="text-right">
-                Due Date
-              </Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant={"outline"}
-                    className={cn(
-                      "col-span-3 justify-start text-left font-normal",
-                      !dueAt && "text-muted-foreground"
-                    )}
-                  >
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {dueAt ? format(dueAt, "PPP") : <span>Pick a date</span>}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={dueAt}
-                    onSelect={setDueAt}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
-            <div className="grid grid-cols-4 items-start gap-4">
-               <div className="text-right pt-2">
-                  <Label htmlFor="ai-assistance">
-                    AI Assistance
-                  </Label>
-                  <Button size="sm" variant="ghost" onClick={handleGenerateAssistance} disabled={isGeneratingAssistance} className="mt-2 w-full justify-end">
-                    {isGeneratingAssistance ? <Loader2 className="h-4 w-4 animate-spin"/> : <Sparkles className="h-4 w-4"/> }
-                  </Button>
-               </div>
-              <Textarea
-                id="ai-assistance"
-                value={aiAssistanceText || ""}
-                onChange={(e) => setAiAssistanceText(e.target.value)}
-                className="col-span-3 min-h-[140px]"
-                placeholder="Click the sparkles to generate AI-powered strategies, obstacle analysis, and research pointers for this task."
-              />
-            </div>
-          </div>
         </ScrollArea>
         <DialogFooter>
           <DialogClose asChild>
