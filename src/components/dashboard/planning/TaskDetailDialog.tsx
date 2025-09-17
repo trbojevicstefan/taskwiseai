@@ -17,7 +17,6 @@ import {
 } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Calendar } from '@/components/ui/calendar';
 import { CalendarIcon, Sparkles, Loader2, Wand2, X, FileText, Type, ShieldCheck, Flag, GripVertical } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -103,10 +102,9 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
   if (!isOpen || !task) return null;
 
   return (
-    <div className="h-full w-full flex flex-col bg-muted/30 overflow-hidden">
-        <div className="p-4 border-b border-border flex justify-between items-center flex-shrink-0">
+    <div className="h-full w-full flex flex-col bg-muted/30 overflow-hidden border-l border-border/20 backdrop-blur-sm">
+        <div className="p-4 border-b border-border/20 flex justify-between items-center flex-shrink-0 bg-background/30">
             <div className="flex items-center gap-2">
-                <GripVertical className="h-5 w-5 text-muted-foreground" />
                 <h2 className="text-md font-semibold font-headline truncate" title={title}>{title}</h2>
             </div>
             <Button variant="ghost" size="icon" onClick={onClose} className="rounded-full h-7 w-7">
@@ -211,7 +209,7 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
           </div>
         </ScrollArea>
         
-        <div className="p-3 border-t border-border grid grid-cols-1 gap-2 flex-shrink-0">
+        <div className="p-3 border-t border-border/20 grid grid-cols-1 gap-2 flex-shrink-0">
            <Button
              type="button"
              variant="destructive"
