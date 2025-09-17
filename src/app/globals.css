@@ -298,17 +298,36 @@
   .animate-card-zap::before {
     content: "";
     position: absolute;
-    inset: -1px;
+    inset: -2px; /* Make it slightly larger than the card */
     border-radius: inherit;
     z-index: -1;
-    background: conic-gradient(from var(--gradient-angle), transparent, hsl(var(--chart-2)), transparent 30%);
+    background: conic-gradient(
+        from var(--gradient-angle),
+        transparent 0%,
+        transparent 20%,
+        hsl(var(--chart-2)) 25%,
+        hsl(var(--chart-2) / 0.5) 30%,
+        transparent 35%,
+        transparent 70%,
+        hsl(var(--chart-1)) 75%,
+        hsl(var(--chart-1) / 0.5) 80%,
+        transparent 85%,
+        transparent 100%
+      );
     animation: gradient-rotation 3s linear infinite;
     opacity: 0.8;
   }
   .group-hover\/node:hover .animate-card-zap::before {
-    animation-duration: 0.8s;
+    animation-duration: 0.8s; /* Speed up on hover */
     opacity: 1;
-    background: conic-gradient(from var(--gradient-angle), hsl(var(--chart-2)), hsl(var(--chart-1)), hsl(var(--chart-2)));
+    background: conic-gradient(
+        from var(--gradient-angle),
+        hsl(var(--chart-2)) 0%,
+        hsl(var(--chart-1)) 25%,
+        hsl(var(--chart-2)) 50%,
+        hsl(var(--chart-1)) 75%,
+        hsl(var(--chart-2)) 100%
+      );
   }
 
   /* For BrainCircuit Icon */
