@@ -33,7 +33,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
 
 const sanitizeTaskForInternalState = (task: any): DisplayTask => {
   const newId = task.id || `temp-id-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
@@ -93,8 +92,22 @@ export default function ExplorePageContent() {
 
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
 
-  const [taskForDetailView, setTaskForDetailView] = useState<DisplayTask | null>(null);
-  const [isTaskDetailPanelVisible, setIsTaskDetailPanelVisible] = useState(false);
+  const [detailedNodeId, setDetailedNodeId] = useState<string | null>(null);
+  const taskForDetailView = useMemo(() => {
+    if (!detailedNodeId || !exploredRootTask) return null;
+    const findNode = (nodes: DisplayTask[], id: string): DisplayTask | null => {
+        for (const node of nodes) {
+            if (node.id === id) return node;
+            if (node.subtasks) {
+                const found = findNode(node.subtasks, id);
+                if (found) return found;
+            }
+        }
+        return null;
+    };
+    return findNode([exploredRootTask], detailedNodeId);
+  }, [detailedNodeId, exploredRootTask]);
+
 
   const activeSession = getActiveExploreSession();
   const displayNodes = useMemo(() => (exploredRootTask ? [exploredRootTask] : []), [exploredRootTask]);
@@ -178,8 +191,7 @@ export default function ExplorePageContent() {
       setExpandedNodes(new Set());
     }
     setIsEditingTitle(false);
-    setIsTaskDetailPanelVisible(false);
-    setTaskForDetailView(null);
+    setDetailedNodeId(null);
   }, [activeExploreSessionId, activeSession]);
 
   const currentSessionTitle = getActiveExploreSession()?.title || "New Exploration";
@@ -371,9 +383,12 @@ export default function ExplorePageContent() {
     });
   };
 
-  const handleViewDetails = (node: DisplayTask) => {
-    setTaskForDetailView(node);
-    setIsTaskDetailPanelVisible(true);
+  const handleNodeClick = (node: DisplayTask) => {
+    setDetailedNodeId(node.id);
+  };
+  
+  const handleCloseDetails = () => {
+    setDetailedNodeId(null);
   };
 
   const handleSaveTaskDetails = (updatedTask: DisplayTask) => {
@@ -388,10 +403,6 @@ export default function ExplorePageContent() {
     toast({ title: "Node Updated", description: "Changes have been saved." });
   };
 
-  const handleCloseDetails = () => {
-    setIsTaskDetailPanelVisible(false);
-    setTaskForDetailView(null);
-  };
 
   const handleEditTitleClick = () => {
     if (activeExploreSessionId) {
@@ -546,26 +557,30 @@ export default function ExplorePageContent() {
           <div className="h-full w-full relative">
             {anyProcessing ? (<div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground p-10 bg-background/80 backdrop-blur-sm z-30 absolute inset-0"><Loader2 size={48} className="animate-spin mb-4 text-primary" /><p className="text-lg font-medium">AI is exploring the concepts...</p></div>) : null}
             {displayNodes.length > 0 ? (
-              <ExploreDisplay ref={displayRef} nodes={displayNodes} onNodeRemove={handleRemoveNode} onViewDetails={() => {}} onSaveDetails={handleSaveTaskDetails} onBreakDown={handleBreakDown} onSimplify={handleSimplify} detailedNodeId={taskForDetailView?.id || null} canUndo={canUndo} canRedo={canRedo} onUndo={handleUndo} onRedo={handleRedo} onExpandAll={handleExpandAll} onCollapseAll={handleCollapseAll} expandedNodes={expandedNodes} setExpandedNodes={setExpandedNodes} onNodeClick={handleViewDetails} />
+              <ExploreDisplay
+                  ref={displayRef}
+                  nodes={displayNodes}
+                  onNodeRemove={handleRemoveNode}
+                  onSaveDetails={handleSaveTaskDetails}
+                  onBreakDown={handleBreakDown}
+                  onSimplify={handleSimplify}
+                  detailedNodeId={detailedNodeId}
+                  canUndo={canUndo}
+                  canRedo={canRedo}
+                  onUndo={handleUndo}
+                  onRedo={handleRedo}
+                  onExpandAll={handleExpandAll}
+                  onCollapseAll={handleCollapseAll}
+                  expandedNodes={expandedNodes}
+                  setExpandedNodes={setExpandedNodes}
+                  onNodeClick={handleNodeClick}
+                  onCloseDetails={handleCloseDetails}
+                  taskForDetailView={taskForDetailView}
+              />
             ) : !isProcessing ? (
               <div className="w-full h-full flex items-center justify-center p-4"><div className="text-center text-muted-foreground py-20 flex flex-col items-center justify-center"><div className="border-2 border-dashed border-muted-foreground/50 rounded-xl p-8 text-center"><Network size={40} className="mx-auto mb-4 opacity-50" /><h3 className="font-semibold">Your mind map appears here.</h3><p className="text-sm">Generate a map from text above to get started.</p></div></div></div>
             ) : null}
           </div>
-          {isTaskDetailPanelVisible && (
-              <>
-                <div 
-                    className="absolute inset-0 bg-black/30 z-40"
-                    onClick={handleCloseDetails}
-                />
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-full max-w-[420px]">
-                    <ExploreDetailPanel
-                        task={taskForDetailView}
-                        onClose={handleCloseDetails}
-                        onSave={handleSaveTaskDetails}
-                    />
-                </div>
-              </>
-          )}
         </div>
       </div>
       <Dialog open={isFullTextViewerOpen} onOpenChange={setIsFullTextViewerOpen}>

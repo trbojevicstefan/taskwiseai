@@ -7,12 +7,12 @@ import { TransformWrapper, TransformComponent, ReactZoomPanPinchRef } from 'reac
 import { Button } from '@/components/ui/button';
 import { ZoomIn, ZoomOut, RefreshCw, Undo, Redo, Rows, Columns } from 'lucide-react';
 import ExploreNode from './ExploreNode';
+import ExploreDetailPanel from './ExploreDetailPanel'; // Import the detail panel
 import { cn } from '@/lib/utils';
 
 interface ExploreDisplayProps {
   nodes: DisplayTask[] | undefined | null;
   onNodeRemove: (nodeId: string) => void;
-  onViewDetails: (nodeId: string) => void;
   onSaveDetails: (updatedTask: DisplayTask) => void;
   onBreakDown: (node: DisplayTask) => void;
   onSimplify: (node: DisplayTask) => void;
@@ -26,28 +26,19 @@ interface ExploreDisplayProps {
   expandedNodes: Set<string>;
   setExpandedNodes: React.Dispatch<React.SetStateAction<Set<string>>>;
   onNodeClick: (node: DisplayTask) => void;
+  onCloseDetails: () => void;
+  taskForDetailView: DisplayTask | null;
 }
 
 const NODE_BASE_HEIGHT = 44;
 const HORIZONTAL_GAP_BASE = 96;
 const VERTICAL_GAP = 50;
 const CANVAS_PADDING = 100;
-
-const findNodeRecursive = (nodes: DisplayTask[], nodeId: string): DisplayTask | null => {
-  for (const node of nodes) {
-    if (node.id === nodeId) return node;
-    if (node.subtasks) {
-      const found = findNodeRecursive(node.subtasks, nodeId);
-      if (found) return found;
-    }
-  }
-  return null;
-};
+const DETAIL_PANEL_WIDTH = 420;
 
 const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
   nodes: initialNodes,
   onNodeRemove,
-  onViewDetails,
   onSaveDetails,
   onBreakDown,
   onSimplify,
@@ -61,6 +52,8 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
   expandedNodes,
   setExpandedNodes,
   onNodeClick,
+  onCloseDetails,
+  taskForDetailView,
 }, ref) => {
   const displayNodes = useMemo(() => initialNodes || [], [initialNodes]);
   const transformComponentRef = useRef<ReactZoomPanPinchRef | null>(null);
@@ -148,11 +141,13 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
       const { centerView } = transformComponentRef.current;
       centerView(0.95, 200);
     }
-  }, [laidOutNodes.length > 0]);
+  }, [laidOutNodes.length]); // Run only once when nodes are first laid out
 
   useImperativeHandle(ref, () => ({
     getLayoutDimensions: () => ({ contentWidth, contentHeight }),
   }) as any, [contentWidth, contentHeight]);
+
+  const selectedNodeLayout = laidOutNodes.find(n => n.node.id === detailedNodeId);
 
   return (
     <div className="h-full w-full relative">
@@ -181,6 +176,12 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
               <Button variant="ghost" size="icon" onClick={onCollapseAll}><Columns size={16}/></Button>
             </div>
             <TransformComponent wrapperClass="!w-full !h-full" contentClass="!w-auto !h-auto">
+              {detailedNodeId && (
+                  <div
+                      className="absolute inset-0 z-30 bg-black/30"
+                      onClick={onCloseDetails}
+                  />
+              )}
               <div id="explore-canvas-content" className="relative" style={{ width: contentWidth, height: contentHeight }}>
                 <svg className="absolute top-0 left-0" width={contentWidth} height={contentHeight} xmlns="http://www.w3.org/2000/svg">
                   <g>{laidOutLines.map(line => (<path key={line.key} d={line.d} fill="none" strokeWidth="1.5" className={cn("stroke-current text-primary/50")} />))}</g>
@@ -204,6 +205,22 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
                       isForExport={false}
                     />
                   ))}
+                  {taskForDetailView && selectedNodeLayout && (
+                    <div
+                      className="absolute z-40"
+                      style={{
+                        top: selectedNodeLayout.y - 40,
+                        left: selectedNodeLayout.x + 256 + 24,
+                        width: DETAIL_PANEL_WIDTH,
+                      }}
+                    >
+                      <ExploreDetailPanel
+                        task={taskForDetailView}
+                        onClose={onCloseDetails}
+                        onSave={onSaveDetails}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             </TransformComponent>
