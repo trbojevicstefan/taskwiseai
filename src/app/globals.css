@@ -301,6 +301,7 @@
     inset: -2px; /* Make it slightly larger than the card */
     border-radius: inherit;
     z-index: -1;
+    opacity: 0;
     background: conic-gradient(
         from var(--gradient-angle),
         transparent 0%,
@@ -314,6 +315,9 @@
         transparent 85%,
         transparent 100%
       );
+    transition: opacity 0.4s ease-in-out;
+  }
+  .group-hover\/node .animate-card-zap::before {
     animation: gradient-rotation 3s linear infinite;
     opacity: 0.8;
   }
@@ -335,33 +339,32 @@
     background: radial-gradient(circle at 20% 30%, hsla(var(--primary), 0.05), transparent 30%),
                 radial-gradient(circle at 80% 70%, hsla(var(--chart-3), 0.05), transparent 30%);
     background-size: 400% 400%;
-    animation: brain-pulse-glow 6s ease-in-out infinite;
+    transition: background-position 0.5s ease-in-out, background-size 0.5s ease-in-out;
+  }
+   .group-hover\/node:hover .animate-card-brain {
+      background: radial-gradient(circle at 20% 30%, hsla(var(--primary), 0.15), transparent 40%),
+                  radial-gradient(circle at 80% 70%, hsla(var(--chart-3), 0.15), transparent 40%);
+      animation: brain-pulse-glow 4s ease-in-out infinite;
+      background-size: 200% 200%;
   }
   @keyframes brain-pulse-glow {
     0%, 100% { background-position: 0% 50%; }
     50% { background-position: 100% 50%; }
   }
-   .group-hover\/node:hover .animate-card-brain {
-      background: radial-gradient(circle at 20% 30%, hsla(var(--primary), 0.15), transparent 40%),
-                  radial-gradient(circle at 80% 70%, hsla(var(--chart-3), 0.15), transparent 40%);
-      background-size: 200% 200%;
-      animation-duration: 2s;
-  }
 
 
   /* For Wand2 Icon */
   .animate-card-wind {
-    animation: wind-flutter 5s ease-in-out infinite;
-    transform-origin: center center;
-  }
-  @keyframes wind-flutter {
-    0%, 100% { transform: rotate(0.1deg) translateY(0px); }
-    25% { transform: rotate(-0.1deg) translateY(-0.5px); }
-    75% { transform: rotate(0.2deg) translateY(0.2px); }
+    transition: transform 0.3s ease-out;
   }
   .group-hover\/node:hover .animate-card-wind {
-    animation: wind-flutter 1s cubic-bezier(0.68, -0.55, 0.27, 1.55) infinite;
-    transform-origin: bottom center;
+    animation: wind-flutter 5s ease-in-out infinite alternate;
+  }
+  @keyframes wind-flutter {
+    0% { transform: rotate(0.1deg) translateY(0px) skewX(0deg); }
+    25% { transform: rotate(-0.2deg) translateY(-0.5px) skewX(0.5deg); }
+    75% { transform: rotate(0.2deg) translateY(0.2px) skewX(-0.2deg); }
+    100% { transform: rotate(0.1deg) translateY(0px) skewX(0deg); }
   }
 
 
@@ -373,18 +376,16 @@
     border-radius: inherit;
     background: linear-gradient(110deg, transparent 45%, hsla(var(--primary), 0.1), transparent 55%);
     background-size: 250% 100%;
-    animation: shimmer-sweep 4s ease-in-out infinite;
-    opacity: 0.6;
+    opacity: 0;
+    transition: opacity 0.3s ease-in-out;
+  }
+  .group-hover\/node:hover .animate-card-sparkle::after {
+      animation: shimmer-sweep 2.5s ease-in-out infinite;
+      opacity: 0.8;
   }
   @keyframes shimmer-sweep {
     0% { background-position: -150% 0; }
     100% { background-position: 150% 0; }
-  }
-  .group-hover\/node:hover .animate-card-sparkle::after {
-      animation-duration: 1.5s;
-      opacity: 1;
-      background: linear-gradient(110deg, transparent 40%, hsla(var(--primary), 0.3), transparent 60%);
-      background-size: 200% 100%;
   }
 
   .gem-button {
@@ -398,6 +399,20 @@
    .gem-button:active {
       @apply shadow-[inset_0_2px_4px_rgba(0,0,0,0.5)] scale-[0.98];
       transform: translateY(1px);
+  }
+
+  /* For SVG line drawing animation */
+  .animate-line-draw {
+    stroke-dasharray: 1000;
+    stroke-dashoffset: 1000;
+    animation: draw-line 1.5s cubic-bezier(0.45, 0, 0.55, 1) forwards;
+    animation-delay: var(--line-id, 0s);
+  }
+
+  @keyframes draw-line {
+    to {
+      stroke-dashoffset: 0;
+    }
   }
 
 }

@@ -7,7 +7,7 @@ import { TransformWrapper, TransformComponent, ReactZoomPanPinchRef } from 'reac
 import { Button } from '@/components/ui/button';
 import { ZoomIn, ZoomOut, RefreshCw, Undo, Redo, Rows, Columns } from 'lucide-react';
 import ExploreNode from './ExploreNode';
-import ExploreDetailPanel from './ExploreDetailPanel'; // Import the detail panel
+import ExploreDetailPanel from './ExploreDetailPanel';
 import { cn } from '@/lib/utils';
 
 interface ExploreDisplayProps {
@@ -61,7 +61,7 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
 
   const { laidOutNodes, laidOutLines, contentWidth, contentHeight } = useMemo(() => {
     const positionedNodes: { node: DisplayTask; x: number; y: number; level: number, parentX: number | null, parentY: number | null }[] = [];
-    const positionedLines: { key: string; d: string }[] = [];
+    const positionedLines: { key: string; d: string, id: string }[] = [];
 
     if (!displayNodes || displayNodes.length === 0) {
       return { laidOutNodes: [], laidOutLines: [], contentWidth: 0, contentHeight: 0 };
@@ -103,7 +103,7 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
         const endX = x;
         const endY = y + renderedHeight / 2;
         const d = `M${startX},${startY} C${startX + HORIZONTAL_GAP_BASE / 2},${startY} ${endX - HORIZONTAL_GAP_BASE / 2},${endY} ${endX},${endY}`;
-        positionedLines.push({ key: `${node.id}-to-${parentX}-${parentY}`, d });
+        positionedLines.push({ key: `${node.id}-to-${parentX}-${parentY}`, d, id: node.id });
       }
 
       if (expandedNodes.has(node.id) && node.subtasks) {
@@ -175,16 +175,35 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
               <Button variant="ghost" size="icon" onClick={onExpandAll}><Rows size={16}/></Button>
               <Button variant="ghost" size="icon" onClick={onCollapseAll}><Columns size={16}/></Button>
             </div>
+            
+            <div
+                className={cn(
+                    "absolute inset-0 z-30 bg-black/30 transition-opacity",
+                    detailedNodeId ? "opacity-100" : "opacity-0 pointer-events-none"
+                )}
+                onClick={onCloseDetails}
+            />
+
             <TransformComponent wrapperClass="!w-full !h-full" contentClass="!w-auto !h-auto">
-              {detailedNodeId && (
-                  <div
-                      className="absolute inset-0 z-30 bg-black/30"
-                      onClick={onCloseDetails}
-                  />
-              )}
               <div id="explore-canvas-content" className="relative" style={{ width: contentWidth, height: contentHeight }}>
                 <svg className="absolute top-0 left-0" width={contentWidth} height={contentHeight} xmlns="http://www.w3.org/2000/svg">
-                  <g>{laidOutLines.map(line => (<path key={line.key} d={line.d} fill="none" strokeWidth="1.5" className={cn("stroke-current text-primary/50")} />))}</g>
+                  <defs>
+                      <linearGradient id="line-gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                          <stop offset="0%" style={{stopColor: 'hsl(var(--chart-2))', stopOpacity: 1}} />
+                          <stop offset="100%" style={{stopColor: 'hsl(var(--chart-3))', stopOpacity: 1}} />
+                      </linearGradient>
+                  </defs>
+                  <g>{laidOutLines.map(line => (
+                      <path 
+                          key={line.key} 
+                          d={line.d} 
+                          fill="none" 
+                          stroke="url(#line-gradient)" 
+                          strokeWidth="2"
+                          className={cn("animate-line-draw", {"opacity-30": !!detailedNodeId})}
+                          style={{'--line-id': line.id.charCodeAt(5) % 10 * 0.1 + 's'} as React.CSSProperties} // Simple delay based on ID
+                      />
+                  ))}</g>
                 </svg>
                 <div style={{ position: 'absolute', top: 0, left: 0 }}>
                   {laidOutNodes.map(({ node, x, y, level, parentX, parentY }) => (
@@ -212,6 +231,7 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
                         top: selectedNodeLayout.y - 40,
                         left: selectedNodeLayout.x + 256 + 24,
                         width: DETAIL_PANEL_WIDTH,
+                        pointerEvents: detailedNodeId ? 'auto' : 'none',
                       }}
                     >
                       <ExploreDetailPanel

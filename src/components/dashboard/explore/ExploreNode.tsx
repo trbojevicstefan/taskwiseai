@@ -1,7 +1,7 @@
 // src/components/dashboard/explore/ExploreNode.tsx
 "use client";
 
-import React from 'react';
+import React, { useRef, useEffect } from 'react';
 import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -43,7 +43,7 @@ const levelColorClasses = [
 ];
 
 const levelIcons = [
-  { icon: Lightbulb, animationClass: '' },
+  { icon: Lightbulb, animationClass: 'animate-card-zap' }, // Use zap for lightbulb glow
   { icon: Zap, animationClass: 'animate-card-zap' },
   { icon: BrainCircuit, animationClass: 'animate-card-brain' },
   { icon: Sparkles, animationClass: 'animate-card-sparkle' },
@@ -63,6 +63,30 @@ const ExploreNode = React.forwardRef<HTMLDivElement, ExploreNodeProps>(({
     level,
     isForExport = false,
 }, ref) => {
+  const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const handleMouseEnter = () => {
+    if (!isExpanded && node.subtasks && node.subtasks.length > 0) {
+      hoverTimeoutRef.current = setTimeout(() => {
+        onToggleExpand();
+      }, 700); // 700ms delay for "long hover"
+    }
+  };
+
+  const handleMouseLeave = () => {
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+      hoverTimeoutRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (hoverTimeoutRef.current) {
+        clearTimeout(hoverTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const handleSimplifyClick = () => {
     onSimplify(node);
@@ -85,14 +109,20 @@ const ExploreNode = React.forwardRef<HTMLDivElement, ExploreNodeProps>(({
   };
 
   return (
-    <div ref={ref} style={dynamicStyle} className="absolute group/node z-10">
+    <div 
+      ref={ref} 
+      style={dynamicStyle} 
+      className="absolute group/node z-10"
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+    >
       <div className="relative w-full h-full">
         <div
           className={cn(
             "relative flex items-center min-h-11 rounded-md border shadow-md transition-all duration-200 overflow-visible",
             "group-hover/node:shadow-xl",
             colorClass,
-            isExpanded && animationClass
+            animationClass
           )}
         >
           <div className="flex-shrink-0 pl-2 pr-1">
