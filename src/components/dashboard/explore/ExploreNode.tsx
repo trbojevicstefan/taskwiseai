@@ -14,8 +14,8 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSub,
   DropdownMenuSubTrigger,
-  DropdownMenuSubContent,
   DropdownMenuPortal,
+  DropdownMenuSubContent,
 } from "@/components/ui/dropdown-menu";
 
 interface ExploreNodeProps {
@@ -41,14 +41,15 @@ const levelColorClasses = [
     "bg-pink-100 border-pink-200 hover:bg-pink-200 text-pink-800 dark:bg-pink-950/80 dark:border-pink-800/60 dark:hover:bg-pink-900/80 dark:text-pink-100"      // Level 5+
 ];
 
-// Array of icons for different levels
+// Array of icons for different levels, with associated animation classes
 const levelIcons = [
-  Lightbulb,     // Level 0
-  Zap,           // Level 1
-  BrainCircuit,  // Level 2
-  Sparkles,      // Level 3
-  Wand2,         // Level 4
+  { icon: Lightbulb, animationClass: '' }, // Level 0 has default glow
+  { icon: Zap, animationClass: 'animate-card-zap' },
+  { icon: BrainCircuit, animationClass: 'animate-card-brain' },
+  { icon: Sparkles, animationClass: 'animate-card-sparkle' },
+  { icon: Wand2, animationClass: 'animate-card-wind' },
 ];
+
 
 const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
     node,
@@ -113,8 +114,8 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
   const hasSubtasks = node.subtasks && node.subtasks.length > 0;
   const colorClass = levelColorClasses[Math.min(level, levelColorClasses.length - 1)];
 
-  // Select an icon based on the level, cycling through the array if needed
-  const IconComponent = levelIcons[level % levelIcons.length];
+  // Select an icon and its animation based on the level
+  const { icon: IconComponent, animationClass } = levelIcons[level % levelIcons.length];
 
   const dynamicStyle: React.CSSProperties = isForExport ? {
     position: 'absolute',
@@ -179,9 +180,10 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
             )}
             <div
                 className={cn(
-                    "relative flex items-center min-h-11 rounded-md border shadow-md transition-all duration-200",
+                    "relative flex items-center min-h-11 rounded-md border shadow-md transition-all duration-200 overflow-hidden",
                     "group-hover/node:shadow-xl",
-                    colorClass
+                    colorClass,
+                    isExpanded && animationClass // Apply animation class when expanded
                 )}
             >
                 <div
