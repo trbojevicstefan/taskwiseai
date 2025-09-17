@@ -117,8 +117,11 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
             isExpanded && animationClass
           )}
         >
+          <div className="flex-shrink-0 pl-2 pr-1">
+             <IconComponent size={16} className="opacity-70" />
+          </div>
           <div
-              className="flex-1 min-w-0 text-sm font-semibold px-3 py-2 cursor-pointer h-full flex items-center"
+              className="flex-1 min-w-0 text-sm font-semibold px-2 py-2 cursor-pointer h-full flex items-center"
               onClick={() => onViewDetails(node.id)}
               title={node.title}
           >
