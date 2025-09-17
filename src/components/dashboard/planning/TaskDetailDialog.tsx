@@ -1,3 +1,4 @@
+
 // src/components/dashboard/planning/TaskDetailDialog.tsx
 "use client";
 
@@ -5,15 +6,6 @@ import React, { useState, useEffect } from 'react';
 import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
 import { generateResearchBrief, type GenerateResearchBriefInput, type GenerateResearchBriefOutput } from '@/ai/flows/generate-research-brief-flow';
 import { generateTaskAssistance, type GenerateTaskAssistanceInput, type GenerateTaskAssistanceOutput } from '@/ai/flows/generate-task-assistance-flow';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetFooter,
-  SheetClose,
-} from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,7 +20,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Calendar } from '@/components/ui/calendar';
-import { CalendarIcon, Sparkles, Loader2, Wand2 } from 'lucide-react';
+import { CalendarIcon, Sparkles, Loader2, Wand2, X } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useToast } from "@/hooks/use-toast";
@@ -129,53 +121,51 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
     onSave(updatedTask);
   };
 
-  const handleDialogClose = () => {
-    onClose();
-  };
 
-
-  if (!task) return null;
+  if (!isOpen || !task) return null;
 
   return (
-    <Sheet open={isOpen} onOpenChange={(open) => { if (!open) handleDialogClose(); }}>
-      <SheetContent side="left" className="w-full sm:max-w-3xl flex flex-col p-0">
-        <SheetHeader className="p-6 border-b">
-          <SheetTitle className="text-2xl font-headline">Task Details</SheetTitle>
-          <SheetDescription>
-            View, edit, and enhance your task with AI-powered tools.
-          </SheetDescription>
-        </SheetHeader>
+    <div className="h-full w-full flex flex-col">
+        <div className="p-6 border-b flex justify-between items-center">
+            <div>
+                <h2 className="text-xl font-semibold">Task Details</h2>
+                <p className="text-sm text-muted-foreground">View, edit, and enhance your task with AI-powered tools.</p>
+            </div>
+            <Button variant="ghost" size="icon" onClick={onClose} className="rounded-full">
+                <X className="h-4 w-4" />
+            </Button>
+        </div>
         
         <ScrollArea className="flex-1">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 p-6">
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-6 p-6">
             {/* Left Column for Core Details */}
-            <div className="md:col-span-2 space-y-6">
+            <div className="md:col-span-3 space-y-6">
               <div>
-                <Label htmlFor="task-title" className="text-base font-semibold">Title</Label>
+                <Label htmlFor="task-title" className="text-sm font-medium">Title</Label>
                 <Input
                   id="task-title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="mt-1 text-lg h-12"
+                  className="mt-1"
                 />
               </div>
               <div>
-                <Label htmlFor="task-description" className="text-base font-semibold">Description</Label>
+                <Label htmlFor="task-description" className="text-sm font-medium">Description</Label>
                 <Textarea
                   id="task-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="mt-1 min-h-[150px] text-base"
+                  className="mt-1 min-h-[120px]"
                   placeholder="Add a more detailed description..."
                 />
               </div>
             </div>
 
             {/* Right Column for Metadata and Actions */}
-            <div className="md:col-span-1 space-y-6">
+            <div className="md:col-span-2 space-y-4">
               <div className="p-4 rounded-lg bg-muted/50 border space-y-4">
                   <div>
-                    <Label htmlFor="task-priority" className="font-semibold">Priority</Label>
+                    <Label htmlFor="task-priority" className="text-sm font-medium">Priority</Label>
                     <Select value={priority} onValueChange={(value: DisplayTask['priority']) => setPriority(value)}>
                       <SelectTrigger id="task-priority" className="mt-1">
                         <SelectValue placeholder="Select priority" />
@@ -188,7 +178,7 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
                     </Select>
                   </div>
                   <div>
-                    <Label htmlFor="task-dueAt" className="font-semibold">Due Date</Label>
+                    <Label htmlFor="task-dueAt" className="text-sm font-medium">Due Date</Label>
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button
@@ -220,7 +210,7 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
           <div className="px-6 pb-6 space-y-6">
             <div className="border-t pt-6">
                <div className="flex justify-between items-center mb-2">
-                  <Label htmlFor="task-research-brief" className="text-base font-semibold">AI Research Brief</Label>
+                  <Label htmlFor="task-research-brief" className="text-sm font-medium">AI Research Brief</Label>
                   <Button variant="outline" size="sm" onClick={handleGenerateBrief} disabled={isGeneratingBrief || isGeneratingAssistance}>
                       {isGeneratingBrief ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
                       Generate Brief
@@ -236,7 +226,7 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
             </div>
              <div>
               <div className="flex justify-between items-center mb-2">
-                  <Label htmlFor="task-ai-assistance" className="text-base font-semibold">AI Task Assistance</Label>
+                  <Label htmlFor="task-ai-assistance" className="text-sm font-medium">AI Task Assistance</Label>
                   <Button variant="outline" size="sm" onClick={handleGenerateAssistance} disabled={isGeneratingAssistance || isGeneratingBrief}>
                       {isGeneratingAssistance ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wand2 className="mr-2 h-4 w-4" />}
                       Get Assistance
@@ -254,13 +244,10 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
 
         </ScrollArea>
         
-        <SheetFooter className="p-6 border-t bg-background">
-          <SheetClose asChild>
-            <Button type="button" variant="outline" onClick={handleDialogClose}>Cancel</Button>
-          </SheetClose>
+        <div className="p-6 border-t bg-background flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
           <Button type="button" onClick={handleSaveChanges}>Save Changes</Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        </div>
+    </div>
   );
 }
