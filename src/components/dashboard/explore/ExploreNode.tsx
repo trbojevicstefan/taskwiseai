@@ -5,13 +5,17 @@ import React, { useState, useEffect, forwardRef, useRef } from 'react';
 import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Trash2, Edit3, Brain, Zap as SimplifyIcon, ChevronLeft, ChevronRight, MoreVertical } from 'lucide-react';
+import { Trash2, Edit3, Brain, Zap as SimplifyIcon, ChevronLeft, ChevronRight, MoreVertical, Wand2 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
+  DropdownMenuPortal,
 } from "@/components/ui/dropdown-menu";
 
 interface ExploreNodeProps {
@@ -159,13 +163,22 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
                     <DropdownMenuItem onClick={() => onViewDetails(node)}>
                       <Edit3 size={14} className="mr-2" /> View/Edit Details
                     </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={handleBreakDownClick}>
-                      <Brain size={14} className="mr-2" /> Break Down
-                    </DropdownMenuItem>
-                     <DropdownMenuItem onClick={handleSimplifyClick}>
-                      <SimplifyIcon size={14} className="mr-2" /> Simplify
-                    </DropdownMenuItem>
+                     <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>
+                            <Wand2 size={14} className="mr-2" />
+                            <span>AI Actions</span>
+                        </DropdownMenuSubTrigger>
+                        <DropdownMenuPortal>
+                            <DropdownMenuSubContent>
+                                <DropdownMenuItem onClick={handleBreakDownClick}>
+                                    <Brain size={14} className="mr-2" /> AI Break Down
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={handleSimplifyClick}>
+                                    <SimplifyIcon size={14} className="mr-2" /> Simplify
+                                </DropdownMenuItem>
+                            </DropdownMenuSubContent>
+                        </DropdownMenuPortal>
+                    </DropdownMenuSub>
                     <DropdownMenuSeparator />
                      <DropdownMenuItem onClick={() => onRemove(node.id)} className="text-destructive focus:text-destructive">
                        <Trash2 size={14} className="mr-2" /> Remove Node
