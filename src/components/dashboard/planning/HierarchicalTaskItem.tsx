@@ -6,7 +6,7 @@ import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { ChevronDown, ChevronUp, Brain, Edit3, MoreVertical, Loader2, Trash2, Zap as SimplifyIcon } from 'lucide-react'; // Added Trash2, SimplifyIcon
+import { ChevronDown, ChevronRight, Brain, Edit3, MoreVertical, Loader2, Trash2, Zap as SimplifyIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
@@ -26,8 +26,8 @@ interface HierarchicalTaskItemProps {
   allDisplayTasks: DisplayTask[];
   onBreakDown: (task: DisplayTask) => void;
   onViewDetails: (task: DisplayTask) => void;
-  onDeleteTask: (task: DisplayTask) => void; // Added
-  onSimplifyTask: (task: DisplayTask) => void; // Added
+  onDeleteTask: (task: DisplayTask) => void;
+  onSimplifyTask: (task: DisplayTask) => void;
   getCheckboxState: (task: DisplayTask, currentSelectedIds: Set<string>, allDisplayTasks: DisplayTask[]) => 'checked' | 'unchecked' | 'indeterminate';
   isProcessingSubtasksGlobal: boolean; 
   taskForSubtaskGenerationId: string | null; 
@@ -43,8 +43,8 @@ const HierarchicalTaskItem: React.FC<HierarchicalTaskItemProps> = ({
   allDisplayTasks,
   onBreakDown,
   onViewDetails,
-  onDeleteTask, // Added
-  onSimplifyTask, // Added
+  onDeleteTask,
+  onSimplifyTask,
   getCheckboxState,
   isProcessingSubtasksGlobal,
   taskForSubtaskGenerationId,
@@ -66,7 +66,7 @@ const HierarchicalTaskItem: React.FC<HierarchicalTaskItemProps> = ({
         />
         {hasSubtasks && (
           <Button variant="ghost" size="icon" className="h-6 w-6 mr-1 shrink-0" onClick={() => setIsExpanded(!isExpanded)}>
-            {isExpanded ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+            {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </Button>
         )}
         {!hasSubtasks && <div className="w-6 h-6 mr-1 shrink-0" />}
