@@ -42,32 +42,44 @@ const OnboardingWizard = () => {
     }, [user]);
 
     const handleNextStep = async () => {
-        setIsLoading(true);
-        try {
-            if (currentStep === 1) {
-                if (!workspaceName.trim()) {
-                    toast({ title: "Workspace name cannot be empty.", variant: "destructive" });
-                    setIsLoading(false); // Stop loading on validation error
-                    return;
-                }
+        if (currentStep === 1) {
+            if (!workspaceName.trim()) {
+                toast({ title: "Workspace name cannot be empty.", variant: "destructive" });
+                return;
+            }
+            setIsLoading(true);
+            try {
                 await updateUserProfile({ workspace: { name: workspaceName.trim() } });
                 toast({ title: `Workspace set to "${workspaceName.trim()}"` });
                 setCurrentStep(2);
-            } else if (currentStep === 2) {
-                if (!folderName.trim()) {
-                    toast({ title: "Folder name cannot be empty.", variant: "destructive" });
-                    setIsLoading(false); // Stop loading on validation error
-                    return;
-                }
+            } catch (error) {
+                console.error("Onboarding error at step 1:", error);
+                toast({ title: "An error occurred", description: "Could not save workspace name.", variant: "destructive" });
+            } finally {
+                setIsLoading(false);
+            }
+        } else if (currentStep === 2) {
+            if (!folderName.trim()) {
+                toast({ title: "Folder name cannot be empty.", variant: "destructive" });
+                return;
+            }
+            setIsLoading(true);
+            try {
                 await addFolder({ name: folderName.trim(), parentId: null });
                 setCurrentStep(3);
-            } else if (currentStep === 3) {
-                 if (!planTopic.trim()) {
-                    toast({ title: "Please enter a topic for your first plan.", variant: "destructive" });
-                    setIsLoading(false); // Stop loading on validation error
-                    return;
-                }
-                // Generate a plan, put it in the folder, and finish.
+            } catch (error) {
+                console.error("Onboarding error at step 2:", error);
+                toast({ title: "An error occurred", description: "Could not create folder.", variant: "destructive" });
+            } finally {
+                setIsLoading(false);
+            }
+        } else if (currentStep === 3) {
+             if (!planTopic.trim()) {
+                toast({ title: "Please enter a topic for your first plan.", variant: "destructive" });
+                return;
+            }
+            setIsLoading(true);
+            try {
                 const result = await extractTasksFromChat({ message: planTopic });
                  let newDisplayTasks: ExtractedTaskSchema[] = [];
                  if (result.tasks && result.tasks.length > 0) {
@@ -88,12 +100,12 @@ const OnboardingWizard = () => {
                 await completeOnboarding();
                 toast({ title: "Welcome to TaskWiseAI!", description: "Your first plan has been created." });
                 router.push('/planning');
+            } catch (error) {
+                console.error("Onboarding error at step 3:", error);
+                toast({ title: "An error occurred", description: "Could not create your first plan.", variant: "destructive" });
+            } finally {
+                setIsLoading(false);
             }
-        } catch (error) {
-            console.error("Onboarding error:", error);
-            toast({ title: "An error occurred", description: "Please try again.", variant: "destructive" });
-        } finally {
-            setIsLoading(false);
         }
     };
     
