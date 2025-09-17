@@ -1,3 +1,4 @@
+
 // src/components/dashboard/explore/ExploreNode.tsx
 "use client";
 
@@ -172,7 +173,7 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
         <div ref={containerRef} className="relative w-full three-d-card">
              {hasSubtasks && isExpanded && (
                 <div 
-                  className="absolute top-[-15px] left-[-25px] z-20"
+                  className="absolute top-[-15px] left-[-25px] z-20 group-hover/node:scale-125 transition-transform duration-300"
                   style={{ animationDelay: `${level * 100}ms` }}
                 >
                     <IconComponent size={24} className="text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.9)] animate-wave-breath" style={{ animationDuration: '2.5s' }} />

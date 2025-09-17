@@ -296,40 +296,49 @@
 
   /* For Zap Icon */
   @keyframes zap-flash-border {
-    0%, 100% { border-color: hsl(var(--border)); }
-    10%, 30%, 50% { border-color: hsl(212 80% 68%); }
-    20%, 40% { border-color: hsl(var(--border)); }
+    0%, 100% { border-color: hsl(var(--border)); box-shadow: 0 0 2px hsl(var(--border)); }
+    10%, 30%, 50% { border-color: hsl(212 80% 68%); box-shadow: 0 0 10px hsl(212 80% 68%); }
+    20%, 40% { border-color: hsl(var(--border)); box-shadow: 0 0 2px hsl(var(--border)); }
   }
   .animate-card-zap {
-    animation: zap-flash-border 1.2s cubic-bezier(0.68, -0.55, 0.27, 1.55) infinite;
+    animation: zap-flash-border 2.5s cubic-bezier(0.68, -0.55, 0.27, 1.55) infinite;
+  }
+  .group-hover\/node:hover .animate-card-zap {
+      animation-duration: 0.8s;
   }
 
   /* For BrainCircuit Icon */
   @keyframes brain-pulse-glow {
-    0%, 100% {
-      background-position: 0% 50%;
-    }
-    50% {
-      background-position: 100% 50%;
-    }
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
   }
   .animate-card-brain {
-    background: radial-gradient(circle at 20% 30%, hsla(var(--primary), 0.15), transparent 40%),
-                radial-gradient(circle at 80% 70%, hsla(var(--chart-3), 0.15), transparent 40%);
-    background-size: 200% 200%;
-    animation: brain-pulse-glow 4s ease-in-out infinite;
+    background: radial-gradient(circle at 20% 30%, hsla(var(--primary), 0.1), transparent 35%),
+                radial-gradient(circle at 80% 70%, hsla(var(--chart-3), 0.1), transparent 35%);
+    background-size: 300% 300%;
+    animation: brain-pulse-glow 5s ease-in-out infinite;
   }
+   .group-hover\/node:hover .animate-card-brain {
+      background-size: 200% 200%;
+      animation-duration: 2s;
+  }
+
 
   /* For Wand2 Icon */
   @keyframes wind-flutter {
     0%, 100% { transform: rotate(0deg) translateY(0px); }
-    25% { transform: rotate(0.8deg) translateY(-2px); }
-    75% { transform: rotate(-0.8deg) translateY(1px); }
+    25% { transform: rotate(0.5deg) translateY(-1px); }
+    75% { transform: rotate(-0.5deg) translateY(0.5px); }
   }
   .animate-card-wind {
-    animation: wind-flutter 3s ease-in-out infinite;
+    animation: wind-flutter 4s ease-in-out infinite;
     transform-origin: center center;
   }
+  .group-hover\/node:hover .animate-card-wind {
+    animation-duration: 1.5s;
+    animation-timing-function: cubic-bezier(0.68, -0.55, 0.27, 1.55);
+  }
+
 
   /* For Sparkles Icon */
   @keyframes shimmer-sweep {
@@ -341,9 +350,13 @@
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background: linear-gradient(110deg, transparent 40%, hsla(var(--primary), 0.3), transparent 60%);
+    background: linear-gradient(110deg, transparent 40%, hsla(var(--primary), 0.2), transparent 60%);
     background-size: 200% 100%;
-    animation: shimmer-sweep 3s ease-in-out infinite;
-    opacity: 0.5;
+    animation: shimmer-sweep 3.5s ease-in-out infinite;
+    opacity: 0.8;
+  }
+  .group-hover\/node:hover .animate-card-sparkle::after {
+      animation-duration: 1.8s;
+      opacity: 1;
   }
 }
