@@ -147,16 +147,16 @@ const OnboardingWizard = () => {
     ];
 
     return (
-        <div className="fixed inset-0 z-[200] bg-black/50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
             <div className="w-full max-w-md mx-auto">
-                 <div className="text-center mb-8">
-                    <Logo size="lg" className="justify-center"/>
-                 </div>
                  <AnimatePresence mode="wait">
                     {stepsContent.map((step, index) => (
                         currentStep === index + 1 && (
                              <Step key={index} step={index + 1} currentStep={currentStep}>
                                 <div className="text-center p-6 bg-card border rounded-lg shadow-2xl">
+                                    <div className="flex justify-center mb-6">
+                                        <Logo size="md" />
+                                    </div>
                                     <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
                                         <step.icon size={24} />
                                     </div>
