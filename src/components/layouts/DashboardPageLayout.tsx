@@ -44,11 +44,12 @@ const DashboardContentWrapper = ({ children }: { children: ReactNode }) => {
     );
   }
 
-  if (!user.onboardingCompleted) {
-    return <OnboardingWizard />;
-  }
-
-  return <>{children}</>;
+  return (
+    <>
+      {!user.onboardingCompleted && <OnboardingWizard />}
+      {children}
+    </>
+  );
 };
 
 export default function DashboardPageLayout({ children }: { children: ReactNode }) {
