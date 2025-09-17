@@ -22,10 +22,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
           disableTransitionOnChange
         >
           <UIStateProvider>
-            <AuthProvider>
-              <IntegrationsProvider>
-                <TaskProvider>
-                  <FolderProvider>
+            <IntegrationsProvider>
+              <TaskProvider>
+                <FolderProvider>
+                  <AuthProvider>
                     <PasteActionProvider>
                       <ChatHistoryProvider>
                         <PlanningHistoryProvider>
@@ -36,10 +36,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
                         </PlanningHistoryProvider>
                       </ChatHistoryProvider>
                     </PasteActionProvider>
-                  </FolderProvider>
-                </TaskProvider>
-              </IntegrationsProvider>
-            </AuthProvider>
+                  </AuthProvider>
+                </FolderProvider>
+              </TaskProvider>
+            </IntegrationsProvider>
           </UIStateProvider>
         </ThemeProvider>
     )
