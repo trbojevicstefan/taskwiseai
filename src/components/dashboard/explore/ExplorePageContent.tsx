@@ -728,7 +728,7 @@ export default function ExplorePageContent() {
             ) : null}
 
             <AnimatePresence>
-              {isTaskDetailPanelVisible && taskForDetailView && (
+              {isTaskDetailPanelVisible && (
                 <>
                   <motion.div
                       initial={{ opacity: 0 }}
@@ -738,13 +738,13 @@ export default function ExplorePageContent() {
                       className="absolute inset-0 bg-black/60 backdrop-blur-sm z-40"
                       onClick={() => setIsTaskDetailPanelVisible(false)}
                   />
-                  <motion.div
-                      initial={{ x: '100%' }}
-                      animate={{ x: 0 }}
-                      exit={{ x: '100%' }}
-                      transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-                      className="absolute top-0 right-0 h-full w-[420px] max-w-full z-50 shadow-2xl"
-                  >
+                    <motion.div
+                        initial={{ opacity: 0, scale: 0.95 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.95 }}
+                        transition={{ duration: 0.2 }}
+                        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] max-w-[90vw] z-50 shadow-2xl"
+                    >
                       <TaskDetailDialog
                           isOpen={isTaskDetailPanelVisible}
                           onClose={() => setIsTaskDetailPanelVisible(false)}

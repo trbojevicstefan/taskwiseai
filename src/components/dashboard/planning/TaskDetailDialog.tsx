@@ -103,7 +103,7 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
   if (!isOpen || !task) return null;
 
   return (
-    <div className="h-full w-full flex flex-col bg-muted/30 overflow-hidden border-l border-border/20 backdrop-blur-sm">
+    <div className="h-full w-full flex flex-col bg-muted/30 overflow-hidden border rounded-xl border-border/20 backdrop-blur-sm">
         <div className="p-4 border-b border-border/20 flex justify-between items-center flex-shrink-0 bg-background/30">
             <div className="flex items-center gap-2">
                 <h2 className="text-md font-semibold font-headline truncate" title={title}>{title}</h2>
