@@ -29,11 +29,12 @@ const OnboardingWizard = () => {
     const router = useRouter();
 
     const [currentStep, setCurrentStep] = useState(1);
+    const [isLoading, setIsLoading] = useState(false);
+
+    // State to collect all data
     const [workspaceName, setWorkspaceName] = useState('');
     const [folderName, setFolderName] = useState('');
     const [planTopic, setPlanTopic] = useState('');
-
-    const [isLoading, setIsLoading] = useState(false);
 
     useEffect(() => {
         if (user?.workspace?.name) {
@@ -41,78 +42,80 @@ const OnboardingWizard = () => {
         }
     }, [user]);
 
-    const handleNextStep = async () => {
+    const handleNextStep = () => {
         if (currentStep === 1) {
             if (!workspaceName.trim()) {
                 toast({ title: "Workspace name cannot be empty.", variant: "destructive" });
                 return;
             }
-            setIsLoading(true);
-            try {
-                await updateUserProfile({ workspace: { name: workspaceName.trim() } });
-                toast({ title: `Workspace set to "${workspaceName.trim()}"` });
-                setCurrentStep(2);
-            } catch (error) {
-                console.error("Onboarding error at step 1:", error);
-                toast({ title: "An error occurred", description: "Could not save workspace name.", variant: "destructive" });
-            } finally {
-                setIsLoading(false);
-            }
+            setCurrentStep(2);
         } else if (currentStep === 2) {
             if (!folderName.trim()) {
                 toast({ title: "Folder name cannot be empty.", variant: "destructive" });
                 return;
             }
-            setIsLoading(true);
-            try {
-                await addFolder({ name: folderName.trim(), parentId: null });
-                setCurrentStep(3);
-            } catch (error) {
-                console.error("Onboarding error at step 2:", error);
-                toast({ title: "An error occurred", description: "Could not create folder.", variant: "destructive" });
-            } finally {
-                setIsLoading(false);
-            }
-        } else if (currentStep === 3) {
-             if (!planTopic.trim()) {
-                toast({ title: "Please enter a topic for your first plan.", variant: "destructive" });
-                return;
-            }
-            setIsLoading(true);
-            try {
-                const result = await extractTasksFromChat({ message: planTopic });
-                 let newDisplayTasks: ExtractedTaskSchema[] = [];
-                 if (result.tasks && result.tasks.length > 0) {
-                     const assignUniqueIds = (tasks: any[], parentId = `plan-task-${Date.now()}`): ExtractedTaskSchema[] =>
-                         tasks.map((task, index) => ({
-                             ...task,
-                             id: `${parentId}-${index}`,
-                             subtasks: task.subtasks ? assignUniqueIds(task.subtasks, `${parentId}-${index}`) : null
-                         }));
-                     newDisplayTasks = assignUniqueIds(result.tasks);
-                 }
-
-                const newSession = await createNewPlanningSession(planTopic, newDisplayTasks.map(t => sanitizeTaskForFirestore(t)), planTopic);
-                if(newSession) {
-                    setActivePlanningSessionId(newSession.id);
-                }
-
-                await completeOnboarding();
-                toast({ title: "Welcome to TaskWiseAI!", description: "Your first plan has been created." });
-                router.push('/planning');
-            } catch (error) {
-                console.error("Onboarding error at step 3:", error);
-                toast({ title: "An error occurred", description: "Could not create your first plan.", variant: "destructive" });
-            } finally {
-                setIsLoading(false);
-            }
+            setCurrentStep(3);
         }
     };
     
+    const handleFinishOnboarding = async () => {
+        if (!planTopic.trim()) {
+            toast({ title: "Please enter a topic for your first plan.", variant: "destructive" });
+            return;
+        }
+
+        setIsLoading(true);
+        toast({ title: "Setting up your account...", description: "Please wait a moment." });
+
+        try {
+            // Step 1: Update Workspace Name
+            await updateUserProfile({ workspace: { name: workspaceName.trim() } });
+            
+            // Step 2: Create Folder
+            // Note: addFolder returns void, we don't need to wait for a return value here
+            await addFolder({ name: folderName.trim(), parentId: null });
+
+            // Step 3: Generate Plan
+            const result = await extractTasksFromChat({ message: planTopic });
+            let newDisplayTasks: ExtractedTaskSchema[] = [];
+            if (result.tasks && result.tasks.length > 0) {
+                const assignUniqueIds = (tasks: any[], parentId = `plan-task-${Date.now()}`): ExtractedTaskSchema[] =>
+                    tasks.map((task, index) => ({
+                        ...task,
+                        id: `${parentId}-${index}`,
+                        subtasks: task.subtasks ? assignUniqueIds(task.subtasks, `${parentId}-${index}`) : null
+                    }));
+                newDisplayTasks = assignUniqueIds(result.tasks);
+            }
+
+            // Create the new planning session
+            const newSession = await createNewPlanningSession(planTopic, newDisplayTasks.map(t => sanitizeTaskForFirestore(t)), planTopic);
+            if(newSession) {
+                setActivePlanningSessionId(newSession.id);
+            }
+
+            // Step 4: Finalize Onboarding
+            await completeOnboarding();
+
+            toast({ title: "Welcome to TaskWiseAI!", description: "Your first plan has been created." });
+            router.push('/planning');
+
+        } catch (error) {
+            console.error("Onboarding submission error:", error);
+            toast({ title: "An error occurred", description: "Could not complete your account setup. Please try again.", variant: "destructive" });
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
     const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === 'Enter') {
             e.preventDefault();
-            handleNextStep();
+            if (currentStep === 3) {
+                handleFinishOnboarding();
+            } else {
+                handleNextStep();
+            }
         }
     };
 
@@ -122,21 +125,24 @@ const OnboardingWizard = () => {
             title: `Welcome, ${user?.displayName || 'User'}!`,
             description: "Let's start by giving your workspace a name. This helps you organize everything.",
             input: <Input placeholder="e.g., My Company, Side Hustle, etc." value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} disabled={isLoading} onKeyDown={handleKeyDown}/>,
-            buttonText: "Set Name & Continue"
+            buttonText: "Set Name & Continue",
+            action: handleNextStep,
         },
         {
             icon: FolderPlus,
             title: "Create Your First Project Folder",
             description: "Folders are how you organize different projects or areas of your life. Let's create one.",
             input: <Input placeholder="e.g., Q3 Marketing, Website Redesign..." value={folderName} onChange={(e) => setFolderName(e.target.value)} disabled={isLoading} onKeyDown={handleKeyDown}/>,
-            buttonText: "Create Folder & Continue"
+            buttonText: "Create Folder & Continue",
+            action: handleNextStep,
         },
         {
             icon: Sparkles,
             title: "Create Your First AI-Powered Plan",
             description: "What's the first thing you want to plan? Give us a topic, and we'll break it down for you.",
             input: <Input placeholder="e.g., Launch a new podcast, Plan a trip to Japan..." value={planTopic} onChange={(e) => setPlanTopic(e.target.value)} disabled={isLoading} onKeyDown={handleKeyDown}/>,
-            buttonText: "Generate Plan & Finish"
+            buttonText: "Generate Plan & Finish",
+            action: handleFinishOnboarding,
         }
     ];
 
@@ -161,9 +167,9 @@ const OnboardingWizard = () => {
                                         {step.input}
                                     </div>
 
-                                    <Button size="lg" className="w-full" onClick={handleNextStep} disabled={isLoading}>
+                                    <Button size="lg" className="w-full" onClick={step.action} disabled={isLoading}>
                                         {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : (currentStep === 3 ? <Check className="mr-2 h-5 w-5" /> : null)}
-                                        {isLoading ? "Processing..." : step.buttonText}
+                                        {isLoading ? "Setting up..." : step.buttonText}
                                     </Button>
                                 </div>
                             </Step>
