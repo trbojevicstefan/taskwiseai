@@ -147,7 +147,7 @@ const OnboardingWizard = () => {
     ];
 
     return (
-        <div className="fixed inset-0 z-[200] bg-background/95 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[200] bg-black/50 flex items-center justify-center p-4">
             <div className="w-full max-w-md mx-auto">
                  <div className="text-center mb-8">
                     <Logo size="lg" className="justify-center"/>
