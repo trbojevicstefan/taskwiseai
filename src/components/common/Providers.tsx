@@ -23,9 +23,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
       >
         <UIStateProvider>
           <AuthProvider>
-            <IntegrationsProvider>
-              <TaskProvider>
-                <FolderProvider>
+            <TaskProvider>
+              <FolderProvider>
+                <IntegrationsProvider>
                   <ChatHistoryProvider>
                     <PlanningHistoryProvider>
                       <ExploreHistoryProvider>
@@ -36,9 +36,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
                       </ExploreHistoryProvider>
                     </PlanningHistoryProvider>
                   </ChatHistoryProvider>
-                </FolderProvider>
-              </TaskProvider>
-            </IntegrationsProvider>
+                </IntegrationsProvider>
+              </FolderProvider>
+            </TaskProvider>
           </AuthProvider>
         </UIStateProvider>
       </ThemeProvider>

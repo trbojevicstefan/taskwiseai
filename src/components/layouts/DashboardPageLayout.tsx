@@ -18,8 +18,9 @@ import {
   SidebarInset,
 } from '@/components/ui/sidebar'; 
 import AnimatedTaskHero from '@/components/landing/AnimatedTaskHero';
+import OnboardingWizard from '@/components/auth/OnboardingWizard';
 
-export default function DashboardPageLayout({ children }: { children: ReactNode }) {
+const DashboardContentWrapper = ({ children }: { children: ReactNode }) => {
   const { user, loading } = useAuth();
   const router = useRouter();
 
@@ -29,9 +30,7 @@ export default function DashboardPageLayout({ children }: { children: ReactNode 
     }
   }, [user, loading, router]);
 
-  // If the user is logged in but hasn't completed onboarding, the wizard will render via AuthContext.
-  // We can show a loading state here until the user/onboarding status is confirmed to prevent a flicker.
-  if (loading || !user || !user.onboardingCompleted) {
+  if (loading || !user) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-background p-4 overflow-hidden">
         <Logo size="lg" className="mb-6" />
@@ -39,38 +38,48 @@ export default function DashboardPageLayout({ children }: { children: ReactNode 
             <AnimatedTaskHero />
         </div>
         <p className="mt-8 text-muted-foreground font-body text-lg">
-          {loading ? 'Loading your workspace...' : 'Preparing your experience...'}
+          Loading your workspace...
         </p>
       </div>
     );
   }
 
+  if (!user.onboardingCompleted) {
+    return <OnboardingWizard />;
+  }
+
+  return <>{children}</>;
+};
+
+export default function DashboardPageLayout({ children }: { children: ReactNode }) {
   return (
-    <SidebarProvider defaultOpen={true}>
-      <Sidebar variant="inset" collapsible="icon" side="left">
-        <SidebarHeader className="p-4">
-          <div className="flex items-center justify-between">
-             <Logo size="md" />
-             <div className="md:hidden">
-                <SidebarTrigger/>
-             </div>
+    <DashboardContentWrapper>
+      <SidebarProvider defaultOpen={true}>
+        <Sidebar variant="inset" collapsible="icon" side="left">
+          <SidebarHeader className="p-4">
+            <div className="flex items-center justify-between">
+               <Logo size="md" />
+               <div className="md:hidden">
+                  <SidebarTrigger/>
+               </div>
+            </div>
+          </SidebarHeader>
+          <SidebarContent>
+            <SidebarNav />
+          </SidebarContent>
+          <SidebarFooter className="p-2 border-t border-sidebar-border">
+          </SidebarFooter>
+        </Sidebar>
+        
+        <SidebarInset>
+          <div className="flex flex-col h-screen z-0">
+            <HeaderNav />
+            <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 overflow-y-auto"> 
+              {children}
+            </main>
           </div>
-        </SidebarHeader>
-        <SidebarContent>
-          <SidebarNav />
-        </SidebarContent>
-        <SidebarFooter className="p-2 border-t border-sidebar-border">
-        </SidebarFooter>
-      </Sidebar>
-      
-      <SidebarInset>
-        <div className="flex flex-col h-screen z-0">
-          <HeaderNav />
-          <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 overflow-y-auto"> 
-            {children}
-          </main>
-        </div>
-      </SidebarInset>
-    </SidebarProvider>
+        </SidebarInset>
+      </SidebarProvider>
+    </DashboardContentWrapper>
   );
 }

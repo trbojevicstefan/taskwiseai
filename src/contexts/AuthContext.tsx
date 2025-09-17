@@ -15,7 +15,7 @@ import {
   FupdateUserProfile, // Import the update function
   FupdateFirebaseAuthProfile, // Import the new specific function
 } from '@/lib/firebase/auth';
-import OnboardingWizard from "@/components/auth/OnboardingWizard";
+// OnboardingWizard is no longer rendered here, so we can remove the import.
 
 export interface Workspace {
   name: string;
@@ -72,7 +72,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               onboardingCompleted: false, // New user default
             });
             profile = await getUserProfile(fbUser.uid);
-          } else if (!profile.workspace || profile.onboardingCompleted === undefined) {
+          } else if (profile.onboardingCompleted === undefined) {
             // Backfill missing fields for existing users
             const updates: Partial<AppUser> = {};
             if (!profile.workspace) {
@@ -87,9 +87,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
           setUser(profile);
 
-          if (profile && !profile.onboardingCompleted) {
-             // Don't redirect, let the onboarding wizard handle things
-          } else if (profile && (pathname === '/login' || pathname === '/signup')) {
+          if (profile && profile.onboardingCompleted && (pathname === '/login' || pathname === '/signup')) {
             router.push('/chat');
           }
 
@@ -204,7 +202,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <AuthContext.Provider value={{ user, firebaseUser, loading, login, signup, logout, loginWithGoogle, updateUserProfile, completeOnboarding }}>
-      {!loading && user && !user.onboardingCompleted && <OnboardingWizard />}
       {children}
     </AuthContext.Provider>
   );
