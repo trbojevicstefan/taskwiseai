@@ -12,9 +12,11 @@ import { cn } from '@/lib/utils';
 interface ExploreDisplayProps {
   nodes: DisplayTask[] | undefined | null;
   onNodeRemove: (nodeId: string) => void;
-  onViewDetails: (node: DisplayTask) => void;
+  onViewDetails: (nodeId: string) => void;
+  onSaveDetails: (updatedTask: DisplayTask) => void;
   onBreakDown: (node: DisplayTask) => void;
   onSimplify: (node: DisplayTask) => void;
+  detailedNodeId: string | null;
   // Controls
   canUndo: boolean;
   canRedo: boolean;
@@ -48,8 +50,10 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
   nodes: initialNodes,
   onNodeRemove,
   onViewDetails,
+  onSaveDetails,
   onBreakDown,
   onSimplify,
+  detailedNodeId,
   canUndo,
   canRedo,
   onUndo,
@@ -76,8 +80,10 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
     let maxLevel = 0;
 
     const calculateSubtreeHeight = (node: DisplayTask): number => {
-      const nodeElement = nodeRefs.current.get(node.id);
-      const renderedHeight = nodeElement?.offsetHeight || NODE_BASE_HEIGHT;
+      const isDetailed = node.id === detailedNodeId;
+      // Use a fixed larger height for the detailed view, or get the dynamic height for normal nodes.
+      const renderedHeight = isDetailed ? 600 : (nodeRefs.current.get(node.id)?.offsetHeight || NODE_BASE_HEIGHT);
+
       if (!expandedNodes.has(node.id) || !node.subtasks || node.subtasks.length === 0) {
         return renderedHeight;
       }
@@ -86,10 +92,12 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
 
     const layoutTree = (node: DisplayTask, level: number, parentX: number | null, parentY: number | null) => {
       maxLevel = Math.max(maxLevel, level);
+      const isDetailed = node.id === detailedNodeId;
+      const nodeWidth = isDetailed ? 420 : NODE_WIDTH; // Larger width for detailed node
       const x = level * (NODE_WIDTH + HORIZONTAL_GAP_BASE) + CANVAS_PADDING;
       
       const nodeElement = nodeRefs.current.get(node.id);
-      const renderedHeight = nodeElement?.offsetHeight || NODE_BASE_HEIGHT;
+      const renderedHeight = isDetailed ? 600 : (nodeElement?.offsetHeight || NODE_BASE_HEIGHT);
 
       if (yOffsetsByLevel[level] === undefined) yOffsetsByLevel[level] = yOffsetsByLevel[level - 1] || CANVAS_PADDING;
 
@@ -102,10 +110,13 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
       yOffsetsByLevel[level] += subtreeHeight + VERTICAL_GAP;
 
       if (parentX !== null && parentY !== null) {
+        const parentNode = findNodeRecursive(displayNodes, node.parentId || '');
+        const parentIsDetailed = parentNode?.id === detailedNodeId;
+        const parentRenderedWidth = parentIsDetailed ? 420 : NODE_WIDTH;
         const parentNodeElement = nodeRefs.current.get(positionedNodes.find(p => p.node.id === node.id)?.node.parentId || "");
-        const parentRenderedHeight = parentNodeElement?.offsetHeight || NODE_BASE_HEIGHT;
+        const parentRenderedHeight = parentIsDetailed ? 600 : (parentNodeElement?.offsetHeight || NODE_BASE_HEIGHT);
 
-        const startX = parentX + NODE_WIDTH;
+        const startX = parentX + parentRenderedWidth;
         const startY = parentY + parentRenderedHeight / 2;
         const endX = x;
         const endY = y + renderedHeight / 2;
@@ -129,11 +140,11 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
       totalYOffset = Math.max(...yOffsetsByLevel.filter(y => y !== undefined));
     });
 
-    const totalContentWidth = maxLevel * (NODE_WIDTH + HORIZONTAL_GAP_BASE) + NODE_WIDTH + (CANVAS_PADDING * 2);
+    const totalContentWidth = maxLevel * (NODE_WIDTH + HORIZONTAL_GAP_BASE) + 420 + (CANVAS_PADDING * 2);
     const totalContentHeight = totalYOffset + (CANVAS_PADDING * 2);
 
     return { laidOutNodes: positionedNodes, laidOutLines: positionedLines, contentWidth: totalContentWidth, contentHeight: totalContentHeight };
-  }, [displayNodes, expandedNodes]);
+  }, [displayNodes, expandedNodes, detailedNodeId]);
 
   const toggleNodeExpansion = useCallback((nodeId: string) => {
     setExpandedNodes(prev => {
@@ -216,9 +227,11 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
                                 position={{x, y}}
                                 parentPosition={{x: parentX, y: parentY}}
                                 isExpanded={expandedNodes.has(node.id)}
+                                isDetailed={detailedNodeId === node.id}
                                 onToggleExpand={() => toggleNodeExpansion(node.id)}
                                 onRemove={onNodeRemove}
                                 onViewDetails={onViewDetails}
+                                onSaveDetails={onSaveDetails}
                                 onBreakDown={onBreakDown}
                                 onSimplify={onSimplify}
                                 isForExport={false}

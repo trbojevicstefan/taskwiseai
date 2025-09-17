@@ -19,7 +19,6 @@ import {
   sanitizeTaskForFirestore,
 } from '@/lib/firebase/firestore';
 import ExploreDisplay from './ExploreDisplay'; 
-import TaskDetailDialog from '../planning/TaskDetailDialog'; 
 import { toPng } from 'html-to-image';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -41,9 +40,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
-import { AnimatePresence, motion } from 'framer-motion';
 
 
 const sanitizeTaskForInternalState = (task: any): DisplayTask => {
@@ -94,8 +91,6 @@ export default function ExplorePageContent() {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editableTitle, setEditableTitle] = useState("");
 
-  const [isTaskDetailPanelVisible, setIsTaskDetailPanelVisible] = useState(false);
-  const [taskForDetailView, setTaskForDetailView] = useState<DisplayTask | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   const [isFullTextViewerOpen, setIsFullTextViewerOpen] = useState(false);
@@ -109,6 +104,10 @@ export default function ExplorePageContent() {
 
   // State for expanded nodes
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
+
+  // State for which node is in "detail view" mode
+  const [detailedNodeId, setDetailedNodeId] = useState<string | null>(null);
+
 
   const activeSession = getActiveExploreSession();
   const displayNodes = useMemo(() => (exploredRootTask ? [exploredRootTask] : []), [exploredRootTask]);
@@ -200,6 +199,7 @@ export default function ExplorePageContent() {
       setExpandedNodes(new Set());
     }
      setIsEditingTitle(false);
+     setDetailedNodeId(null);
   }, [activeExploreSessionId, activeSession]);
 
   const currentSessionTitle = getActiveExploreSession()?.title || "New Exploration";
@@ -431,9 +431,8 @@ export default function ExplorePageContent() {
     });
   };
 
-  const handleViewDetails = (task: DisplayTask) => {
-    setTaskForDetailView(task);
-    setIsTaskDetailPanelVisible(true);
+  const handleViewDetails = (nodeId: string) => {
+    setDetailedNodeId(prevId => prevId === nodeId ? null : nodeId);
   };
 
   const handleSaveTaskDetails = (updatedTask: DisplayTask) => {
@@ -703,6 +702,8 @@ export default function ExplorePageContent() {
                   nodes={displayNodes}
                   onNodeRemove={handleRemoveNode}
                   onViewDetails={handleViewDetails}
+                  onSaveDetails={handleSaveTaskDetails}
+                  detailedNodeId={detailedNodeId}
                   onBreakDown={handleBreakDown}
                   onSimplify={handleSimplify}
                   // Controls
@@ -726,35 +727,6 @@ export default function ExplorePageContent() {
                     </div>
                 </div>
             ) : null}
-
-            <AnimatePresence>
-              {isTaskDetailPanelVisible && (
-                <>
-                  <motion.div
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.2 }}
-                      className="absolute inset-0 bg-black/60 backdrop-blur-sm z-40"
-                      onClick={() => setIsTaskDetailPanelVisible(false)}
-                  />
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.95 }}
-                        transition={{ duration: 0.2 }}
-                        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[420px] max-w-[90vw] z-50 shadow-2xl"
-                    >
-                      <TaskDetailDialog
-                          isOpen={isTaskDetailPanelVisible}
-                          onClose={() => setIsTaskDetailPanelVisible(false)}
-                          task={taskForDetailView}
-                          onSave={handleSaveTaskDetails}
-                      />
-                  </motion.div>
-                </>
-              )}
-            </AnimatePresence>
           </div>
       </div>
     </div>

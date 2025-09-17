@@ -1,7 +1,7 @@
 // src/components/dashboard/planning/TaskDetailDialog.tsx
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
 import { generateTaskAssistance, type GenerateTaskAssistanceInput, type GenerateTaskAssistanceOutput } from '@/ai/flows/generate-task-assistance-flow';
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Calendar } from '@/components/ui/calendar';
-import { CalendarIcon, Sparkles, Loader2, Wand2, X, FileText, Type, ShieldCheck, Flag, GripVertical } from 'lucide-react';
+import { CalendarIcon, Sparkles, Loader2, Wand2, X, FileText, Type, ShieldCheck, Flag } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useToast } from "@/hooks/use-toast";
@@ -45,6 +45,9 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
   const [aiAssistanceText, setAiAssistanceText] = useState<string | null>(null);
   const [isGeneratingAssistance, setIsGeneratingAssistance] = useState(false);
   const { toast } = useToast();
+  
+  const panelRef = useRef<HTMLDivElement>(null);
+
 
   useEffect(() => {
     if (task) {
@@ -103,7 +106,10 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
   if (!isOpen || !task) return null;
 
   return (
-    <div className="h-full w-full flex flex-col bg-muted/30 overflow-hidden border rounded-xl border-border/20 backdrop-blur-sm">
+    <div 
+        ref={panelRef} 
+        className="h-full w-full flex flex-col bg-muted/30 overflow-hidden border rounded-xl border-border/20 backdrop-blur-sm"
+    >
         <div className="p-4 border-b border-border/20 flex justify-between items-center flex-shrink-0 bg-background/30">
             <div className="flex items-center gap-2">
                 <h2 className="text-md font-semibold font-headline truncate" title={title}>{title}</h2>
