@@ -88,7 +88,7 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
     if (!task) return;
     setIsGeneratingAssistance(true);
     setAiAssistanceText('');
-    toast({ title: "Getting AI Assistance...", description: "The AI is thinking..." });
+    toast({ title: "AI Solving Task...", description: "This will use 1 Task Credit. The AI is formulating a solution..." });
     try {
       const input: GenerateTaskAssistanceInput = {
         taskTitle: title,
@@ -96,7 +96,7 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
       };
       const result: GenerateTaskAssistanceOutput = await generateTaskAssistance(input);
       setAiAssistanceText(result.assistanceMarkdown);
-      toast({ title: "AI Assistance Ready!", description: "Suggestions are available below." });
+      toast({ title: "AI Assistance Ready!", description: "Suggestions are available in the 'AI Task Assistance' section." });
     } catch (error) {
       console.error("Error generating task assistance:", error);
       setAiAssistanceText("Failed to get assistance. Please try again.");
@@ -114,7 +114,7 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
       title,
       description,
       priority,
-      dueAt: dueAt ? dueAt.toISOString() : null, // Ensure null is used for empty dates
+      dueAt: dueAt ? dueAt.toISOString() : null,
       researchBrief: researchBrief || null,
       aiAssistanceText: aiAssistanceText || null,
     };
@@ -125,128 +125,129 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
   if (!isOpen || !task) return null;
 
   return (
-    <div className="h-full w-full flex flex-col">
-        <div className="p-6 border-b flex justify-between items-center">
+    <div className="h-full w-full flex flex-col bg-card/70 backdrop-blur-sm">
+        <div className="p-6 border-b flex justify-between items-center flex-shrink-0">
             <div>
-                <h2 className="text-xl font-semibold">Task Details</h2>
+                <h2 className="text-xl font-semibold font-headline">Task Details</h2>
                 <p className="text-sm text-muted-foreground">View, edit, and enhance your task with AI-powered tools.</p>
             </div>
-            <Button variant="ghost" size="icon" onClick={onClose} className="rounded-full">
+            <Button variant="ghost" size="icon" onClick={onClose} className="rounded-full hover:bg-muted/50">
                 <X className="h-4 w-4" />
             </Button>
         </div>
         
         <ScrollArea className="flex-1">
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-6 p-6">
-            {/* Left Column for Core Details */}
-            <div className="md:col-span-3 space-y-6">
+          <div className="p-6 space-y-6">
+            
+            {/* Core Details */}
+            <div className="space-y-4">
               <div>
-                <Label htmlFor="task-title" className="text-sm font-medium">Title</Label>
+                <Label htmlFor="task-title" className="text-sm font-medium text-muted-foreground">Title</Label>
                 <Input
                   id="task-title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="mt-1"
+                  className="mt-1 bg-background/50 border-border/50 hover:border-primary/50 focus:border-primary focus:ring-primary/20 transition-all"
                 />
               </div>
               <div>
-                <Label htmlFor="task-description" className="text-sm font-medium">Description</Label>
+                <Label htmlFor="task-description" className="text-sm font-medium text-muted-foreground">Description</Label>
                 <Textarea
                   id="task-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="mt-1 min-h-[120px]"
+                  className="mt-1 min-h-[100px] bg-background/50 border-border/50 hover:border-primary/50 focus:border-primary focus:ring-primary/20 transition-all"
                   placeholder="Add a more detailed description..."
                 />
               </div>
             </div>
 
-            {/* Right Column for Metadata and Actions */}
-            <div className="md:col-span-2 space-y-4">
-              <div className="p-4 rounded-lg bg-muted/50 border space-y-4">
-                  <div>
-                    <Label htmlFor="task-priority" className="text-sm font-medium">Priority</Label>
-                    <Select value={priority} onValueChange={(value: DisplayTask['priority']) => setPriority(value)}>
-                      <SelectTrigger id="task-priority" className="mt-1">
-                        <SelectValue placeholder="Select priority" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="low">Low</SelectItem>
-                        <SelectItem value="medium">Medium</SelectItem>
-                        <SelectItem value="high">High</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div>
-                    <Label htmlFor="task-dueAt" className="text-sm font-medium">Due Date</Label>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant="outline"
-                          className={cn(
-                            "w-full justify-start text-left font-normal mt-1",
-                            !dueAt && "text-muted-foreground"
-                          )}
-                        >
-                          <CalendarIcon className="mr-2 h-4 w-4" />
-                          {dueAt ? format(dueAt, "PPP") : <span>Pick a date</span>}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0">
-                        <Calendar
-                          mode="single"
-                          selected={dueAt}
-                          onSelect={setDueAt}
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
-                  </div>
+            {/* Metadata Grid */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="p-4 rounded-lg bg-background/40 border border-border/30">
+                <Label htmlFor="task-priority" className="text-sm font-medium text-muted-foreground">Priority</Label>
+                <Select value={priority} onValueChange={(value: DisplayTask['priority']) => setPriority(value)}>
+                  <SelectTrigger id="task-priority" className="mt-1 w-full bg-background border-border/50 hover:border-primary/50 focus:ring-primary/20 transition-all">
+                    <SelectValue placeholder="Select priority" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="low">Low</SelectItem>
+                    <SelectItem value="medium">Medium</SelectItem>
+                    <SelectItem value="high">High</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="p-4 rounded-lg bg-background/40 border border-border/30">
+                <Label htmlFor="task-dueAt" className="text-sm font-medium text-muted-foreground">Due Date</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      className={cn(
+                        "w-full justify-start text-left font-normal mt-1 bg-background border-border/50 hover:border-primary/50",
+                        !dueAt && "text-muted-foreground"
+                      )}
+                    >
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dueAt ? format(dueAt, "PPP") : <span>Pick a date</span>}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0">
+                    <Calendar
+                      mode="single"
+                      selected={dueAt}
+                      onSelect={setDueAt}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
               </div>
             </div>
-          </div>
           
-          {/* AI Tools Section */}
-          <div className="px-6 pb-6 space-y-6">
-            <div className="border-t pt-6">
-               <div className="flex justify-between items-center mb-2">
-                  <Label htmlFor="task-research-brief" className="text-sm font-medium">AI Research Brief</Label>
-                  <Button variant="outline" size="sm" onClick={handleGenerateBrief} disabled={isGeneratingBrief || isGeneratingAssistance}>
-                      {isGeneratingBrief ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                      Generate Brief
-                  </Button>
+            {/* AI Tools Section */}
+            <div className="space-y-6">
+              <div className="border-t border-border/30 pt-6">
+                 <div className="flex justify-between items-center mb-2">
+                    <Label htmlFor="task-research-brief" className="text-sm font-medium text-muted-foreground">AI Research Brief</Label>
+                    <Button variant="outline" size="sm" onClick={handleGenerateBrief} disabled={isGeneratingBrief || isGeneratingAssistance} className="bg-background/80">
+                        {isGeneratingBrief ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                        Generate Brief
+                    </Button>
+                </div>
+                <Textarea
+                  id="task-research-brief"
+                  value={researchBrief || ""}
+                  onChange={(e) => setResearchBrief(e.target.value)}
+                  className="mt-1 min-h-[140px] bg-background/50 border-border/30"
+                  placeholder="AI-generated research brief will appear here..."
+                />
               </div>
-              <Textarea
-                id="task-research-brief"
-                value={researchBrief || ""}
-                onChange={(e) => setResearchBrief(e.target.value)}
-                className="mt-1 min-h-[150px] bg-muted/30"
-                placeholder="AI-generated research brief will appear here..."
-              />
-            </div>
-             <div>
-              <div className="flex justify-between items-center mb-2">
-                  <Label htmlFor="task-ai-assistance" className="text-sm font-medium">AI Task Assistance</Label>
-                  <Button variant="outline" size="sm" onClick={handleGenerateAssistance} disabled={isGeneratingAssistance || isGeneratingBrief}>
-                      {isGeneratingAssistance ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wand2 className="mr-2 h-4 w-4" />}
-                      Get Assistance
-                  </Button>
+               <div>
+                <div className="flex justify-between items-center mb-2">
+                    <Label htmlFor="task-ai-assistance" className="text-sm font-medium text-muted-foreground">AI Task Assistance</Label>
+                    <Button variant="outline" size="sm" onClick={handleGenerateAssistance} disabled={isGeneratingAssistance || isGeneratingBrief} className="bg-background/80">
+                        {isGeneratingAssistance ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wand2 className="mr-2 h-4 w-4" />}
+                        Get Assistance
+                    </Button>
+                </div>
+                <Textarea
+                  id="task-ai-assistance"
+                  value={aiAssistanceText || ""}
+                  onChange={(e) => setAiAssistanceText(e.target.value)}
+                  className="mt-1 min-h-[140px] bg-background/50 border-border/30"
+                  placeholder="AI-generated task assistance, obstacles, and strategies will appear here..."
+                />
               </div>
-              <Textarea
-                id="task-ai-assistance"
-                value={aiAssistanceText || ""}
-                onChange={(e) => setAiAssistanceText(e.target.value)}
-                className="mt-1 min-h-[150px] bg-muted/30"
-                placeholder="AI-generated task assistance, obstacles, and strategies will appear here..."
-              />
             </div>
           </div>
-
         </ScrollArea>
         
-        <div className="p-6 border-t bg-background flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="button" onClick={handleSaveChanges}>Save Changes</Button>
+        <div className="p-4 border-t bg-card/80 flex justify-end gap-2 flex-shrink-0">
+          <Button type="button" variant="destructive" onClick={handleGenerateAssistance} disabled={isGeneratingAssistance || isGeneratingBrief}>
+             {isGeneratingAssistance ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wand2 className="mr-2 h-4 w-4" />}
+            AI Solve Task
+          </Button>
+          <Button type="button" onClick={handleSaveChanges} className="bg-primary hover:bg-primary/90 text-primary-foreground">Save Changes</Button>
         </div>
     </div>
   );
