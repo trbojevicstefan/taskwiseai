@@ -19,7 +19,7 @@ import {
   sanitizeTaskForFirestore,
 } from '@/lib/firebase/firestore';
 import ExploreDisplay from './ExploreDisplay'; 
-import TaskDetailDialog from './TaskDetailDialog'; 
+import TaskDetailDialog from '../planning/TaskDetailDialog'; 
 import { toPng } from 'html-to-image';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -44,6 +44,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { AnimatePresence, motion } from 'framer-motion';
+import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
 
 
 const sanitizeTaskForInternalState = (task: any): DisplayTask => {
@@ -690,61 +691,60 @@ export default function ExplorePageContent() {
         </div>
 
       <div className="flex-grow rounded-lg border overflow-hidden relative min-h-0 min-w-0 flex">
-         <AnimatePresence>
-            {isTaskDetailPanelVisible && (
-              <motion.div
-                initial={{ opacity: 0, x: -300 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -300 }}
-                transition={{ duration: 0.3, ease: "easeInOut" }}
-                className="absolute top-4 left-4 z-20"
-              >
-                  <TaskDetailDialog
-                    isOpen={isTaskDetailPanelVisible}
-                    onClose={() => setIsTaskDetailPanelVisible(false)}
-                    task={taskForDetailView}
-                    onSave={handleSaveTaskDetails}
-                  />
-              </motion.div>
-            )}
-          </AnimatePresence>
-          <div className="flex-1 min-w-0 relative">
-            {anyProcessing ? (
-              <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground p-10 bg-background/80 backdrop-blur-sm z-30 absolute inset-0">
-                <Loader2 size={48} className="animate-spin mb-4 text-primary" />
-                <p className="text-lg font-medium">AI is exploring the concepts...</p>
-              </div>
-            ) : null}
-            {displayNodes.length > 0 ? (
-                <ExploreDisplay 
-                  ref={displayRef}
-                  nodes={displayNodes}
-                  onNodeRemove={handleRemoveNode}
-                  onViewDetails={handleViewDetails}
-                  onBreakDown={handleBreakDown}
-                  onSimplify={handleSimplify}
-                  // Controls
-                  canUndo={canUndo}
-                  canRedo={canRedo}
-                  onUndo={handleUndo}
-                  onRedo={handleRedo}
-                  onExpandAll={handleExpandAll}
-                  onCollapseAll={handleCollapseAll}
-                  expandedNodes={expandedNodes}
-                  setExpandedNodes={setExpandedNodes}
-                />
-            ) : !isProcessing ? (
-                <div className="w-full h-full flex items-center justify-center p-4">
-                    <div className="text-center text-muted-foreground py-20 flex flex-col items-center justify-center">
-                        <div className="border-2 border-dashed border-muted-foreground/50 rounded-xl p-8 text-center">
-                            <Network size={40} className="mx-auto mb-4 opacity-50"/>
-                            <h3 className="font-semibold">Your mind map appears here.</h3>
-                            <p className="text-sm">Generate a map from text above to get started.</p>
-                        </div>
+          <ResizablePanelGroup direction="horizontal">
+              <ResizablePanel defaultSize={100} minSize={30}>
+                <div className="h-full w-full relative">
+                  {anyProcessing ? (
+                    <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground p-10 bg-background/80 backdrop-blur-sm z-30 absolute inset-0">
+                      <Loader2 size={48} className="animate-spin mb-4 text-primary" />
+                      <p className="text-lg font-medium">AI is exploring the concepts...</p>
                     </div>
+                  ) : null}
+                  {displayNodes.length > 0 ? (
+                      <ExploreDisplay 
+                        ref={displayRef}
+                        nodes={displayNodes}
+                        onNodeRemove={handleRemoveNode}
+                        onViewDetails={handleViewDetails}
+                        onBreakDown={handleBreakDown}
+                        onSimplify={handleSimplify}
+                        // Controls
+                        canUndo={canUndo}
+                        canRedo={canRedo}
+                        onUndo={handleUndo}
+                        onRedo={handleRedo}
+                        onExpandAll={handleExpandAll}
+                        onCollapseAll={handleCollapseAll}
+                        expandedNodes={expandedNodes}
+                        setExpandedNodes={setExpandedNodes}
+                      />
+                  ) : !isProcessing ? (
+                      <div className="w-full h-full flex items-center justify-center p-4">
+                          <div className="text-center text-muted-foreground py-20 flex flex-col items-center justify-center">
+                              <div className="border-2 border-dashed border-muted-foreground/50 rounded-xl p-8 text-center">
+                                  <Network size={40} className="mx-auto mb-4 opacity-50"/>
+                                  <h3 className="font-semibold">Your mind map appears here.</h3>
+                                  <p className="text-sm">Generate a map from text above to get started.</p>
+                              </div>
+                          </div>
+                      </div>
+                  ) : null}
                 </div>
-            ) : null}
-          </div>
+              </ResizablePanel>
+              {isTaskDetailPanelVisible && (
+                  <>
+                      <ResizableHandle withHandle />
+                      <ResizablePanel defaultSize={25} minSize={20} maxSize={40} className="bg-muted/30">
+                           <TaskDetailDialog
+                              isOpen={isTaskDetailPanelVisible}
+                              onClose={() => setIsTaskDetailPanelVisible(false)}
+                              task={taskForDetailView}
+                              onSave={handleSaveTaskDetails}
+                           />
+                      </ResizablePanel>
+                  </>
+              )}
+          </ResizablePanelGroup>
       </div>
     </div>
     
