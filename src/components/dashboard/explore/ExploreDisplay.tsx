@@ -17,7 +17,6 @@ interface ExploreDisplayProps {
   onBreakDown: (node: DisplayTask) => void;
   onSimplify: (node: DisplayTask) => void;
   detailedNodeId: string | null;
-  // Controls
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -26,6 +25,7 @@ interface ExploreDisplayProps {
   onCollapseAll: () => void;
   expandedNodes: Set<string>;
   setExpandedNodes: React.Dispatch<React.SetStateAction<Set<string>>>;
+  onNodeClick: (node: DisplayTask) => void;
 }
 
 const NODE_BASE_HEIGHT = 44;
@@ -33,7 +33,6 @@ const HORIZONTAL_GAP_BASE = 96;
 const VERTICAL_GAP = 50;
 const CANVAS_PADDING = 100;
 
-// Helper to find a node by ID in the tree
 const findNodeRecursive = (nodes: DisplayTask[], nodeId: string): DisplayTask | null => {
   for (const node of nodes) {
     if (node.id === nodeId) return node;
@@ -44,7 +43,6 @@ const findNodeRecursive = (nodes: DisplayTask[], nodeId: string): DisplayTask | 
   }
   return null;
 };
-
 
 const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
   nodes: initialNodes,
@@ -62,6 +60,7 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
   onCollapseAll,
   expandedNodes,
   setExpandedNodes,
+  onNodeClick,
 }, ref) => {
   const displayNodes = useMemo(() => initialNodes || [], [initialNodes]);
   const transformComponentRef = useRef<ReactZoomPanPinchRef | null>(null);
@@ -75,15 +74,12 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
       return { laidOutNodes: [], laidOutLines: [], contentWidth: 0, contentHeight: 0 };
     }
 
-    const NODE_WIDTH = 256; 
+    const NODE_WIDTH = 256;
     let yOffsetsByLevel: number[] = [0];
     let maxLevel = 0;
 
     const calculateSubtreeHeight = (node: DisplayTask): number => {
-      const isDetailed = node.id === detailedNodeId;
-      // Use a fixed larger height for the detailed view, or get the dynamic height for normal nodes.
-      const renderedHeight = isDetailed ? 600 : (nodeRefs.current.get(node.id)?.offsetHeight || NODE_BASE_HEIGHT);
-
+      const renderedHeight = nodeRefs.current.get(node.id)?.offsetHeight || NODE_BASE_HEIGHT;
       if (!expandedNodes.has(node.id) || !node.subtasks || node.subtasks.length === 0) {
         return renderedHeight;
       }
@@ -92,12 +88,9 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
 
     const layoutTree = (node: DisplayTask, level: number, parentX: number | null, parentY: number | null) => {
       maxLevel = Math.max(maxLevel, level);
-      const isDetailed = node.id === detailedNodeId;
-      const nodeWidth = isDetailed ? 420 : NODE_WIDTH; // Larger width for detailed node
       const x = level * (NODE_WIDTH + HORIZONTAL_GAP_BASE) + CANVAS_PADDING;
-      
       const nodeElement = nodeRefs.current.get(node.id);
-      const renderedHeight = isDetailed ? 600 : (nodeElement?.offsetHeight || NODE_BASE_HEIGHT);
+      const renderedHeight = nodeElement?.offsetHeight || NODE_BASE_HEIGHT;
 
       if (yOffsetsByLevel[level] === undefined) yOffsetsByLevel[level] = yOffsetsByLevel[level - 1] || CANVAS_PADDING;
 
@@ -110,17 +103,12 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
       yOffsetsByLevel[level] += subtreeHeight + VERTICAL_GAP;
 
       if (parentX !== null && parentY !== null) {
-        const parentNode = findNodeRecursive(displayNodes, node.parentId || '');
-        const parentIsDetailed = parentNode?.id === detailedNodeId;
-        const parentRenderedWidth = parentIsDetailed ? 420 : NODE_WIDTH;
         const parentNodeElement = nodeRefs.current.get(positionedNodes.find(p => p.node.id === node.id)?.node.parentId || "");
-        const parentRenderedHeight = parentIsDetailed ? 600 : (parentNodeElement?.offsetHeight || NODE_BASE_HEIGHT);
-
-        const startX = parentX + parentRenderedWidth;
+        const parentRenderedHeight = parentNodeElement?.offsetHeight || NODE_BASE_HEIGHT;
+        const startX = parentX + NODE_WIDTH;
         const startY = parentY + parentRenderedHeight / 2;
         const endX = x;
         const endY = y + renderedHeight / 2;
-
         const d = `M${startX},${startY} C${startX + HORIZONTAL_GAP_BASE / 2},${startY} ${endX - HORIZONTAL_GAP_BASE / 2},${endY} ${endX},${endY}`;
         positionedLines.push({ key: `${node.id}-to-${parentX}-${parentY}`, d });
       }
@@ -140,36 +128,31 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
       totalYOffset = Math.max(...yOffsetsByLevel.filter(y => y !== undefined));
     });
 
-    const totalContentWidth = maxLevel * (NODE_WIDTH + HORIZONTAL_GAP_BASE) + 420 + (CANVAS_PADDING * 2);
+    const totalContentWidth = maxLevel * (NODE_WIDTH + HORIZONTAL_GAP_BASE) + NODE_WIDTH + (CANVAS_PADDING * 2);
     const totalContentHeight = totalYOffset + (CANVAS_PADDING * 2);
 
     return { laidOutNodes: positionedNodes, laidOutLines: positionedLines, contentWidth: totalContentWidth, contentHeight: totalContentHeight };
-  }, [displayNodes, expandedNodes, detailedNodeId]);
+  }, [displayNodes, expandedNodes]);
 
   const toggleNodeExpansion = useCallback((nodeId: string) => {
     setExpandedNodes(prev => {
       const newSet = new Set(prev);
-      if (newSet.has(nodeId)) {
-        newSet.delete(nodeId);
-      } else {
-        newSet.add(nodeId);
-      }
+      if (newSet.has(nodeId)) newSet.delete(nodeId);
+      else newSet.add(nodeId);
       return newSet;
     });
-
   }, [setExpandedNodes]);
 
   useEffect(() => {
     if (transformComponentRef.current && laidOutNodes.length > 0) {
-        const { centerView } = transformComponentRef.current;
-        centerView(0.95, 200);
+      const { centerView } = transformComponentRef.current;
+      centerView(0.95, 200);
     }
-  }, [laidOutNodes.length > 0]); // Re-center only when nodes first appear
+  }, [laidOutNodes.length > 0]);
 
   useImperativeHandle(ref, () => ({
     getLayoutDimensions: () => ({ contentWidth, contentHeight }),
   }) as any, [contentWidth, contentHeight]);
-
 
   return (
     <div className="h-full w-full relative">
@@ -199,45 +182,29 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
             </div>
             <TransformComponent wrapperClass="!w-full !h-full" contentClass="!w-auto !h-auto">
               <div id="explore-canvas-content" className="relative" style={{ width: contentWidth, height: contentHeight }}>
-                 <svg
-                    className="absolute top-0 left-0"
-                    width={contentWidth}
-                    height={contentHeight}
-                    xmlns="http://www.w3.org/2000/svg"
-                  >
-                    <g>
-                      {laidOutLines.map(line => (
-                        <path
-                          key={line.key}
-                          d={line.d}
-                          fill="none"
-                          strokeWidth="1.5"
-                          className={cn("stroke-current text-primary/50")}
-                        />
-                      ))}
-                    </g>
-                  </svg>
-                    <div style={{ position: 'absolute', top: 0, left: 0 }}>
-                        {laidOutNodes.map(({node, x, y, level, parentX, parentY}) => (
-                            <ExploreNode
-                                key={node.id}
-                                ref={el => nodeRefs.current.set(node.id, el)}
-                                node={node}
-                                level={level}
-                                position={{x, y}}
-                                parentPosition={{x: parentX, y: parentY}}
-                                isExpanded={expandedNodes.has(node.id)}
-                                isDetailed={detailedNodeId === node.id}
-                                onToggleExpand={() => toggleNodeExpansion(node.id)}
-                                onRemove={onNodeRemove}
-                                onViewDetails={onViewDetails}
-                                onSaveDetails={onSaveDetails}
-                                onBreakDown={onBreakDown}
-                                onSimplify={onSimplify}
-                                isForExport={false}
-                            />
-                        ))}
-                    </div>
+                <svg className="absolute top-0 left-0" width={contentWidth} height={contentHeight} xmlns="http://www.w3.org/2000/svg">
+                  <g>{laidOutLines.map(line => (<path key={line.key} d={line.d} fill="none" strokeWidth="1.5" className={cn("stroke-current text-primary/50")} />))}</g>
+                </svg>
+                <div style={{ position: 'absolute', top: 0, left: 0 }}>
+                  {laidOutNodes.map(({ node, x, y, level, parentX, parentY }) => (
+                    <ExploreNode
+                      key={node.id}
+                      ref={el => nodeRefs.current.set(node.id, el)}
+                      node={node}
+                      level={level}
+                      position={{ x, y }}
+                      parentPosition={{ x: parentX, y: parentY }}
+                      isExpanded={expandedNodes.has(node.id)}
+                      onToggleExpand={() => toggleNodeExpansion(node.id)}
+                      onRemove={onNodeRemove}
+                      onViewDetails={() => onNodeClick(node)}
+                      onSaveDetails={onSaveDetails}
+                      onBreakDown={onBreakDown}
+                      onSimplify={onSimplify}
+                      isForExport={false}
+                    />
+                  ))}
+                </div>
               </div>
             </TransformComponent>
           </>
