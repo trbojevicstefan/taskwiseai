@@ -690,9 +690,9 @@ export default function ExplorePageContent() {
           )}
         </div>
 
-      <div className="flex-grow rounded-lg border overflow-hidden relative min-h-0 min-w-0 flex">
+      <div className="flex-grow rounded-b-lg border-x border-b overflow-hidden relative min-h-0 min-w-0 flex">
           <ResizablePanelGroup direction="horizontal">
-              <ResizablePanel defaultSize={100} minSize={30}>
+              <ResizablePanel defaultSize={100} minSize={30} id="explore-main-panel">
                 <div className="h-full w-full relative">
                   {anyProcessing ? (
                     <div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground p-10 bg-background/80 backdrop-blur-sm z-30 absolute inset-0">
@@ -734,7 +734,7 @@ export default function ExplorePageContent() {
               {isTaskDetailPanelVisible && (
                   <>
                       <ResizableHandle withHandle />
-                      <ResizablePanel defaultSize={25} minSize={20} maxSize={40} className="bg-muted/30">
+                      <ResizablePanel defaultSize={25} minSize={20} maxSize={40} id="explore-detail-panel" className="bg-muted/30">
                            <TaskDetailDialog
                               isOpen={isTaskDetailPanelVisible}
                               onClose={() => setIsTaskDetailPanelVisible(false)}
