@@ -1,3 +1,4 @@
+
 // src/contexts/AuthContext.tsx
 "use client";
 
@@ -15,7 +16,7 @@ import {
   FupdateUserProfile, // Import the update function
   FupdateFirebaseAuthProfile, // Import the new specific function
 } from '@/lib/firebase/auth';
-// OnboardingWizard is no longer rendered here, so we can remove the import.
+import OnboardingWizard from "@/components/auth/OnboardingWizard";
 
 export interface Workspace {
   name: string;
@@ -42,7 +43,7 @@ interface AuthContextType {
   signup: (email?: string, password?: string, displayName?: string) => Promise<void>;
   logout: () => Promise<void>;
   loginWithGoogle: () => Promise<void>;
-  updateUserProfile: (data: Partial<Omit<AppUser, 'uid' | 'email' | 'createdAt' | 'plan' | 'orgId' | 'tz' | 'firefliesWebhookToken'>>) => Promise<void>;
+  updateUserProfile: (data: Partial<Omit<AppUser, 'uid' | 'email' | 'createdAt' | 'plan' | 'orgId' | 'tz' | 'firefliesWebhookToken'>>, avoidGlobalLoading?: boolean) => Promise<void>;
   completeOnboarding: () => Promise<void>;
 }
 
@@ -91,7 +92,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           if (profile) {
               if (profile.onboardingCompleted && isAuthPage) {
                   router.push('/chat');
-              } else if (!profile.onboardingCompleted && isAuthPage) {
+              } else if (!profile.onboardingCompleted) {
                   // This is the fix: redirect to the app to trigger onboarding
                   router.push('/chat');
               }
@@ -164,9 +165,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const updateUserProfile = async (data: Partial<Omit<AppUser, 'uid' | 'email'>>) => {
+  const updateUserProfile = async (data: Partial<Omit<AppUser, 'uid' | 'email'>>, avoidGlobalLoading = false) => {
     if (!firebaseUser) throw new Error("No user is currently signed in.");
-    setLoading(true);
+    if (!avoidGlobalLoading) {
+      setLoading(true);
+    }
     try {
       // 1. Update Firestore document
       await FupdateUserProfile(firebaseUser.uid, data);
@@ -191,7 +194,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       console.error("Error updating user profile:", error);
       throw error;
     } finally {
-      setLoading(false);
+      if (!avoidGlobalLoading) {
+        setLoading(false);
+      }
     }
   };
 
@@ -221,3 +226,4 @@ export const useAuth = () => {
   }
   return context;
 };
+

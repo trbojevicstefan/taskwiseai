@@ -1,3 +1,4 @@
+
 // src/components/auth/OnboardingWizard.tsx
 "use client";
 
@@ -70,7 +71,7 @@ const OnboardingWizard = () => {
     const { user, updateUserProfile, completeOnboarding } = useAuth();
     const { addFolder } = useFolders();
     const { createNewPlanningSession, setActivePlanningSessionId } = usePlanningHistory();
-    const { createNewSession: createNewChatSession } = useChatHistory();
+    const { createNewSession: createNewChatSession, updateSession: updateChatSession } = useChatHistory();
     const { createNewExploreSession } = useExploreHistory();
     const { toast } = useToast();
     const router = useRouter();
@@ -97,12 +98,15 @@ const OnboardingWizard = () => {
             return;
         }
         setIsLoading(true);
+        // Optimistically update UI
+        setCurrentStep(2); 
         try {
-            await updateUserProfile({ workspace: { name: workspaceName.trim() } });
+            // Save in the background, avoid global loading state
+            await updateUserProfile({ workspace: { name: workspaceName.trim() } }, true); 
             toast({ title: "Workspace updated!" });
-            setCurrentStep(2);
         } catch (error) {
             toast({ title: "Error", description: "Could not save workspace name.", variant: "destructive"});
+            setCurrentStep(1); // Revert on error
         } finally {
             setIsLoading(false);
         }
@@ -114,12 +118,14 @@ const OnboardingWizard = () => {
             return;
         }
         setIsLoading(true);
+        // Optimistically update UI
+        setCurrentStep(3);
         try {
             await addFolder({ name: folderName.trim(), parentId: null });
             toast({ title: "Folder created!" });
-            setCurrentStep(3);
         } catch (error) {
             toast({ title: "Error", description: "Could not create folder.", variant: "destructive"});
+            setCurrentStep(2); // Revert on error
         } finally {
             setIsLoading(false);
         }
@@ -131,10 +137,16 @@ const OnboardingWizard = () => {
 
         try {
             if (template === 'chat') {
-                const { tasks } = await extractTasksFromChat({ message: meetingTranscriptExample });
+                const { tasks, chatResponseText } = await extractTasksFromChat({ message: meetingTranscriptExample });
                 const newSession = await createNewChatSession({ text: "Here is a meeting transcript, can you pull out the action items?", sender: 'user', id: 'onboarding-msg-1', name: 'You', timestamp: Date.now(), attachedContent: meetingTranscriptExample });
                 if (newSession) {
-                    await updateChatSession({ ...newSession, suggestedTasks: tasks });
+                    await updateChatSession(newSession.id, { 
+                        suggestedTasks: tasks,
+                        messages: [
+                            ...newSession.messages,
+                            { id: `ai-msg-${Date.now()}`, text: chatResponseText, sender: 'ai', timestamp: Date.now(), name: "TaskWise AI" }
+                        ]
+                    });
                 }
                 router.push('/chat');
 
@@ -276,3 +288,4 @@ const OnboardingWizard = () => {
 };
 
 export default OnboardingWizard;
+
