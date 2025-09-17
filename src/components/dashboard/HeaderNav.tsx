@@ -13,17 +13,20 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LogOut, Settings, UserCircle, Sun, Moon, HelpCircle, ClipboardPaste, Copy, Building, UserPlus } from 'lucide-react';
+import { LogOut, Settings, UserCircle, Sun, Moon, HelpCircle, ClipboardPaste, Copy, Building, UserPlus, Command } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { SidebarTrigger } from '@/components/ui/sidebar'; 
 import { useRouter } from 'next/navigation';
 import { usePasteAction } from '@/contexts/PasteActionContext';
+import { useUIState } from '@/contexts/UIStateContext';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 export default function HeaderNav() {
   const { user, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const router = useRouter();
   const { openPasteDialog } = usePasteAction();
+  const { showCopyHint } = useUIState();
 
 
   const getInitials = (name: string | null | undefined) => {
@@ -41,34 +44,44 @@ export default function HeaderNav() {
         </div>
 
         <div className="flex items-center gap-2 sm:gap-4">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Help"
-                className="h-9 w-9"
-              >
-                <HelpCircle className="h-5 w-5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent className="w-64" align="end">
-                <DropdownMenuLabel>Quick Help & Tips</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                 <DropdownMenuItem onSelect={() => openPasteDialog('')}>
-                    <ClipboardPaste className="mr-2 h-4 w-4" />
-                    <span>Paste Content (Ctrl+V)</span>
-                 </DropdownMenuItem>
-                 <DropdownMenuItem>
-                    <Copy className="mr-2 h-4 w-4" />
-                    <span>Copy Selected (Ctrl+C)</span>
-                 </DropdownMenuItem>
-                 <DropdownMenuSeparator />
-                 <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                    You can paste content from anywhere in the app to get started. Select tasks in Chat or Planning to copy them.
-                 </DropdownMenuLabel>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <TooltipProvider>
+            <Tooltip open={showCopyHint}>
+              <TooltipTrigger asChild>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Help"
+                      className="h-9 w-9"
+                    >
+                      <HelpCircle className="h-5 w-5" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-64" align="end">
+                      <DropdownMenuLabel>Quick Help & Tips</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                       <DropdownMenuItem onSelect={() => openPasteDialog('')}>
+                          <ClipboardPaste className="mr-2 h-4 w-4" />
+                          <span>Paste Content (Ctrl+V)</span>
+                       </DropdownMenuItem>
+                       <DropdownMenuItem>
+                          <Copy className="mr-2 h-4 w-4" />
+                          <span>Copy Selected (Ctrl+C)</span>
+                       </DropdownMenuItem>
+                       <DropdownMenuSeparator />
+                       <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                          You can paste content from anywhere in the app to get started. Select tasks in Chat or Planning to copy them.
+                       </DropdownMenuLabel>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" align="center" className="flex items-center gap-2 bg-primary text-primary-foreground">
+                 <Command size={14} />
+                 <p>+ C to copy selected</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
 
           <Button
             variant="ghost"

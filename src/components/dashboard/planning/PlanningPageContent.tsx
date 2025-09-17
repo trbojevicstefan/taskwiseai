@@ -14,6 +14,7 @@ import { simplifyTaskBranch, type SimplifyTaskBranchInput, type SimplifyTaskBran
 import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
 import { usePlanningHistory } from '@/contexts/PlanningHistoryContext';
 import { useFolders } from '@/contexts/FolderContext';
+import { useUIState } from '@/contexts/UIStateContext';
 import type { Folder } from '@/types/folder';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -179,6 +180,7 @@ export default function PlanningPageContent() {
     updatePlanningSession,
   } = usePlanningHistory();
   const { folders } = useFolders();
+  const { setShowCopyHint } = useUIState();
   
   const [isInputAreaVisible, setIsInputAreaVisible] = useState(true);
 
@@ -230,6 +232,16 @@ export default function PlanningPageContent() {
     }
     setIsEditingTitle(false); // Ensure editing mode is off when session changes
   }, [activePlanningSessionId, stableGetActivePlanningSession]);
+
+  useEffect(() => {
+    if (selectedTaskIds.size > 0) {
+      setShowCopyHint(true);
+      const timer = setTimeout(() => setShowCopyHint(false), 4000);
+      return () => clearTimeout(timer);
+    } else {
+      setShowCopyHint(false);
+    }
+  }, [selectedTaskIds, setShowCopyHint]);
 
   // Keyboard shortcut for copying selected tasks
   useEffect(() => {

@@ -17,6 +17,7 @@ import { simplifyTaskBranch, type SimplifyTaskBranchInput, type SimplifyTaskBran
 import { useToast } from "@/hooks/use-toast";
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { useFolders } from '@/contexts/FolderContext';
+import { useUIState } from '@/contexts/UIStateContext';
 import type { Folder } from '@/types/folder';
 import type { Message as ChatMessageType, ExtractedTaskSchema } from '@/types/chat';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -376,6 +377,7 @@ export default function ChatPageContent() {
     updateSession,
   } = useChatHistory();
   const { folders } = useFolders();
+  const { setShowCopyHint } = useUIState();
 
   const [inputValue, setInputValue] = useState('');
   const [pastedContent, setPastedContent] = useState('');
@@ -401,7 +403,13 @@ export default function ChatPageContent() {
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const currentMessages = getActiveSession()?.messages || [];
-  const prevMessagesLengthRef = useRef(currentMessages.length);
+  
+  useEffect(() => {
+    if (scrollAreaRef.current) {
+        scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
+    }
+  }, [currentMessages]);
+
 
   const handleShowFullText = (text: string) => {
     setTextForViewer(text);
@@ -430,13 +438,6 @@ export default function ChatPageContent() {
   const aiName = "TaskWise AI";
 
   useEffect(() => {
-    if (scrollAreaRef.current) {
-        scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
-    }
-  }, [currentMessages]);
-
-
-  useEffect(() => {
     selectedTaskIdsLexical = _selectedTaskIds;
   }, [_selectedTaskIds]);
 
@@ -461,6 +462,16 @@ export default function ChatPageContent() {
     setPastedContent('');
   }, [activeSessionId, getActiveSession]);
 
+
+  useEffect(() => {
+    if (_selectedTaskIds.size > 0) {
+      setShowCopyHint(true);
+      const timer = setTimeout(() => setShowCopyHint(false), 4000);
+      return () => clearTimeout(timer);
+    } else {
+      setShowCopyHint(false);
+    }
+  }, [_selectedTaskIds, setShowCopyHint]);
 
   const getAncestors = (taskId: string, allTasks: ExtractedTaskSchema[]): string[] => {
     const path: string[] = [];

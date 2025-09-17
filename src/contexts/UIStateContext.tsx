@@ -8,12 +8,15 @@ export type UIScale = 'small' | 'medium' | 'large' | 'very-large';
 interface UIStateContextType {
     uiScale: UIScale;
     setUiScale: (scale: UIScale) => void;
+    showCopyHint: boolean;
+    setShowCopyHint: (show: boolean) => void;
 }
 
 const UIStateContext = createContext<UIStateContextType | undefined>(undefined);
 
 export const UIStateProvider = ({ children }: { children: ReactNode }) => {
     const [uiScale, setUiScale] = useState<UIScale>('medium');
+    const [showCopyHint, setShowCopyHint] = useState(false);
     const [isMounted, setIsMounted] = useState(false);
 
     useEffect(() => {
@@ -36,12 +39,15 @@ export const UIStateProvider = ({ children }: { children: ReactNode }) => {
     }, []);
 
     if (!isMounted) {
+        // Avoid rendering anything until the client has mounted, to prevent hydration mismatches
         return null; 
     }
 
     const value = {
         uiScale,
         setUiScale: handleSetUiScale,
+        showCopyHint,
+        setShowCopyHint,
     };
 
     return (
