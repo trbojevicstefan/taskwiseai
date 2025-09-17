@@ -15,32 +15,32 @@ import { UIStateProvider } from '@/contexts/UIStateContext';
 
 export function Providers({ children }: { children: React.ReactNode }) {
     return (
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
-          <UIStateProvider>
+      <ThemeProvider
+        attribute="class"
+        defaultTheme="system"
+        enableSystem
+        disableTransitionOnChange
+      >
+        <UIStateProvider>
             <AuthProvider>
-              <IntegrationsProvider>
                 <TaskProvider>
-                  <FolderProvider>
-                      <PasteActionProvider>
-                        <ChatHistoryProvider>
-                          <PlanningHistoryProvider>
-                            <ExploreHistoryProvider>
-                                  <GlobalPasteHandler />
-                                  {children}
-                            </ExploreHistoryProvider>
-                          </PlanningHistoryProvider>
-                        </ChatHistoryProvider>
-                      </PasteActionProvider>
-                  </FolderProvider>
+                  <IntegrationsProvider>
+                    <FolderProvider>
+                        <PasteActionProvider>
+                          <ChatHistoryProvider>
+                            <PlanningHistoryProvider>
+                              <ExploreHistoryProvider>
+                                    <GlobalPasteHandler />
+                                    {children}
+                              </ExploreHistoryProvider>
+                            </PlanningHistoryProvider>
+                          </ChatHistoryProvider>
+                        </PasteActionProvider>
+                    </FolderProvider>
+                  </IntegrationsProvider>
                 </TaskProvider>
-              </IntegrationsProvider>
             </AuthProvider>
-          </UIStateProvider>
-        </ThemeProvider>
+        </UIStateProvider>
+      </ThemeProvider>
     )
 }
