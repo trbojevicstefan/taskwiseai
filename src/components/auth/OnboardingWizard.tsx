@@ -22,7 +22,16 @@ import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 import type { ExtractedTaskSchema } from '@/types/chat';
 
 const Step = ({ step, currentStep, children }: { step: number; currentStep: number; children: React.ReactNode }) => {
-    return currentStep === step ? <motion.div initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -50 }} transition={{ duration: 0.3 }}>{children}</motion.div> : null;
+    return currentStep === step ? (
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: -20 }}
+        transition={{ type: 'spring', stiffness: 400, damping: 30, duration: 0.3 }}
+      >
+        {children}
+      </motion.div>
+    ) : null;
 };
 
 // --- Pre-made data for templates ---
