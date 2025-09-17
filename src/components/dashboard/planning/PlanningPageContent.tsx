@@ -25,6 +25,7 @@ import { sanitizeTaskForFirestore as sanitizeTaskForFirestoreUtil } from '@/lib/
 import HierarchicalTaskItem from './HierarchicalTaskItem';
 import TaskDetailDialog from './TaskDetailDialog';
 import SetDueDateDialog from './SetDueDateDialog';
+import { formatTasksToText } from '@/lib/exportUtils';
 import {
   ResizablePanelGroup,
   ResizablePanel,
@@ -229,6 +230,47 @@ export default function PlanningPageContent() {
     }
     setIsEditingTitle(false); // Ensure editing mode is off when session changes
   }, [activePlanningSessionId, stableGetActivePlanningSession]);
+
+  // Keyboard shortcut for copying selected tasks
+  useEffect(() => {
+      const handleKeyDown = (event: KeyboardEvent) => {
+          if ((event.ctrlKey || event.metaKey) && event.key === 'c') {
+              if (selectedTaskIds.size > 0) {
+                  event.preventDefault();
+                  
+                  const getSelectedTasksRecursive = (tasks: DisplayTask[]): DisplayTask[] => {
+                      return tasks.reduce((acc, task) => {
+                          if (selectedTaskIds.has(task.id)) {
+                              acc.push(task);
+                          } else if (task.subtasks) {
+                              const selectedSubtasks = getSelectedTasksRecursive(task.subtasks);
+                              if (selectedSubtasks.length > 0) {
+                                  // If only subtasks are selected, we might want to represent the parent context
+                                  acc.push({ ...task, subtasks: selectedSubtasks });
+                              }
+                          }
+                          return acc;
+                      }, [] as DisplayTask[]);
+                  };
+                  
+                  const tasksToCopy = getSelectedTasksRecursive(extractedTasks);
+                  const textToCopy = formatTasksToText(tasksToCopy);
+                  
+                  navigator.clipboard.writeText(textToCopy).then(() => {
+                      toast({ title: "Copied!", description: `${selectedTaskIds.size} tasks copied to clipboard.` });
+                  }).catch(err => {
+                      console.error('Failed to copy tasks: ', err);
+                      toast({ title: "Copy Failed", variant: "destructive" });
+                  });
+              }
+          }
+      };
+
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+          window.removeEventListener('keydown', handleKeyDown);
+      };
+  }, [selectedTaskIds, extractedTasks, toast]);
 
 
   const handleGeneratePlan = async () => {
