@@ -1,7 +1,7 @@
 // src/components/dashboard/explore/ExploreNode.tsx
 "use client";
 
-import React, { useState, useEffect, forwardRef } from 'react';
+import React, { useState, useEffect, forwardRef, useRef } from 'react';
 import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -52,13 +52,14 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
 }, ref) => {
   const [currentPosition, setCurrentPosition] = useState({ x: parentPosition.x ?? position.x, y: parentPosition.y ?? position.y });
   const [currentOpacity, setCurrentOpacity] = useState(isForExport ? 1 : 0);
+  const containerRef = useRef<HTMLDivElement>(null);
+
 
   useEffect(() => {
     if (isForExport) {
         setCurrentPosition(position);
         return;
     }
-    // Animate to new position when `position` prop changes
     const timer = setTimeout(() => {
         setCurrentPosition(position);
         setCurrentOpacity(1);
@@ -67,11 +68,10 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
   }, [position, isForExport]);
 
   const handleSimplifyClick = () => {
-    // Set vanishing animation, then call the simplify logic after a delay
     setCurrentOpacity(0);
     setTimeout(() => {
         onSimplify(node);
-    }, 300); // Should match the transition duration
+    }, 300);
   };
 
   const handleBreakDownClick = () => {
@@ -92,25 +92,53 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
     opacity: 1,
   } : {
     position: 'absolute',
-    transform: `translate(${currentPosition.x}px, ${currentPosition.y}px) scale(${currentOpacity})`,
+    transform: `translate(${currentPosition.x}px, ${currentPosition.y}px)`,
     opacity: currentOpacity,
     transition: 'transform 0.5s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.3s ease-out',
     width: '256px',
-    transformOrigin: 'center center',
   };
+  
+    useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const onMouseMove = (e: MouseEvent) => {
+      const { left, top, width, height } = el.getBoundingClientRect();
+      const x = e.clientX - left - width / 2;
+      const y = e.clientY - top - height / 2;
+      const rotateX = (y / height) * -20;
+      const rotateY = (x / width) * 20;
+      el.style.setProperty('--rotate-x', `${rotateX}deg`);
+      el.style.setProperty('--rotate-y', `${rotateY}deg`);
+    };
+
+    const onMouseLeave = () => {
+      el.style.setProperty('--rotate-x', `0deg`);
+      el.style.setProperty('--rotate-y', `0deg`);
+    };
+
+    el.addEventListener('mousemove', onMouseMove);
+    el.addEventListener('mouseleave', onMouseLeave);
+
+    return () => {
+      el.removeEventListener('mousemove', onMouseMove);
+      el.removeEventListener('mouseleave', onMouseLeave);
+    };
+  }, []);
+
 
 
   return (
     <div
       ref={ref}
       style={dynamicStyle}
-      className="relative flex items-center group/node"
+      className="absolute perspective-container"
     >
-        <div className="relative w-full">
+        <div ref={containerRef} className="relative w-full three-d-card">
             <div
                 className={cn(
                     "relative flex items-center min-h-11 rounded-md border shadow-md transition-all duration-200",
-                    "group-hover:shadow-xl",
+                    "group-hover/node:shadow-xl",
                     colorClass
                 )}
             >
@@ -123,7 +151,7 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
                 </div>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 mr-1.5 opacity-60 group-hover:opacity-100 flex-shrink-0">
+                    <Button variant="ghost" size="icon" className="h-7 w-7 mr-1.5 opacity-60 group-hover/node:opacity-100 flex-shrink-0">
                       <MoreVertical size={14} />
                     </Button>
                   </DropdownMenuTrigger>
