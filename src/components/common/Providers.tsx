@@ -23,22 +23,22 @@ export function Providers({ children }: { children: React.ReactNode }) {
       >
         <UIStateProvider>
             <AuthProvider>
-                <TaskProvider>
-                  <IntegrationsProvider>
-                    <FolderProvider>
-                        <PasteActionProvider>
-                          <ChatHistoryProvider>
-                            <PlanningHistoryProvider>
-                              <ExploreHistoryProvider>
-                                    <GlobalPasteHandler />
-                                    {children}
-                              </ExploreHistoryProvider>
-                            </PlanningHistoryProvider>
-                          </ChatHistoryProvider>
-                        </PasteActionProvider>
-                    </FolderProvider>
-                  </IntegrationsProvider>
-                </TaskProvider>
+              <TaskProvider>
+                <IntegrationsProvider>
+                  <FolderProvider>
+                    <PasteActionProvider>
+                      <ChatHistoryProvider>
+                        <PlanningHistoryProvider>
+                          <ExploreHistoryProvider>
+                                <GlobalPasteHandler />
+                                {children}
+                          </ExploreHistoryProvider>
+                        </PlanningHistoryProvider>
+                      </ChatHistoryProvider>
+                    </PasteActionProvider>
+                  </FolderProvider>
+                </IntegrationsProvider>
+              </TaskProvider>
             </AuthProvider>
         </UIStateProvider>
       </ThemeProvider>
