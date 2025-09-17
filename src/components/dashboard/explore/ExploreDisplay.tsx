@@ -61,7 +61,7 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
 
   const { laidOutNodes, laidOutLines, contentWidth, contentHeight } = useMemo(() => {
     const positionedNodes: { node: DisplayTask; x: number; y: number; level: number, parentX: number | null, parentY: number | null }[] = [];
-    const positionedLines: { key: string; d: string, id: string }[] = [];
+    const positionedLines: { key: string; d: string, id: string, level: number }[] = [];
 
     if (!displayNodes || displayNodes.length === 0) {
       return { laidOutNodes: [], laidOutLines: [], contentWidth: 0, contentHeight: 0 };
@@ -103,7 +103,7 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
         const endX = x;
         const endY = y + renderedHeight / 2;
         const d = `M${startX},${startY} C${startX + HORIZONTAL_GAP_BASE / 2},${startY} ${endX - HORIZONTAL_GAP_BASE / 2},${endY} ${endX},${endY}`;
-        positionedLines.push({ key: `${node.id}-to-${parentX}-${parentY}`, d, id: node.id });
+        positionedLines.push({ key: `${node.id}-to-${parentX}-${parentY}`, d, id: node.id, level: level });
       }
 
       if (expandedNodes.has(node.id) && node.subtasks) {
@@ -194,14 +194,14 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
                       </linearGradient>
                   </defs>
                   <g>{laidOutLines.map(line => (
-                      <path 
-                          key={line.key} 
-                          d={line.d} 
-                          fill="none" 
-                          stroke="url(#line-gradient)" 
+                      <path
+                          key={line.key}
+                          d={line.d}
+                          fill="none"
+                          stroke="url(#line-gradient)"
                           strokeWidth="2"
                           className={cn("animate-line-draw", {"opacity-30": !!detailedNodeId})}
-                          style={{'--line-id': line.id.charCodeAt(5) % 10 * 0.1 + 's'} as React.CSSProperties} // Simple delay based on ID
+                          style={{'--line-id': `${line.level * 0.15}s`} as React.CSSProperties}
                       />
                   ))}</g>
                 </svg>
