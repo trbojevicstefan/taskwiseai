@@ -6,14 +6,17 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@/contexts/AuthContext';
 import { useFolders } from '@/contexts/FolderContext';
 import { usePlanningHistory } from '@/contexts/PlanningHistoryContext';
+import { useChatHistory } from '@/contexts/ChatHistoryContext';
+import { useExploreHistory } from '@/contexts/ExploreHistoryContext';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Loader2, Building, FolderPlus, Sparkles, Check } from 'lucide-react';
+import { Loader2, Building, FolderPlus, Sparkles, Check, PartyPopper, MessageSquare, Brain } from 'lucide-react';
 import { Logo } from '@/components/ui/logo';
 import { extractTasksFromChat } from '@/ai/flows/extract-tasks';
+import { generateMindMap } from '@/ai/flows/generate-mind-map-flow';
 import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 import type { ExtractedTaskSchema } from '@/types/chat';
 
@@ -21,165 +24,249 @@ const Step = ({ step, currentStep, children }: { step: number; currentStep: numb
     return currentStep === step ? <motion.div initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -50 }} transition={{ duration: 0.3 }}>{children}</motion.div> : null;
 };
 
+// --- Pre-made data for templates ---
+const meetingTranscriptExample = `
+Team Sync - Q3 Roadmap
+
+Desiree: Alright team, let's sync on the Q3 roadmap. Project Firefly is the top priority. Mark, what's the status on the spec?
+
+Mark: The spec is 90% done. I need legal to review the new DPA clause before I finalize it. I'll send it to them by EOD tomorrow.
+
+Sam: Once the spec is final, my team can start the front-end work. We'll need about 3 sprints to get the beta ready.
+
+Desiree: Okay, let's target a public beta launch for July 20th. Sam, can your team handle that?
+
+Sam: It'll be tight, but yes. We'll need the final designs from the design team by the end of next week.
+
+Anna: I'm on it. I'll schedule a design review for this Friday.
+
+Desiree: Perfect. After the beta is out, I want to create a follow-up deck for the investors. Mark, can you draft the initial slides on the tech achievements?
+
+Mark: You got it.
+`;
+
+const birthdayPlanTasks: ExtractedTaskSchema[] = [
+    { id: 'bp-1', title: 'Guest List & Invitations', priority: 'high', subtasks: [
+        { id: 'bp-1-1', title: 'Finalize guest list', priority: 'high', subtasks: null },
+        { id: 'bp-1-2', title: 'Design and send out invitations', priority: 'medium', dueAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(), subtasks: null },
+        { id: 'bp-1-3', title: 'Track RSVPs', priority: 'low', subtasks: null },
+    ], description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null },
+    { id: 'bp-2', title: 'Venue & Decorations', priority: 'high', subtasks: [
+        { id: 'bp-2-1', title: 'Book party venue', priority: 'high', subtasks: null },
+        { id: 'bp-2-2', title: 'Plan theme and decorations', priority: 'medium', subtasks: null },
+        { id: 'bp-2-3', title: 'Purchase or make decorations', priority: 'medium', subtasks: null },
+    ], description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null },
+    { id: 'bp-3', title: 'Food & Drinks', priority: 'medium', subtasks: [
+        { id: 'bp-3-1', title: 'Plan the menu', priority: 'medium', subtasks: null },
+        { id: 'bp-3-2', title: 'Order the birthday cake', priority: 'high', subtasks: null },
+        { id: 'bp-3-3', title: 'Buy drinks and snacks', priority: 'low', subtasks: null },
+    ], description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null },
+];
+
+const cakeTopic = "Bake a delicious chocolate cake";
+
+
 const OnboardingWizard = () => {
     const { user, updateUserProfile, completeOnboarding } = useAuth();
     const { addFolder } = useFolders();
     const { createNewPlanningSession, setActivePlanningSessionId } = usePlanningHistory();
+    const { createNewSession: createNewChatSession } = useChatHistory();
+    const { createNewExploreSession } = useExploreHistory();
     const { toast } = useToast();
     const router = useRouter();
 
     const [currentStep, setCurrentStep] = useState(1);
     const [isLoading, setIsLoading] = useState(false);
 
-    // State to collect all data
+    // State for individual steps
     const [workspaceName, setWorkspaceName] = useState('');
     const [folderName, setFolderName] = useState('');
-    const [planTopic, setPlanTopic] = useState('');
-
+    
     useEffect(() => {
         if (user?.workspace?.name) {
             setWorkspaceName(user.workspace.name);
         }
-    }, [user]);
-
-    const handleNextStep = () => {
-        if (currentStep === 1) {
-            if (!workspaceName.trim()) {
-                toast({ title: "Workspace name cannot be empty.", variant: "destructive" });
-                return;
-            }
-            setCurrentStep(2);
-        } else if (currentStep === 2) {
-            if (!folderName.trim()) {
-                toast({ title: "Folder name cannot be empty.", variant: "destructive" });
-                return;
-            }
-            setCurrentStep(3);
+         if (!folderName) {
+            setFolderName(`${user?.displayName || 'My'}'s First Project`);
         }
-    };
+    }, [user, folderName]);
     
-    const handleFinishOnboarding = async () => {
-        if (!planTopic.trim()) {
-            toast({ title: "Please enter a topic for your first plan.", variant: "destructive" });
+    const handleStep1Submit = async () => {
+        if (!workspaceName.trim()) {
+            toast({ title: "Workspace name cannot be empty.", variant: "destructive" });
             return;
         }
-
         setIsLoading(true);
-        toast({ title: "Setting up your account...", description: "Please wait a moment." });
-
         try {
-            // Step 1: Update Workspace Name
             await updateUserProfile({ workspace: { name: workspaceName.trim() } });
-            
-            // Step 2: Create Folder
-            // Note: addFolder returns void, we don't need to wait for a return value here
-            await addFolder({ name: folderName.trim(), parentId: null });
-
-            // Step 3: Generate Plan
-            const result = await extractTasksFromChat({ message: planTopic });
-            let newDisplayTasks: ExtractedTaskSchema[] = [];
-            if (result.tasks && result.tasks.length > 0) {
-                const assignUniqueIds = (tasks: any[], parentId = `plan-task-${Date.now()}`): ExtractedTaskSchema[] =>
-                    tasks.map((task, index) => ({
-                        ...task,
-                        id: `${parentId}-${index}`,
-                        subtasks: task.subtasks ? assignUniqueIds(task.subtasks, `${parentId}-${index}`) : null
-                    }));
-                newDisplayTasks = assignUniqueIds(result.tasks);
-            }
-
-            // Create the new planning session
-            const newSession = await createNewPlanningSession(planTopic, newDisplayTasks.map(t => sanitizeTaskForFirestore(t)), planTopic);
-            if(newSession) {
-                setActivePlanningSessionId(newSession.id);
-            }
-
-            // Step 4: Finalize Onboarding
-            await completeOnboarding();
-
-            toast({ title: "Welcome to TaskWiseAI!", description: "Your first plan has been created." });
-            router.push('/planning');
-
+            toast({ title: "Workspace updated!" });
+            setCurrentStep(2);
         } catch (error) {
-            console.error("Onboarding submission error:", error);
-            toast({ title: "An error occurred", description: "Could not complete your account setup. Please try again.", variant: "destructive" });
+            toast({ title: "Error", description: "Could not save workspace name.", variant: "destructive"});
         } finally {
             setIsLoading(false);
         }
     };
+    
+    const handleStep2Submit = async () => {
+        if (!folderName.trim()) {
+            toast({ title: "Folder name cannot be empty.", variant: "destructive" });
+            return;
+        }
+        setIsLoading(true);
+        try {
+            await addFolder({ name: folderName.trim(), parentId: null });
+            toast({ title: "Folder created!" });
+            setCurrentStep(3);
+        } catch (error) {
+            toast({ title: "Error", description: "Could not create folder.", variant: "destructive"});
+        } finally {
+            setIsLoading(false);
+        }
+    };
+    
+    const handleTemplateSelection = async (template: 'chat' | 'plan' | 'explore') => {
+        setIsLoading(true);
+        toast({ title: "Setting up your example...", description: "Please wait a moment." });
 
-    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            if (currentStep === 3) {
-                handleFinishOnboarding();
-            } else {
-                handleNextStep();
+        try {
+            if (template === 'chat') {
+                const { tasks } = await extractTasksFromChat({ message: meetingTranscriptExample });
+                const newSession = await createNewChatSession({ text: "Here is a meeting transcript, can you pull out the action items?", sender: 'user', id: 'onboarding-msg-1', name: 'You', timestamp: Date.now(), attachedContent: meetingTranscriptExample });
+                if (newSession) {
+                    await updateChatSession({ ...newSession, suggestedTasks: tasks });
+                }
+                router.push('/chat');
+
+            } else if (template === 'plan') {
+                await createNewPlanningSession("Plan a Birthday Party", birthdayPlanTasks.map(t => sanitizeTaskForFirestore(t)), "Birthday Party Plan");
+                router.push('/planning');
+
+            } else if (template === 'explore') {
+                const result = await generateMindMap({ topic: cakeTopic });
+                 if (result.rootTask) {
+                    const assignUniqueIds = (task: any, parentId = `explore-node-${Date.now()}`): ExtractedTaskSchema => ({
+                        ...task,
+                        id: `${parentId}-${Math.random().toString(16).slice(2,6)}`,
+                        subtasks: task.subtasks ? task.subtasks.map((sub:any, index:number) => assignUniqueIds(sub, `${parentId}-${index}`)) : null,
+                      });
+                    const rootTask = assignUniqueIds(result.rootTask);
+                    await createNewExploreSession(cakeTopic, [sanitizeTaskForFirestore(rootTask)], result.rootTask.title);
+                }
+                router.push('/explore');
             }
+
+            await completeOnboarding();
+            toast({ title: "Welcome to TaskWiseAI!", description: "Your first example is ready." });
+
+        } catch (error) {
+             console.error("Onboarding template error:", error);
+            toast({ title: "An error occurred", description: "Could not set up the example. Please try again.", variant: "destructive" });
+        } finally {
+             setIsLoading(false);
         }
     };
 
-    const stepsContent = [
-        {
-            icon: Building,
-            title: `Welcome, ${user?.displayName || 'User'}!`,
-            description: "Let's start by giving your workspace a name. This helps you organize everything.",
-            input: <Input placeholder="e.g., My Company, Side Hustle, etc." value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} disabled={isLoading} onKeyDown={handleKeyDown}/>,
-            buttonText: "Set Name & Continue",
-            action: handleNextStep,
-        },
-        {
-            icon: FolderPlus,
-            title: "Create Your First Project Folder",
-            description: "Folders are how you organize different projects or areas of your life. Let's create one.",
-            input: <Input placeholder="e.g., Q3 Marketing, Website Redesign..." value={folderName} onChange={(e) => setFolderName(e.target.value)} disabled={isLoading} onKeyDown={handleKeyDown}/>,
-            buttonText: "Create Folder & Continue",
-            action: handleNextStep,
-        },
-        {
-            icon: Sparkles,
-            title: "Create Your First AI-Powered Plan",
-            description: "What's the first thing you want to plan? Give us a topic, and we'll break it down for you.",
-            input: <Input placeholder="e.g., Launch a new podcast, Plan a trip to Japan..." value={planTopic} onChange={(e) => setPlanTopic(e.target.value)} disabled={isLoading} onKeyDown={handleKeyDown}/>,
-            buttonText: "Generate Plan & Finish",
-            action: handleFinishOnboarding,
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, step: number) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            if (step === 1) handleStep1Submit();
+            if (step === 2) handleStep2Submit();
         }
-    ];
+    };
+
+    const renderStepContent = () => {
+        switch (currentStep) {
+            case 1:
+                return (
+                     <div className="text-center p-6 bg-card border rounded-lg shadow-2xl">
+                        <div className="flex justify-center mb-6">
+                           <Logo size="md" />
+                        </div>
+                        <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
+                            <Building size={24} />
+                        </div>
+                        <h2 className="text-2xl font-bold font-headline mb-2">{`Welcome, ${user?.displayName || 'User'}!`}</h2>
+                        <p className="text-muted-foreground mb-6">Let's start by giving your workspace a name. This helps you organize everything.</p>
+                        <div className="mb-6">
+                            <Input placeholder="e.g., My Company, Side Hustle, etc." value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} disabled={isLoading} onKeyDown={(e) => handleKeyDown(e, 1)}/>
+                        </div>
+                        <Button size="lg" className="w-full" onClick={handleStep1Submit} disabled={isLoading}>
+                            {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : "Set Name & Continue"}
+                        </Button>
+                    </div>
+                );
+            case 2:
+                 return (
+                     <div className="text-center p-6 bg-card border rounded-lg shadow-2xl">
+                        <div className="flex justify-center mb-6">
+                           <Logo size="md" />
+                        </div>
+                        <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
+                            <FolderPlus size={24} />
+                        </div>
+                        <h2 className="text-2xl font-bold font-headline mb-2">Create Your First Project Folder</h2>
+                        <p className="text-muted-foreground mb-6">Folders are how you organize different projects or areas of your life. Let's create one.</p>
+                        <div className="mb-6">
+                            <Input placeholder="e.g., Q3 Marketing, Website Redesign..." value={folderName} onChange={(e) => setFolderName(e.target.value)} disabled={isLoading} onKeyDown={(e) => handleKeyDown(e, 2)}/>
+                        </div>
+                        <Button size="lg" className="w-full" onClick={handleStep2Submit} disabled={isLoading}>
+                            {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : "Create Folder & Continue"}
+                        </Button>
+                    </div>
+                );
+            case 3:
+                return (
+                     <div className="text-center p-6 bg-card border rounded-lg shadow-2xl">
+                         <div className="flex justify-center mb-6">
+                           <Logo size="md" />
+                        </div>
+                        <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
+                            <Sparkles size={24} />
+                        </div>
+                        <h2 className="text-2xl font-bold font-headline mb-2">Get Started with an Example</h2>
+                        <p className="text-muted-foreground mb-6">Choose a template to see how TaskWiseAI can work for you.</p>
+                        <div className="grid grid-cols-1 gap-4">
+                             <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleTemplateSelection('chat')} disabled={isLoading}>
+                                 <MessageSquare className="mr-4 h-6 w-6 text-blue-500"/>
+                                 <div>
+                                     <p className="font-semibold">Meeting Task Extraction</p>
+                                     <p className="text-xs text-muted-foreground">Extract action items from a sample meeting transcript.</p>
+                                 </div>
+                             </Button>
+                              <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleTemplateSelection('plan')} disabled={isLoading}>
+                                 <PartyPopper className="mr-4 h-6 w-6 text-fuchsia-500"/>
+                                 <div>
+                                     <p className="font-semibold">Plan a Birthday Party</p>
+                                     <p className="text-xs text-muted-foreground">See a pre-made hierarchical plan with tasks and sub-tasks.</p>
+                                 </div>
+                             </Button>
+                              <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleTemplateSelection('explore')} disabled={isLoading}>
+                                 <Brain className="mr-4 h-6 w-6 text-orange-500"/>
+                                 <div>
+                                     <p className="font-semibold">Explore "Bake a Cake"</p>
+                                     <p className="text-xs text-muted-foreground">Visualize all the steps in an interactive mind map.</p>
+                                 </div>
+                             </Button>
+                        </div>
+                         {isLoading && <div className="flex items-center justify-center gap-2 mt-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin"/> Generating your example...</div>}
+                    </div>
+                );
+            default:
+                return null;
+        }
+    };
 
     return (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
             <div className="w-full max-w-md mx-auto">
                  <AnimatePresence mode="wait">
-                    {stepsContent.map((step, index) => (
-                        currentStep === index + 1 && (
-                             <Step key={index} step={index + 1} currentStep={currentStep}>
-                                <div className="text-center p-6 bg-card border rounded-lg shadow-2xl">
-                                    <div className="flex justify-center mb-6">
-                                        <Logo size="md" />
-                                    </div>
-                                    <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
-                                        <step.icon size={24} />
-                                    </div>
-                                    <h2 className="text-2xl font-bold font-headline mb-2">{step.title}</h2>
-                                    <p className="text-muted-foreground mb-6">{step.description}</p>
-                                    
-                                    <div className="mb-6">
-                                        {step.input}
-                                    </div>
-
-                                    <Button size="lg" className="w-full" onClick={step.action} disabled={isLoading}>
-                                        {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : (currentStep === 3 ? <Check className="mr-2 h-5 w-5" /> : null)}
-                                        {isLoading ? "Setting up..." : step.buttonText}
-                                    </Button>
-                                </div>
-                            </Step>
-                        )
-                    ))}
+                    {renderStepContent()}
                  </AnimatePresence>
                  <div className="flex justify-center gap-2 mt-6">
-                    {stepsContent.map((_, index) => (
-                        <div key={index} className={
-                            `w-2.5 h-2.5 rounded-full transition-all duration-300 ${currentStep === index + 1 ? 'bg-primary scale-125' : 'bg-muted'}`
+                    {[1, 2, 3].map((step) => (
+                        <div key={step} className={
+                            `w-2.5 h-2.5 rounded-full transition-all duration-300 ${currentStep === step ? 'bg-primary scale-125' : 'bg-muted'}`
                         }/>
                     ))}
                  </div>
