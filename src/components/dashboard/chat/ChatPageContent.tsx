@@ -430,16 +430,10 @@ export default function ChatPageContent() {
   const aiName = "TaskWise AI";
 
   useEffect(() => {
-    // This effect ensures the chat scrolls to the bottom when new messages are added.
     if (scrollAreaRef.current) {
-      // A small timeout allows the DOM to update before we scroll.
-      setTimeout(() => {
-        if (scrollAreaRef.current) {
-          scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
-        }
-      }, 100); 
+        scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
     }
-  }, [currentMessages.length]); // Re-run whenever the number of messages changes
+  }, [currentMessages]);
 
 
   useEffect(() => {

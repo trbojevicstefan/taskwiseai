@@ -6,7 +6,7 @@ import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input'; // Added for title editing
-import { Loader2, Sparkles, Brain, ListTree, Share2, PlusCircle, Settings, Edit2, AlertTriangle, X, CalendarDays, Zap as SimplifyIcon, Copy, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon } from 'lucide-react';
+import { Loader2, Sparkles, Brain, ListTree, Share2, PlusCircle, Settings, Edit2, AlertTriangle, X, CalendarDays, Zap as SimplifyIcon, Copy, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { extractTasksFromChat, type ExtractTasksFromChatInput, type ExtractTasksFromChatOutput } from '@/ai/flows/extract-tasks';
 import { generateResearchBrief, type GenerateResearchBriefInput, type GenerateResearchBriefOutput } from '@/ai/flows/generate-research-brief-flow';
@@ -25,7 +25,7 @@ import { sanitizeTaskForFirestore as sanitizeTaskForFirestoreUtil } from '@/lib/
 import HierarchicalTaskItem from './HierarchicalTaskItem';
 import TaskDetailDialog from './TaskDetailDialog';
 import SetDueDateDialog from './SetDueDateDialog';
-import { formatTasksToText } from '@/lib/exportUtils';
+import { formatTasksToText, exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF } from '@/lib/exportUtils';
 import {
   ResizablePanelGroup,
   ResizablePanel,
@@ -839,6 +839,36 @@ export default function PlanningPageContent() {
     return rootFolders;
   }, [folders]);
 
+  const handleExport = (format: 'csv' | 'md' | 'pdf') => {
+      if (selectedTaskIds.size === 0) {
+          toast({ title: "No tasks selected", description: "Please select tasks to export.", variant: "destructive" });
+          return;
+      }
+      const getSelectedTasksRecursive = (tasks: DisplayTask[]): DisplayTask[] => {
+          return tasks.reduce((acc, task) => {
+              if (selectedTaskIds.has(task.id)) {
+                  acc.push(task); 
+              } else if (task.subtasks) {
+                  const selectedSubtasks = getSelectedTasksRecursive(task.subtasks);
+                  if (selectedSubtasks.length > 0) {
+                      acc.push({ ...task, subtasks: selectedSubtasks });
+                  }
+              }
+              return acc;
+          }, [] as DisplayTask[]);
+      };
+      const tasksToExport = getSelectedTasksRecursive(extractedTasks);
+      const filename = `${currentSessionTitle.replace(/\s+/g, '_')}_export`;
+
+      if (format === 'csv') {
+          exportTasksToCSV(tasksToExport, `${filename}.csv`);
+      } else if (format === 'md') {
+          exportTasksToMarkdown(tasksToExport, `${filename}.md`);
+      } else if (format === 'pdf') {
+          exportTasksToPDF(tasksToExport, currentSessionTitle);
+      }
+  };
+
   const anyProcessing = isGeneratingInitialPlan || isProcessingSubtasks || isProcessingBatchBriefs || isProcessingSimplify;
 
   return (
@@ -996,10 +1026,24 @@ export default function PlanningPageContent() {
                   <div className="flex flex-wrap gap-2 items-center">
                     {selectedTaskIds.size > 0 && (
                         <>
-                           <div className="text-xs text-muted-foreground p-2 rounded-md bg-accent hidden lg:flex items-center">
-                              <Info className="inline h-3 w-3 mr-1.5" />
-                              Hint: Use <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono">Ctrl+C</kbd> to copy.
-                            </div>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={anyProcessing || selectedTaskIds.size === 0}
+                                className="h-8"
+                              >
+                                <FileDown className="mr-2 h-4 w-4" />
+                                Export ({selectedTaskIds.size})
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent>
+                              <DropdownMenuItem onSelect={() => handleExport('md')}>Markdown (.md)</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => handleExport('csv')}>CSV (.csv)</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => handleExport('pdf')}>PDF (.pdf)</DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                           <AlertDialog>
                             <AlertDialogTrigger asChild>
                               <Button size="sm" variant="outline" disabled={anyProcessing || selectedTaskIds.size === 0}>

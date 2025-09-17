@@ -1,3 +1,4 @@
+
 // src/components/dashboard/HeaderNav.tsx
 "use client";
 
@@ -58,9 +59,9 @@ export default function HeaderNav() {
                     <ClipboardPaste className="mr-2 h-4 w-4" />
                     <span>Paste Content (Ctrl+V)</span>
                  </DropdownMenuItem>
-                 <DropdownMenuItem disabled>
+                 <DropdownMenuItem>
                     <Copy className="mr-2 h-4 w-4" />
-                    <span>Copy Tasks (Ctrl+C)</span>
+                    <span>Copy Selected (Ctrl+C)</span>
                  </DropdownMenuItem>
                  <DropdownMenuSeparator />
                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
