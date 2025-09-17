@@ -22,24 +22,24 @@ export function Providers({ children }: { children: React.ReactNode }) {
           disableTransitionOnChange
         >
           <UIStateProvider>
-            <IntegrationsProvider>
-              <TaskProvider>
-                <FolderProvider>
-                  <AuthProvider>
-                    <PasteActionProvider>
-                      <ChatHistoryProvider>
-                        <PlanningHistoryProvider>
-                          <ExploreHistoryProvider>
-                                <GlobalPasteHandler />
-                                {children}
-                          </ExploreHistoryProvider>
-                        </PlanningHistoryProvider>
-                      </ChatHistoryProvider>
-                    </PasteActionProvider>
-                  </AuthProvider>
-                </FolderProvider>
-              </TaskProvider>
-            </IntegrationsProvider>
+            <AuthProvider>
+              <IntegrationsProvider>
+                <TaskProvider>
+                  <FolderProvider>
+                      <PasteActionProvider>
+                        <ChatHistoryProvider>
+                          <PlanningHistoryProvider>
+                            <ExploreHistoryProvider>
+                                  <GlobalPasteHandler />
+                                  {children}
+                            </ExploreHistoryProvider>
+                          </PlanningHistoryProvider>
+                        </ChatHistoryProvider>
+                      </PasteActionProvider>
+                  </FolderProvider>
+                </TaskProvider>
+              </IntegrationsProvider>
+            </AuthProvider>
           </UIStateProvider>
         </ThemeProvider>
     )
