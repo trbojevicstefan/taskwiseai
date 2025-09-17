@@ -86,10 +86,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           }
 
           setUser(profile);
+          const isAuthPage = pathname === '/login' || pathname === '/signup';
 
-          if (profile && profile.onboardingCompleted && (pathname === '/login' || pathname === '/signup')) {
-            router.push('/chat');
+          if (profile) {
+              if (profile.onboardingCompleted && isAuthPage) {
+                  router.push('/chat');
+              } else if (!profile.onboardingCompleted && isAuthPage) {
+                  // This is the fix: redirect to the app to trigger onboarding
+                  router.push('/chat');
+              }
           }
+
 
         } catch (error) {
           console.error("Error fetching/creating user profile in AuthContext:", error);
