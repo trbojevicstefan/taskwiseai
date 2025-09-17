@@ -5,7 +5,7 @@ import React, { useState, useEffect, forwardRef, useRef } from 'react';
 import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Trash2, Edit3, Brain, Zap as SimplifyIcon, ChevronLeft, ChevronRight, MoreVertical, Wand2 } from 'lucide-react';
+import { Trash2, Edit3, Brain, Zap as SimplifyIcon, ChevronLeft, ChevronRight, MoreVertical, Wand2, Lightbulb } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -139,6 +139,11 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
       className="absolute perspective-container group/node"
     >
         <div ref={containerRef} className="relative w-full three-d-card">
+             {hasSubtasks && isExpanded && (
+                <div className="absolute top-[-15px] left-[-25px] z-20 animate-pop-and-wiggle">
+                    <Lightbulb size={24} className="text-yellow-400 drop-shadow-[0_0_5px_rgba(250,204,21,0.7)]" />
+                </div>
+            )}
             <div
                 className={cn(
                     "relative flex items-center min-h-11 rounded-md border shadow-md transition-all duration-200",
