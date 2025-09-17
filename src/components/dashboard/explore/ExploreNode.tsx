@@ -57,6 +57,7 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
   const [currentPosition, setCurrentPosition] = useState({ x: parentPosition.x ?? position.x, y: parentPosition.y ?? position.y });
   const [currentOpacity, setCurrentOpacity] = useState(isForExport ? 1 : 0);
   const containerRef = useRef<HTMLDivElement>(null);
+  const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
 
   useEffect(() => {
@@ -70,6 +71,21 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
     }, 50); 
     return () => clearTimeout(timer);
   }, [position, isForExport]);
+
+  const handleMouseEnter = () => {
+    if (node.subtasks && node.subtasks.length > 0 && !isExpanded) {
+      hoverTimeoutRef.current = setTimeout(() => {
+        onToggleExpand();
+      }, 1500); // 1.5 seconds delay
+    }
+  };
+
+  const handleMouseLeave = () => {
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+      hoverTimeoutRef.current = null;
+    }
+  };
 
   const handleSimplifyClick = () => {
     setCurrentOpacity(0);
@@ -104,7 +120,7 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
   
     useEffect(() => {
     const el = containerRef.current;
-    if (!el) return;
+    if (!el || isForExport) return;
 
     const onMouseMove = (e: MouseEvent) => {
       const { left, top, width, height } = el.getBoundingClientRect();
@@ -128,7 +144,7 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
       el.removeEventListener('mousemove', onMouseMove);
       el.removeEventListener('mouseleave', onMouseLeave);
     };
-  }, []);
+  }, [isForExport]);
 
 
 
@@ -137,10 +153,15 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
       ref={ref}
       style={dynamicStyle}
       className="absolute perspective-container group/node"
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
     >
         <div ref={containerRef} className="relative w-full three-d-card">
              {hasSubtasks && isExpanded && (
-                <div className="absolute top-[-15px] left-[-25px] z-20 animate-pop-and-wiggle">
+                <div 
+                  className="absolute top-[-15px] left-[-25px] z-20 animate-pop-and-wiggle"
+                  style={{ animationDelay: `${level * 100}ms` }}
+                >
                     <Lightbulb size={24} className="text-yellow-400 drop-shadow-[0_0_5px_rgba(250,204,21,0.7)]" />
                 </div>
             )}
