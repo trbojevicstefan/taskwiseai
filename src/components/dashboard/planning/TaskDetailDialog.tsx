@@ -1,7 +1,7 @@
 // src/components/dashboard/planning/TaskDetailDialog.tsx
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
 import { generateTaskAssistance, type GenerateTaskAssistanceInput, type GenerateTaskAssistanceOutput } from '@/ai/flows/generate-task-assistance-flow';
 import { Button } from "@/components/ui/button";
@@ -51,6 +51,7 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
   const [panelSize, setPanelSize] = useState({ width: 400, height: 600 });
   const [position, setPosition] = useState({ x: 50, y: 50 });
   const [isDragging, setIsDragging] = useState(false);
+  const nodeRef = useRef(null);
 
 
   useEffect(() => {
@@ -126,6 +127,7 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
       onStart={onDragStart}
       onStop={onDragStop}
       bounds="parent"
+      nodeRef={nodeRef}
     >
         <Resizable
             width={panelSize.width}
@@ -136,6 +138,7 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
             resizeHandles={['se']}
         >
             <div 
+                ref={nodeRef}
                 className="h-full w-full flex flex-col bg-black/30 backdrop-blur-md border border-white/10 rounded-lg shadow-2xl overflow-hidden"
                 style={{ width: panelSize.width, height: panelSize.height }}
             >
