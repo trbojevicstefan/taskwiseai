@@ -76,7 +76,7 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
     if (node.subtasks && node.subtasks.length > 0 && !isExpanded) {
       hoverTimeoutRef.current = setTimeout(() => {
         onToggleExpand();
-      }, 1500); // 1.5 seconds delay
+      }, 500); // 0.5 seconds delay
     }
   };
 
@@ -159,10 +159,10 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
         <div ref={containerRef} className="relative w-full three-d-card">
              {hasSubtasks && isExpanded && (
                 <div 
-                  className="absolute top-[-15px] left-[-25px] z-20 animate-pop-and-wiggle"
+                  className="absolute top-[-15px] left-[-25px] z-20"
                   style={{ animationDelay: `${level * 100}ms` }}
                 >
-                    <Lightbulb size={24} className="text-yellow-400 drop-shadow-[0_0_5px_rgba(250,204,21,0.7)]" />
+                    <Lightbulb size={24} className="text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.9)] animate-wave-breath" style={{ animationDuration: '2.5s' }} />
                 </div>
             )}
             <div
@@ -200,7 +200,7 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
                                     <Brain size={14} className="mr-2" /> AI Break Down
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={handleSimplifyClick}>
-                                    <SimplifyIcon size={14} className="mr-2" /> Simplify
+                                    <SimplifyIcon size={14} className="mr-2" /> AI Simplify
                                 </DropdownMenuItem>
                             </DropdownMenuSubContent>
                         </DropdownMenuPortal>
