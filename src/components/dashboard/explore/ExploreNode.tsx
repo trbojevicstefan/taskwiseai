@@ -1,11 +1,11 @@
 // src/components/dashboard/explore/ExploreNode.tsx
 "use client";
 
-import React, { useState, useEffect, forwardRef } from 'react';
+import React from 'react';
 import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Trash2, Edit3, Brain, Zap, ChevronLeft, ChevronRight, MoreVertical, Wand2, Lightbulb, Sparkles, BrainCircuit } from 'lucide-react';
+import { Trash2, Edit3, Brain, Zap, ChevronLeft, ChevronRight, MoreVertical, Wand2, Lightbulb, Sparkles, BrainCircuit, Share2, CheckCircle2 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,7 +50,7 @@ const levelIcons = [
   { icon: Wand2, animationClass: 'animate-card-wind' },
 ];
 
-const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
+const ExploreNode = React.forwardRef<HTMLDivElement, ExploreNodeProps>(({
     node,
     position,
     parentPosition,
@@ -63,24 +63,9 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
     level,
     isForExport = false,
 }, ref) => {
-  const [currentPosition, setCurrentPosition] = useState({ x: parentPosition.x ?? position.x, y: parentPosition.y ?? position.y });
-  const [currentOpacity, setCurrentOpacity] = useState(isForExport ? 1 : 0);
-
-  useEffect(() => {
-    if (isForExport) {
-        setCurrentPosition(position);
-        return;
-    }
-    const timer = setTimeout(() => {
-        setCurrentPosition(position);
-        setCurrentOpacity(1);
-    }, 50); 
-    return () => clearTimeout(timer);
-  }, [position, isForExport]);
 
   const handleSimplifyClick = () => {
-    setCurrentOpacity(0);
-    setTimeout(() => onSimplify(node), 300);
+    onSimplify(node);
   };
 
   const handleBreakDownClick = () => {
@@ -92,18 +77,11 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
   const colorClass = levelColorClasses[Math.min(level, levelColorClasses.length - 1)];
   const { icon: IconComponent, animationClass } = levelIcons[level % levelIcons.length];
 
-  const dynamicStyle: React.CSSProperties = isForExport ? {
+  const dynamicStyle: React.CSSProperties = {
     position: 'absolute',
-    left: position.x,
-    top: position.y,
+    transform: `translate(${position.x}px, ${position.y}px)`,
     width: '256px',
-    opacity: 1,
-  } : {
-    position: 'absolute',
-    transform: `translate(${currentPosition.x}px, ${currentPosition.y}px)`,
-    opacity: currentOpacity,
-    transition: 'transform 0.5s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.3s ease-out, width 0.3s ease-out, height 0.3s ease-out',
-    width: '256px',
+    transition: 'transform 0.5s cubic-bezier(0.25, 1, 0.5, 1)'
   };
 
   return (
@@ -111,7 +89,7 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
       <div className="relative w-full h-full">
         <div
           className={cn(
-            "relative flex items-center min-h-11 rounded-md border shadow-md transition-all duration-200 overflow-hidden",
+            "relative flex items-center min-h-11 rounded-md border shadow-md transition-all duration-200 overflow-visible",
             "group-hover/node:shadow-xl",
             colorClass,
             isExpanded && animationClass
@@ -127,6 +105,14 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
           >
             {node.title}
           </div>
+          
+          {/* Quick Actions - Appear on Node Hover */}
+          <div className="absolute right-[-10px] top-1/2 -translate-y-1/2 translate-x-full flex items-center gap-1.5 p-1 bg-sky-900/80 border border-sky-700/60 rounded-full opacity-0 group-hover/node:opacity-100 transition-opacity duration-300">
+            <Button variant="ghost" size="icon" className="h-7 w-7 rounded-full bg-sky-800/80 hover:bg-sky-700 text-sky-200" title="Share"><Share2 size={14} /></Button>
+            <Button variant="ghost" size="icon" className="h-7 w-7 rounded-full bg-sky-800/80 hover:bg-sky-700 text-sky-200" title="Edit" onClick={() => onViewDetails(node.id)}><Edit3 size={14} /></Button>
+            <Button variant="ghost" size="icon" className="h-7 w-7 rounded-full bg-sky-800/80 hover:bg-sky-700 text-sky-200" title="Complete"><CheckCircle2 size={14} /></Button>
+          </div>
+          
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" className="h-7 w-7 mr-1.5 opacity-60 group-hover/node:opacity-100 flex-shrink-0">
