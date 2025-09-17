@@ -67,7 +67,9 @@ export const FupdateUserProfile = async (uid: string, firestoreData: Partial<App
 
   const userRef = doc(db, "users", uid);
   try {
-    await setDoc(userRef, firestoreData, { merge: true });
+    // Automatically add a lastUpdated timestamp to any profile update
+    const dataToUpdate = { ...firestoreData, lastUpdated: serverTimestamp() };
+    await setDoc(userRef, dataToUpdate, { merge: true });
   } catch (error) {
     console.error("Error updating user profile in Firestore:", error);
     throw error;
@@ -76,7 +78,7 @@ export const FupdateUserProfile = async (uid: string, firestoreData: Partial<App
 
 
 // Firestore user profile functions
-export const createUserProfile = async (user: FirebaseUser, additionalData: Record<string, any> = {}) => {
+export const createUserProfile = async (user: FirebaseUser, additionalData: Partial<AppUser> = {}) => {
   const { db } = getFirebaseServices();
   if (!db) throw new Error("Firestore is not initialized. Check your Firebase config.");
   const userRef = doc(db, "users", user.uid);
@@ -92,8 +94,10 @@ export const createUserProfile = async (user: FirebaseUser, additionalData: Reco
         displayName: displayName || email?.split('@')[0] || 'New User',
         photoURL: photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${displayName || email?.charAt(0) || 'U'}`,
         createdAt: serverTimestamp(),
+        lastUpdated: serverTimestamp(),
         firefliesWebhookToken: null,
         workspace: { name: defaultWorkspaceName },
+        onboardingCompleted: false, // Ensure this is set for new users
         ...additionalData,
       });
     }

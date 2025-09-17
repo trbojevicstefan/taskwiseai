@@ -5,7 +5,6 @@ import type { ReactNode } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import React, { useEffect } from 'react';
-import { Skeleton } from '@/components/ui/skeleton';
 import SidebarNav from '@/components/dashboard/SidebarNav';
 import HeaderNav from '@/components/dashboard/HeaderNav';
 import { Logo } from '@/components/ui/logo';
@@ -30,14 +29,18 @@ export default function DashboardPageLayout({ children }: { children: ReactNode 
     }
   }, [user, loading, router]);
 
-  if (loading || !user) {
+  // If the user is logged in but hasn't completed onboarding, the wizard will render via AuthContext.
+  // We can show a loading state here until the user/onboarding status is confirmed to prevent a flicker.
+  if (loading || !user || !user.onboardingCompleted) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-background p-4 overflow-hidden">
         <Logo size="lg" className="mb-6" />
         <div className="relative w-full max-w-2xl h-96 flex items-center justify-center">
             <AnimatedTaskHero />
         </div>
-        <p className="mt-8 text-muted-foreground font-body text-lg">Loading your workspace...</p>
+        <p className="mt-8 text-muted-foreground font-body text-lg">
+          {loading ? 'Loading your workspace...' : 'Preparing your experience...'}
+        </p>
       </div>
     );
   }

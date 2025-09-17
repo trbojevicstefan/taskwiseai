@@ -15,6 +15,7 @@ import {
   FupdateUserProfile, // Import the update function
   FupdateFirebaseAuthProfile, // Import the new specific function
 } from '@/lib/firebase/auth';
+import OnboardingWizard from "@/components/auth/OnboardingWizard";
 
 export interface Workspace {
   name: string;
@@ -30,6 +31,7 @@ export interface AppUser {
   tz?: string;
   firefliesWebhookToken?: string | null;
   workspace?: Workspace;
+  onboardingCompleted?: boolean;
 }
 
 interface AuthContextType {
@@ -41,6 +43,7 @@ interface AuthContextType {
   logout: () => Promise<void>;
   loginWithGoogle: () => Promise<void>;
   updateUserProfile: (data: Partial<Omit<AppUser, 'uid' | 'email' | 'createdAt' | 'plan' | 'orgId' | 'tz' | 'firefliesWebhookToken'>>) => Promise<void>;
+  completeOnboarding: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -65,22 +68,31 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               displayName: fbUser.displayName, 
               email: fbUser.email, 
               photoURL: fbUser.photoURL,
-              workspace: { name: `${fbUser.displayName || fbUser.email?.split('@')[0]}'s Workspace` }
+              workspace: { name: `${fbUser.displayName || fbUser.email?.split('@')[0]}'s Workspace` },
+              onboardingCompleted: false, // New user default
             });
             profile = await getUserProfile(fbUser.uid);
-          } else if (!profile.workspace) {
-            // Backfill workspace for existing users
-            await FupdateUserProfile(fbUser.uid, { workspace: { name: `${profile.displayName}'s Workspace` } });
-            profile = await getUserProfile(fbUser.uid);
+          } else if (!profile.workspace || profile.onboardingCompleted === undefined) {
+            // Backfill missing fields for existing users
+            const updates: Partial<AppUser> = {};
+            if (!profile.workspace) {
+              updates.workspace = { name: `${profile.displayName}'s Workspace` };
+            }
+            if (profile.onboardingCompleted === undefined) {
+              updates.onboardingCompleted = true; // Assume existing users are onboarded
+            }
+            await FupdateUserProfile(fbUser.uid, updates);
+            profile = { ...profile, ...updates }; // Update local profile object
           }
 
           setUser(profile);
 
-          if (profile && (pathname === '/login' || pathname === '/signup')) {
+          if (profile && !profile.onboardingCompleted) {
+             // Don't redirect, let the onboarding wizard handle things
+          } else if (profile && (pathname === '/login' || pathname === '/signup')) {
             router.push('/chat');
-          } else if (!profile) {
-            console.error(`Critical: User profile for ${fbUser.uid} could not be fetched or created.`);
           }
+
         } catch (error) {
           console.error("Error fetching/creating user profile in AuthContext:", error);
           setUser(null);
@@ -178,9 +190,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const completeOnboarding = async () => {
+    if (!user) return;
+    try {
+      await updateUserProfile({ onboardingCompleted: true });
+       setUser(prevUser => prevUser ? { ...prevUser, onboardingCompleted: true } : null);
+    } catch (error) {
+      console.error("Error completing onboarding:", error);
+      // Handle error appropriately, maybe show a toast
+    }
+  };
+
 
   return (
-    <AuthContext.Provider value={{ user, firebaseUser, loading, login, signup, logout, loginWithGoogle, updateUserProfile }}>
+    <AuthContext.Provider value={{ user, firebaseUser, loading, login, signup, logout, loginWithGoogle, updateUserProfile, completeOnboarding }}>
+      {!loading && user && !user.onboardingCompleted && <OnboardingWizard />}
       {children}
     </AuthContext.Provider>
   );
