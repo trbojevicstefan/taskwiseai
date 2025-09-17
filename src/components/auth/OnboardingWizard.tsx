@@ -47,6 +47,7 @@ const OnboardingWizard = () => {
             if (currentStep === 1) {
                 if (!workspaceName.trim()) {
                     toast({ title: "Workspace name cannot be empty.", variant: "destructive" });
+                    setIsLoading(false); // Stop loading on validation error
                     return;
                 }
                 await updateUserProfile({ workspace: { name: workspaceName.trim() } });
@@ -55,6 +56,7 @@ const OnboardingWizard = () => {
             } else if (currentStep === 2) {
                 if (!folderName.trim()) {
                     toast({ title: "Folder name cannot be empty.", variant: "destructive" });
+                    setIsLoading(false); // Stop loading on validation error
                     return;
                 }
                 await addFolder({ name: folderName.trim(), parentId: null });
@@ -62,6 +64,7 @@ const OnboardingWizard = () => {
             } else if (currentStep === 3) {
                  if (!planTopic.trim()) {
                     toast({ title: "Please enter a topic for your first plan.", variant: "destructive" });
+                    setIsLoading(false); // Stop loading on validation error
                     return;
                 }
                 // Generate a plan, put it in the folder, and finish.
@@ -84,7 +87,7 @@ const OnboardingWizard = () => {
 
                 await completeOnboarding();
                 toast({ title: "Welcome to TaskWiseAI!", description: "Your first plan has been created." });
-                router.push('/planning'); 
+                router.push('/planning');
             }
         } catch (error) {
             console.error("Onboarding error:", error);
@@ -94,26 +97,33 @@ const OnboardingWizard = () => {
         }
     };
     
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            handleNextStep();
+        }
+    };
+
     const stepsContent = [
         {
             icon: Building,
             title: `Welcome, ${user?.displayName || 'User'}!`,
             description: "Let's start by giving your workspace a name. This helps you organize everything.",
-            input: <Input placeholder="e.g., My Company, Side Hustle, etc." value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} disabled={isLoading} />,
+            input: <Input placeholder="e.g., My Company, Side Hustle, etc." value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} disabled={isLoading} onKeyDown={handleKeyDown}/>,
             buttonText: "Set Name & Continue"
         },
         {
             icon: FolderPlus,
             title: "Create Your First Project Folder",
             description: "Folders are how you organize different projects or areas of your life. Let's create one.",
-            input: <Input placeholder="e.g., Q3 Marketing, Website Redesign..." value={folderName} onChange={(e) => setFolderName(e.target.value)} disabled={isLoading}/>,
+            input: <Input placeholder="e.g., Q3 Marketing, Website Redesign..." value={folderName} onChange={(e) => setFolderName(e.target.value)} disabled={isLoading} onKeyDown={handleKeyDown}/>,
             buttonText: "Create Folder & Continue"
         },
         {
             icon: Sparkles,
             title: "Create Your First AI-Powered Plan",
             description: "What's the first thing you want to plan? Give us a topic, and we'll break it down for you.",
-            input: <Input placeholder="e.g., Launch a new podcast, Plan a trip to Japan..." value={planTopic} onChange={(e) => setPlanTopic(e.target.value)} disabled={isLoading}/>,
+            input: <Input placeholder="e.g., Launch a new podcast, Plan a trip to Japan..." value={planTopic} onChange={(e) => setPlanTopic(e.target.value)} disabled={isLoading} onKeyDown={handleKeyDown}/>,
             buttonText: "Generate Plan & Finish"
         }
     ];
