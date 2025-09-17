@@ -43,7 +43,7 @@ const levelColorClasses = [
 ];
 
 const levelIcons = [
-  { icon: Lightbulb, animationClass: 'animate-card-zap' }, // Use zap for lightbulb glow
+  { icon: Lightbulb, animationClass: 'animate-card-zap' },
   { icon: Zap, animationClass: 'animate-card-zap' },
   { icon: BrainCircuit, animationClass: 'animate-card-brain' },
   { icon: Sparkles, animationClass: 'animate-card-sparkle' },
@@ -105,7 +105,7 @@ const ExploreNode = React.forwardRef<HTMLDivElement, ExploreNodeProps>(({
     position: 'absolute',
     transform: `translate(${position.x}px, ${position.y}px)`,
     width: '256px',
-    transition: 'transform 0.5s cubic-bezier(0.25, 1, 0.5, 1)'
+    transition: 'transform 1.5s cubic-bezier(0.45, 0, 0.55, 1)',
   };
 
   return (
