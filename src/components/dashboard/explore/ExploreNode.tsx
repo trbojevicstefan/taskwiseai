@@ -132,7 +132,7 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
     <div
       ref={ref}
       style={dynamicStyle}
-      className="absolute perspective-container"
+      className="absolute perspective-container group/node"
     >
         <div ref={containerRef} className="relative w-full three-d-card">
             <div
@@ -179,7 +179,7 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
         {hasSubtasks && (
             <button
                 onClick={onToggleExpand}
-                className="absolute right-[-28px] top-1/2 -translate-y-1/2 h-6 w-6 flex items-center justify-center rounded-full bg-muted hover:bg-accent border text-muted-foreground hover:text-accent-foreground z-10"
+                className="absolute left-[-28px] top-1/2 -translate-y-1/2 h-6 w-6 flex items-center justify-center rounded-full bg-muted hover:bg-accent border text-muted-foreground hover:text-accent-foreground z-10 opacity-0 group-hover/node:opacity-100 transition-opacity"
                 aria-label={isExpanded ? "Collapse node" : "Expand node"}
             >
                 {isExpanded ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
