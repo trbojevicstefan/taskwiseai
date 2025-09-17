@@ -5,7 +5,7 @@ import React, { useState, useEffect, forwardRef, useRef } from 'react';
 import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Trash2, Edit3, Brain, Zap as SimplifyIcon, ChevronLeft, ChevronRight, MoreVertical, Wand2, Lightbulb } from 'lucide-react';
+import { Trash2, Edit3, Brain, Zap, ChevronLeft, ChevronRight, MoreVertical, Wand2, Lightbulb, Sparkles, BrainCircuit } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,6 +39,15 @@ const levelColorClasses = [
     "bg-indigo-100 border-indigo-200 hover:bg-indigo-200 text-indigo-800 dark:bg-indigo-950/80 dark:border-indigo-800/60 dark:hover:bg-indigo-900/80 dark:text-indigo-100",// Level 3
     "bg-purple-100 border-purple-200 hover:bg-purple-200 text-purple-800 dark:bg-purple-950/80 dark:border-purple-800/60 dark:hover:bg-purple-900/80 dark:text-purple-100",// Level 4
     "bg-pink-100 border-pink-200 hover:bg-pink-200 text-pink-800 dark:bg-pink-950/80 dark:border-pink-800/60 dark:hover:bg-pink-900/80 dark:text-pink-100"      // Level 5+
+];
+
+// Array of icons for different levels
+const levelIcons = [
+  Lightbulb,     // Level 0
+  Zap,           // Level 1
+  BrainCircuit,  // Level 2
+  Sparkles,      // Level 3
+  Wand2,         // Level 4
 ];
 
 const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
@@ -104,6 +113,9 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
   const hasSubtasks = node.subtasks && node.subtasks.length > 0;
   const colorClass = levelColorClasses[Math.min(level, levelColorClasses.length - 1)];
 
+  // Select an icon based on the level, cycling through the array if needed
+  const IconComponent = levelIcons[level % levelIcons.length];
+
   const dynamicStyle: React.CSSProperties = isForExport ? {
     position: 'absolute',
     left: position.x,
@@ -162,7 +174,7 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
                   className="absolute top-[-15px] left-[-25px] z-20"
                   style={{ animationDelay: `${level * 100}ms` }}
                 >
-                    <Lightbulb size={24} className="text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.9)] animate-wave-breath" style={{ animationDuration: '2.5s' }} />
+                    <IconComponent size={24} className="text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.9)] animate-wave-breath" style={{ animationDuration: '2.5s' }} />
                 </div>
             )}
             <div
@@ -200,7 +212,7 @@ const ExploreNode = forwardRef<HTMLDivElement, ExploreNodeProps>(({
                                     <Brain size={14} className="mr-2" /> AI Break Down
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={handleSimplifyClick}>
-                                    <SimplifyIcon size={14} className="mr-2" /> AI Simplify
+                                    <Zap size={14} className="mr-2" /> AI Simplify
                                 </DropdownMenuItem>
                             </DropdownMenuSubContent>
                         </DropdownMenuPortal>
