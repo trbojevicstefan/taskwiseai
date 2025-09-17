@@ -17,7 +17,7 @@ import type { Folder } from '@/types/folder';
 import { useAuth } from '@/contexts/AuthContext';
 import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 import ExploreDisplay from './ExploreDisplay';
-import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog';
+import ExploreDetailPanel from './ExploreDetailPanel';
 import { toPng } from 'html-to-image';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -551,11 +551,20 @@ export default function ExplorePageContent() {
               <div className="w-full h-full flex items-center justify-center p-4"><div className="text-center text-muted-foreground py-20 flex flex-col items-center justify-center"><div className="border-2 border-dashed border-muted-foreground/50 rounded-xl p-8 text-center"><Network size={40} className="mx-auto mb-4 opacity-50" /><h3 className="font-semibold">Your mind map appears here.</h3><p className="text-sm">Generate a map from text above to get started.</p></div></div></div>
             ) : null}
           </div>
-          {isTaskDetailPanelVisible && (<div className="absolute top-0 left-0 w-full h-full bg-black/30 z-40" onClick={handleCloseDetails} />)}
-          {isTaskDetailPanelVisible && taskForDetailView && (
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[420px]">
-              <TaskDetailDialog isOpen={isTaskDetailPanelVisible} onClose={handleCloseDetails} task={taskForDetailView} onSave={handleSaveTaskDetails} />
-            </div>
+          {isTaskDetailPanelVisible && (
+              <>
+                <div 
+                    className="absolute inset-0 bg-black/30 z-40"
+                    onClick={handleCloseDetails}
+                />
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-full max-w-[420px]">
+                    <ExploreDetailPanel
+                        task={taskForDetailView}
+                        onClose={handleCloseDetails}
+                        onSave={handleSaveTaskDetails}
+                    />
+                </div>
+              </>
           )}
         </div>
       </div>

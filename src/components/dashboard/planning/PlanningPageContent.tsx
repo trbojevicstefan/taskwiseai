@@ -966,10 +966,7 @@ export default function PlanningPageContent() {
                         <div className="flex items-center gap-1">
                             <Button size="xs" variant="ghost" className="h-7" onClick={() => {setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(true);}}>Edit</Button>
                             <Button size="xs" variant="ghost" className="h-7" onClick={() => {setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(false);}}>View</Button>
-                            <Button size="xs" variant="ghost" className="h-7 text-destructive hover:text-destructive" onClick={() => setPastedContent('')}>
-                                <ClearIcon className="mr-1.5 h-3 w-3" />
-                                Clear
-                            </Button>
+                            <Button size="xs" variant="ghost" className="h-7 text-destructive hover:text-destructive" onClick={() => setPastedContent('')}><ClearIcon className="mr-1.5 h-3 w-3" />Clear</Button>
                         </div>
                     </div>
                   </div>

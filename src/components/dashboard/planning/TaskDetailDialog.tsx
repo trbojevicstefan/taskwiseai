@@ -1,21 +1,30 @@
 // src/components/dashboard/planning/TaskDetailDialog.tsx
 "use client";
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
-import { generateTaskAssistance, type GenerateTaskAssistanceInput, type GenerateTaskAssistanceOutput } from '@/ai/flows/generate-task-assistance-flow';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogClose,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Calendar } from '@/components/ui/calendar';
-import { CalendarIcon, Sparkles, Loader2, Wand2, X, FileText, Type, Flag } from 'lucide-react';
+import { CalendarIcon, Sparkles, Loader2 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { generateTaskAssistance, type GenerateTaskAssistanceInput, type GenerateTaskAssistanceOutput } from '@/ai/flows/generate-task-assistance-flow';
 import { useToast } from "@/hooks/use-toast";
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface TaskDetailDialogProps {
   isOpen: boolean;
@@ -23,12 +32,6 @@ interface TaskDetailDialogProps {
   task: DisplayTask | null;
   onSave: (updatedTask: DisplayTask) => void;
 }
-
-const DetailFieldWrapper = ({ children }: { children: React.ReactNode }) => (
-  <div className="p-4 rounded-lg bg-background/40 border border-border/30 hover:bg-background/60 hover:border-primary/30 transition-all group/field">
-    {children}
-  </div>
-);
 
 export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: TaskDetailDialogProps) {
   const [title, setTitle] = useState('');
@@ -47,6 +50,7 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
       setDueAt(task.dueAt ? (typeof task.dueAt === 'string' ? parseISO(task.dueAt) : new Date(task.dueAt)) : undefined);
       setAiAssistanceText(task.aiAssistanceText || null);
     } else {
+      // Reset state when there's no task (e.g., dialog closes)
       setTitle('');
       setDescription('');
       setPriority('medium');
@@ -58,12 +62,15 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
   const handleGenerateAssistance = async () => {
     if (!task) return;
     setIsGeneratingAssistance(true);
-    setAiAssistanceText('');
-    toast({ title: "AI Solving Task...", description: "The AI is formulating a solution..." });
+    setAiAssistanceText(''); // Clear previous assistance
+    toast({ title: "Generating AI Assistance...", description: "Please wait a moment." });
     try {
-      const result: GenerateTaskAssistanceOutput = await generateTaskAssistance({ taskTitle: title, taskDescription: description });
+      const result: GenerateTaskAssistanceOutput = await generateTaskAssistance({
+        taskTitle: title,
+        taskDescription: description,
+      });
       setAiAssistanceText(result.assistanceMarkdown);
-      toast({ title: "AI Assistance Ready!", description: "Suggestions are available in the 'AI Tools' section." });
+      toast({ title: "AI Assistance Ready!", description: "Suggestions are available in the 'AI Assistance' section." });
     } catch (error) {
       console.error("Error generating task assistance:", error);
       setAiAssistanceText("Failed to get assistance. Please try again.");
@@ -81,65 +88,120 @@ export default function TaskDetailDialog({ isOpen, onClose, task, onSave }: Task
       description,
       priority,
       dueAt: dueAt ? dueAt.toISOString() : null,
-      aiAssistanceText: aiAssistanceText || null,
+      aiAssistanceText: aiAssistanceText || null, // Ensure we save the new assistance text
     };
     onSave(updatedTask);
     onClose();
   };
   
-  if (!isOpen || !task) return null;
+  if (!isOpen) return null;
 
   return (
-    <div className="h-full w-full flex flex-col bg-slate-800/80 backdrop-blur-sm overflow-hidden border rounded-xl border-slate-700/50 text-slate-100 shadow-2xl">
-      <div className="p-4 border-b border-slate-700/50 flex justify-between items-center flex-shrink-0 bg-slate-900/50">
-        <h2 className="text-md font-semibold font-headline truncate" title={title}>{title}</h2>
-        <Button variant="ghost" size="icon" onClick={onClose} className="rounded-full h-7 w-7"><X className="h-4 w-4" /></Button>
-      </div>
-      <ScrollArea className="flex-1">
-        <div className="p-4 space-y-4">
-          <DetailFieldWrapper>
-            <Label htmlFor="task-title" className="flex items-center text-sm font-medium text-muted-foreground group-hover/field:text-primary transition-colors"><Type className="mr-2 h-4 w-4 transition-transform group-hover/field:scale-110"/>Title</Label>
-            <Input id="task-title" value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 bg-transparent border-border/50 hover:border-primary/50 focus:border-primary focus:ring-primary/20 transition-all" />
-          </DetailFieldWrapper>
-          <DetailFieldWrapper>
-            <Label htmlFor="task-description" className="flex items-center text-sm font-medium text-muted-foreground group-hover/field:text-primary transition-colors"><FileText className="mr-2 h-4 w-4 transition-transform group-hover/field:scale-110"/>Description</Label>
-            <Textarea id="task-description" value={description} onChange={(e) => setDescription(e.target.value)} className="mt-1 min-h-[100px] bg-transparent border-border/50 hover:border-primary/50 focus:border-primary focus:ring-primary/20 transition-all" placeholder="Add a more detailed description..." />
-          </DetailFieldWrapper>
-          <div className="grid grid-cols-2 gap-4">
-            <DetailFieldWrapper>
-              <Label htmlFor="task-priority" className="flex items-center text-sm font-medium text-muted-foreground group-hover/field:text-primary transition-colors"><Flag className="mr-2 h-4 w-4 transition-transform group-hover/field:scale-110"/>Priority</Label>
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Task Details</DialogTitle>
+          <DialogDescription>
+            Edit the details of your task or use AI to get help.
+          </DialogDescription>
+        </DialogHeader>
+        <ScrollArea className="max-h-[70vh] p-1">
+          <div className="grid gap-4 py-4 pr-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="title" className="text-right">
+                Title
+              </Label>
+              <Input
+                id="title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="col-span-3"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-start gap-4">
+              <Label htmlFor="description" className="text-right pt-2">
+                Description
+              </Label>
+              <Textarea
+                id="description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="col-span-3 min-h-[100px]"
+                placeholder="Add a more detailed description..."
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="priority" className="text-right">
+                Priority
+              </Label>
               <Select value={priority} onValueChange={(value: DisplayTask['priority']) => setPriority(value)}>
-                <SelectTrigger id="task-priority" className="mt-1 w-full bg-transparent border-border/50 hover:border-primary/50 focus:ring-primary/20 transition-all"><SelectValue placeholder="Select priority" /></SelectTrigger>
-                <SelectContent><SelectItem value="low">Low</SelectItem><SelectItem value="medium">Medium</SelectItem><SelectItem value="high">High</SelectItem></SelectContent>
+                <SelectTrigger className="col-span-3">
+                  <SelectValue placeholder="Select priority" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="low">Low</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
+                </SelectContent>
               </Select>
-            </DetailFieldWrapper>
-            <DetailFieldWrapper>
-              <Label htmlFor="task-dueAt" className="flex items-center text-sm font-medium text-muted-foreground group-hover/field:text-primary transition-colors"><CalendarIcon className="mr-2 h-4 w-4 transition-transform group-hover/field:scale-110"/>Due Date</Label>
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="dueAt" className="text-right">
+                Due Date
+              </Label>
               <Popover>
                 <PopoverTrigger asChild>
-                  <Button variant="outline" className={cn("w-full justify-start text-left font-normal mt-1 bg-transparent border-border/50 hover:border-primary/50", !dueAt && "text-muted-foreground")}>{dueAt ? format(dueAt, "PPP") : <span>Pick a date</span>}</Button>
+                  <Button
+                    variant={"outline"}
+                    className={cn(
+                      "col-span-3 justify-start text-left font-normal",
+                      !dueAt && "text-muted-foreground"
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {dueAt ? format(dueAt, "PPP") : <span>Pick a date</span>}
+                  </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={dueAt} onSelect={setDueAt} initialFocus /></PopoverContent>
+                <PopoverContent className="w-auto p-0">
+                  <Calendar
+                    mode="single"
+                    selected={dueAt}
+                    onSelect={setDueAt}
+                    initialFocus
+                  />
+                </PopoverContent>
               </Popover>
-            </DetailFieldWrapper>
-          </div>
-          <DetailFieldWrapper>
-            <div className="flex justify-between items-center mb-2">
-              <Label htmlFor="task-ai-assistance" className="flex items-center text-sm font-medium text-muted-foreground group-hover/field:text-primary transition-colors"><Wand2 className="mr-2 h-4 w-4 transition-transform group-hover/field:scale-110"/>AI Tools</Label>
-              <Button variant="outline" size="sm" onClick={handleGenerateAssistance} disabled={isGeneratingAssistance} className="bg-background/40 border-border/50">{isGeneratingAssistance ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}Generate Assistance</Button>
             </div>
-            <Textarea id="task-ai-assistance" value={aiAssistanceText || ""} onChange={(e) => setAiAssistanceText(e.target.value)} className="mt-1 min-h-[140px] bg-transparent border-border/50" placeholder="AI-generated task assistance, obstacles, and strategies will appear here..." />
-          </DetailFieldWrapper>
-        </div>
-      </ScrollArea>
-      <div className="p-3 border-t border-slate-700/50 grid grid-cols-1 gap-2 flex-shrink-0">
-        <Button type="button" variant="destructive" onClick={handleGenerateAssistance} disabled={isGeneratingAssistance} className="w-full text-lg h-12 font-bold bg-gradient-to-br from-green-500/80 to-teal-600/80 border-t-2 border-green-300/50 border-x-2 border-green-400/20 text-white shadow-lg shadow-green-500/10 hover:shadow-green-400/20 hover:from-green-500 hover:to-teal-600 gem-button">
-          {isGeneratingAssistance ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Wand2 className="mr-2 h-5 w-5" />}AI Solve Task
-        </Button>
-        <Button type="button" onClick={handleSaveChanges} className="w-full text-lg h-12 font-bold bg-gradient-to-br from-blue-600/80 to-indigo-700/80 border-t-2 border-blue-300/50 border-x-2 border-blue-400/20 text-white shadow-lg shadow-blue-500/10 hover:shadow-blue-400/20 hover:from-blue-600 hover:to-indigo-700 gem-button">
-          Save Changes
-        </Button>
-      </div>
-    </div>
+            <div className="grid grid-cols-4 items-start gap-4">
+               <div className="text-right pt-2">
+                  <Label htmlFor="ai-assistance">
+                    AI Assistance
+                  </Label>
+                  <Button size="sm" variant="ghost" onClick={handleGenerateAssistance} disabled={isGeneratingAssistance} className="mt-2 w-full justify-end">
+                    {isGeneratingAssistance ? <Loader2 className="h-4 w-4 animate-spin"/> : <Sparkles className="h-4 w-4"/> }
+                  </Button>
+               </div>
+              <Textarea
+                id="ai-assistance"
+                value={aiAssistanceText || ""}
+                onChange={(e) => setAiAssistanceText(e.target.value)}
+                className="col-span-3 min-h-[140px]"
+                placeholder="Click the sparkles to generate AI-powered strategies, obstacle analysis, and research pointers for this task."
+              />
+            </div>
+          </div>
+        </ScrollArea>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="outline">
+              Cancel
+            </Button>
+          </DialogClose>
+          <Button type="button" onClick={handleSaveChanges}>
+            Save changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
