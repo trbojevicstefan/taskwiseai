@@ -47,11 +47,7 @@ const DetailField = ({
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
     className?: string;
 }) => (
-    <div className={cn(
-        "p-4 rounded-lg bg-card/50 border border-border/30 relative group", 
-        "transition-all duration-300 hover:border-primary/50 hover:bg-card/70",
-        className
-    )}>
+    <div className={cn("p-4 rounded-lg bg-background/50 border border-border/30", className)}>
         <Label htmlFor={`person-${label.toLowerCase()}`} className="flex items-center text-sm font-medium text-muted-foreground mb-1">
             <Icon className="mr-2 h-4 w-4" />
             {label}
@@ -62,12 +58,11 @@ const DetailField = ({
                 id={`person-${label.toLowerCase()}`} 
                 value={value} 
                 onChange={onChange} 
-                placeholder={placeholder} 
-                autoFocus={label === 'Name'}
-                className="bg-transparent border-0 border-b-2 border-primary/50 focus:border-primary focus-visible:ring-0 p-1 text-base h-auto"
+                placeholder={placeholder}
+                className="bg-transparent border-none p-0 text-base h-auto focus-visible:ring-0 placeholder:text-muted-foreground/60"
             />
         ) : (
-            <p className="text-base font-medium text-foreground min-h-[26px] pt-1">{value || <span className="text-muted-foreground italic">{placeholder}</span>}</p>
+            <p className="text-base font-normal text-foreground min-h-[26px]">{value || <span className="text-muted-foreground/60 italic">{placeholder}</span>}</p>
         )}
     </div>
 );
@@ -146,12 +141,7 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
         setEditablePerson(updatedPersonDetails || {});
         
         toast({
-          title: (
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-green-500 animate-pop-and-wiggle" />
-              <span className="font-semibold">Profile Synced!</span>
-            </div>
-          ),
+          title: "Profile Synced!",
           description: `${person.name}'s profile has been successfully updated.`,
         });
 
@@ -183,52 +173,29 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
     );
   }
 
+  const currentPersonData = isEditing ? editablePerson : person;
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 max-w-4xl mx-auto">
         <motion.div 
             initial={{ opacity: 0, y: -20 }} 
             animate={{ opacity: 1, y: 0 }} 
             transition={{ duration: 0.5, delay: 0.1 }} 
-            className="flex flex-col md:flex-row justify-between items-center gap-6"
+            className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6"
         >
-            <div className="flex items-center gap-6 flex-grow">
+            <div className="flex items-center gap-4 flex-grow">
                 <div className="relative group flex-shrink-0">
-                    <div className="animated-gradient-border-wrapper--active rounded-full p-1">
-                        <Avatar className="w-24 h-24 border-4 border-card shadow-lg">
-                            <AvatarImage src={editablePerson.avatarUrl || `https://api.dicebear.com/8.x/initials/svg?seed=${editablePerson.name}`} alt={editablePerson.name} />
-                            <AvatarFallback className="text-4xl">{getInitials(editablePerson.name)}</AvatarFallback>
+                    <div className="p-1 bg-gradient-to-br from-green-400 to-teal-500 rounded-full">
+                        <Avatar className="w-16 h-16 border-4 border-background shadow-lg">
+                            <AvatarImage src={currentPersonData.avatarUrl || `https://api.dicebear.com/8.x/initials/svg?seed=${currentPersonData.name}`} alt={currentPersonData.name} />
+                            <AvatarFallback className="text-2xl">{getInitials(currentPersonData.name)}</AvatarFallback>
                         </Avatar>
                     </div>
                 </div>
                 <div className="flex-grow">
-                     {isEditing ? (
-                        <div className="space-y-2">
-                           <Input 
-                                value={editablePerson.name || ''} 
-                                onChange={(e) => handleInputChange('name', e.target.value)} 
-                                placeholder="Person's Name" 
-                                className="text-4xl font-bold font-headline h-auto p-0 border-0 bg-transparent focus-visible:ring-0"
-                            />
-                            <Input 
-                                value={editablePerson.title || ''} 
-                                onChange={(e) => handleInputChange('title', e.target.value)} 
-                                placeholder="Job Title or Role"
-                                className="text-lg bg-transparent border-0 p-0 h-auto focus-visible:ring-0 text-muted-foreground"
-                             />
-                              <Input 
-                                value={editablePerson.email || ''} 
-                                onChange={(e) => handleInputChange('email', e.target.value)} 
-                                placeholder="Email address"
-                                className="text-sm bg-transparent border-0 p-0 h-auto focus-visible:ring-0 text-muted-foreground"
-                             />
-                        </div>
-                     ) : (
-                        <div>
-                            <h1 className="text-4xl font-bold font-headline text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-red-500 to-yellow-400">{person.name}</h1>
-                            <p className="text-muted-foreground text-lg">{person.title || "No title specified"}</p>
-                            <p className="text-muted-foreground text-sm">{person.email || "No email provided"}</p>
-                        </div>
-                     )}
+                    <h1 className="text-2xl font-bold font-headline">{currentPersonData.name}</h1>
+                    <p className="text-muted-foreground text-md">{currentPersonData.title || "No title specified"}</p>
+                    <p className="text-muted-foreground text-sm">{currentPersonData.email || "No email provided"}</p>
                 </div>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
@@ -239,7 +206,7 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
                         </Button>
                         <Button onClick={handleSaveChanges} disabled={isSaving || !hasChanges}>
                             {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/>}
-                            Save Changes
+                            Save Profile
                         </Button>
                     </>
                 ) : (
@@ -251,65 +218,62 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
         </motion.div>
     
         
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.3 }}>
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.2 }}>
            <Accordion type="single" collapsible defaultValue="aliases" className="w-full">
               <AccordionItem value="aliases" className="border-none">
-                  <div className="animated-gradient-border-wrapper rounded-xl">
-                      <Card className="bg-card/80 border-transparent">
-                          <AccordionTrigger className="p-0 hover:no-underline">
-                              <CardHeader className="flex flex-row justify-between items-center w-full">
-                                   <div className="text-left">
-                                      <CardTitle className="flex items-center gap-2"><Bot className="text-primary"/> Integration Aliases</CardTitle>
-                                      <CardDescription>Improve future AI matching by adding nicknames or IDs from other platforms.</CardDescription>
-                                   </div>
-                              </CardHeader>
-                          </AccordionTrigger>
-                          <AccordionContent className="p-6 pt-0">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <DetailField 
-                                    icon={Slack}
-                                    label="Slack Member ID"
-                                    value={editablePerson.slackId || ''}
-                                    placeholder="e.g. U02ABC123"
-                                    isEditing={isEditing}
-                                    onChange={(e) => handleInputChange('slackId', e.target.value)}
-                                />
-                                 <DetailField 
-                                    icon={Bot}
-                                    label="Fireflies.ai Nickname"
-                                    value={editablePerson.firefliesId || ''}
-                                    placeholder="e.g. 'Stefan'"
-                                    isEditing={isEditing}
-                                    onChange={(e) => handleInputChange('firefliesId', e.target.value)}
-                                />
-                                 <DetailField 
-                                    icon={FileText}
-                                    label="PhantomBuster ID"
-                                    value={editablePerson.phantomBusterId || ''}
-                                    placeholder="e.g. 123456789"
-                                    isEditing={isEditing}
-                                    onChange={(e) => handleInputChange('phantomBusterId', e.target.value)}
-                                />
-                                <DetailField 
-                                    icon={MessageSquare}
-                                    label="Other Aliases"
-                                    value={(editablePerson.aliases || []).join(', ')}
-                                    placeholder="e.g. Stef, Steve, The Boss"
-                                    isEditing={isEditing}
-                                    onChange={handleAliasChange}
-                                />
-                            </div>
-                          </AccordionContent>
-                      </Card>
-                   </div>
+                  <div className="rounded-xl bg-card border border-border/30 shadow-lg relative overflow-hidden">
+                      <div className="absolute top-0 left-0 h-1 w-full bg-gradient-to-r from-orange-400 via-red-500 to-yellow-400" />
+                      <AccordionTrigger className="p-6 hover:no-underline">
+                           <div className="text-left flex-grow">
+                              <CardTitle className="flex items-center gap-3"><Bot className="text-muted-foreground"/> Integration Aliases</CardTitle>
+                              <CardDescription className="mt-1">Improve future AI matching by adding nicknames or IDs from other platforms.</CardDescription>
+                           </div>
+                      </AccordionTrigger>
+                      <AccordionContent className="px-6 pb-6 pt-0">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <DetailField 
+                                icon={Slack}
+                                label="Slack Member ID"
+                                value={editablePerson.slackId || ''}
+                                placeholder="e.g. U02ABC123"
+                                isEditing={isEditing}
+                                onChange={(e) => handleInputChange('slackId', e.target.value)}
+                            />
+                             <DetailField 
+                                icon={Bot}
+                                label="Fireflies.ai Nickname"
+                                value={editablePerson.firefliesId || ''}
+                                placeholder="e.g. 'Stefan'"
+                                isEditing={isEditing}
+                                onChange={(e) => handleInputChange('firefliesId', e.target.value)}
+                            />
+                             <DetailField 
+                                icon={FileText}
+                                label="PhantomBuster ID"
+                                value={editablePerson.phantomBusterId || ''}
+                                placeholder="e.g. 123456789"
+                                isEditing={isEditing}
+                                onChange={(e) => handleInputChange('phantomBusterId', e.target.value)}
+                            />
+                            <DetailField 
+                                icon={MessageSquare}
+                                label="Other Aliases"
+                                value={(editablePerson.aliases || []).join(', ')}
+                                placeholder="e.g. Stef, Steve, The Boss"
+                                isEditing={isEditing}
+                                onChange={handleAliasChange}
+                            />
+                        </div>
+                      </AccordionContent>
+                  </div>
               </AccordionItem>
            </Accordion>
         </motion.div>
       
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.4 }}>
-            <Card className="bg-card/80 border-border/30 backdrop-blur-sm">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.3 }}>
+            <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2"><Briefcase className="text-primary"/> Assigned Tasks ({tasks.length})</CardTitle>
+                  <CardTitle className="flex items-center gap-3"><Briefcase className="text-muted-foreground"/> Assigned Tasks ({tasks.length})</CardTitle>
                   <CardDescription>A complete history of all tasks assigned to {person.name}, grouped by their source session.</CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -317,15 +281,15 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
                     <Accordion type="multiple" defaultValue={Object.keys(groupedTasks)} className="w-full">
                       {Object.entries(groupedTasks).map(([sessionName, sessionTasks]) => (
                         <AccordionItem value={sessionName} key={sessionName}>
-                          <AccordionTrigger className="hover:no-underline">
+                          <AccordionTrigger className="hover:no-underline py-4">
                               <div className="flex items-center gap-3">
                                 <MessageSquare className="h-5 w-5 text-muted-foreground"/>
-                                <span className="font-semibold text-lg">{sessionName}</span>
+                                <span className="font-semibold text-md">{sessionName}</span>
                                 <Badge variant="secondary">{sessionTasks.length}</Badge>
                               </div>
                           </AccordionTrigger>
                           <AccordionContent className="pl-6 border-l-2 border-primary/20 ml-2">
-                             <div className="space-y-3">
+                             <div className="space-y-3 py-2">
                                 {sessionTasks.map(task => (
                                    <div key={task.id} className="p-3 rounded-md border bg-background hover:bg-muted/50 transition-colors">
                                     <div className="flex justify-between items-start">
@@ -349,8 +313,10 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
                       ))}
                     </Accordion>
                   ) : (
-                     <div className="text-center py-12 text-muted-foreground">
-                        <p>No tasks have been assigned to {person.name} yet.</p>
+                     <div className="text-center py-16 text-muted-foreground bg-muted/30 rounded-lg">
+                        <Briefcase size={32} className="mx-auto mb-3 opacity-50"/>
+                        <p className="font-semibold">No tasks assigned</p>
+                        <p className="text-sm">Tasks assigned to {person.name} will appear here.</p>
                      </div>
                   )}
                 </CardContent>
