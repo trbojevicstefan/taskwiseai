@@ -43,7 +43,7 @@ export type ExtractTasksFromChatInput = z.infer<typeof ExtractTasksFromChatInput
 const ExtractTasksFromChatOutputSchema = z.object({
   chatResponseText: z.string().describe('A concise textual response for the chat interface, summarizing the action taken.'),
   tasks: z.array(TaskSchema).describe('The final list of tasks. If existingTasks were provided, this should be the modified list. If no existing tasks were provided, this is the newly extracted list.'),
-  people: z.array(PersonSchema).optional().describe("An array of unique people identified from the chat, if any. This is especially relevant for meeting transcripts."),
+  people: z.array(z.object(PersonSchema.shape)).optional().describe("An array of unique people identified from the chat, if any. This is especially relevant for meeting transcripts."),
 });
 
 export type ExtractTasksFromChatOutput = z.infer<typeof ExtractTasksFromChatOutputSchema>;
