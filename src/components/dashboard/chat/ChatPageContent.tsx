@@ -200,8 +200,8 @@ const TaskDisplayItem: React.FC<{
               onViewDetails={onViewDetails}
               isProcessing={isProcessing}
               level={level + 1}
-              isSelected={isSelected}
-              isIndeterminate={isIndeterminate}
+              isSelected={_selectedTaskIds.has(subtask.id)}
+              isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
               onToggleSelection={onToggleSelection}
               currentSelectedIds={_selectedTaskIds}
               allDisplayTasks={_suggestedTasksPanel}
@@ -474,23 +474,20 @@ export default function ChatPageContent() {
   };
     
     const getCheckboxState = useCallback((task: ExtractedTaskSchema): 'checked' | 'unchecked' | 'indeterminate' => {
-        const descendantIds = getTaskAndAllDescendantIds(task);
-        let allSelected = true;
-        let someSelected = false;
+        const allDescendantIds = Array.from(getTaskAndAllDescendantIds(task));
+        const unaddedDescendants = allDescendantIds.filter(id => {
+            const descendantTask = findTaskById(_suggestedTasksPanel, id);
+            return descendantTask && !descendantTask.addedToProjectId;
+        });
 
-        for (const id of descendantIds) {
-            if (_selectedTaskIds.has(id)) {
-                someSelected = true;
-            } else {
-                allSelected = false;
-            }
-        }
-        
-        if (allSelected) return 'checked';
-        if (someSelected) return 'indeterminate';
-        return 'unchecked';
+        if (unaddedDescendants.length === 0) return 'checked'; // If all are added, it's "checked" in a disabled state
 
-    }, [_selectedTaskIds]);
+        const selectedUnadded = unaddedDescendants.filter(id => _selectedTaskIds.has(id));
+
+        if (selectedUnadded.length === 0) return 'unchecked';
+        if (selectedUnadded.length === unaddedDescendants.length) return 'checked';
+        return 'indeterminate';
+    }, [_selectedTaskIds, _suggestedTasksPanel]);
 
     const handleToggleSelection = useCallback((taskId: string) => {
         _setSelectedTaskIds(prevSelectedIds => {
@@ -500,8 +497,8 @@ export default function ChatPageContent() {
 
             const currentState = getCheckboxState(task);
             const shouldSelect = currentState !== 'checked';
-            const descendantIds = getTaskAndAllDescendantIds(task);
 
+            const descendantIds = getTaskAndAllDescendantIds(task);
             descendantIds.forEach(id => {
                 const descendantTask = findTaskById(_suggestedTasksPanel, id);
                 if (descendantTask && !descendantTask.addedToProjectId) {
@@ -513,14 +510,12 @@ export default function ChatPageContent() {
                 }
             });
 
-            // Update ancestors
+            // Update ancestors' states based on children
             const ancestors = getAncestors(taskId, _suggestedTasksPanel);
             ancestors.forEach(ancestorId => {
                 const ancestorTask = findTaskById(_suggestedTasksPanel, ancestorId);
-                if (ancestorTask?.subtasks) {
-                    const allChildrenSelected = ancestorTask.subtasks.every(
-                        sub => getCheckboxState(sub) === 'checked'
-                    );
+                if (ancestorTask && ancestorTask.subtasks) {
+                    const allChildrenSelected = ancestorTask.subtasks.every(sub => getCheckboxState(sub) === 'checked');
                     if (allChildrenSelected) {
                         newSelectedIds.add(ancestorId);
                     } else {
@@ -528,7 +523,6 @@ export default function ChatPageContent() {
                     }
                 }
             });
-
             return newSelectedIds;
         });
     }, [_suggestedTasksPanel, getCheckboxState]);
@@ -559,8 +553,12 @@ export default function ChatPageContent() {
     if (checked) {
         const getAllUnaddedIdsRecursive = (tasks: ExtractedTaskSchema[]) => {
             tasks.forEach(task => {
-                if (!task.addedToProjectId) allUnaddedTaskIdsSet.add(task.id);
-                if (task.subtasks) getAllUnaddedIdsRecursive(task.subtasks);
+                if (!task.addedToProjectId) {
+                  allUnaddedTaskIdsSet.add(task.id);
+                }
+                if (task.subtasks) {
+                  getAllUnaddedIdsRecursive(task.subtasks);
+                }
             });
         };
         getAllUnaddedIdsRecursive(_suggestedTasksPanel);
@@ -1527,7 +1525,7 @@ export default function ChatPageContent() {
                                     level={1}
                                     isSelected={_selectedTaskIds.has(subtask.id)}
                                     isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
-                                    onToggleSelection={() => handleToggleSelection(subtask.id)}
+                                    onToggleSelection={handleToggleSelection}
                                     getCheckboxState={getCheckboxState}
                                     currentSelectedIds={_selectedTaskIds}
                                     allDisplayTasks={_suggestedTasksPanel}
