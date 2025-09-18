@@ -251,7 +251,7 @@ export default function SettingsPageContent() {
                         </div>
                         <div>
                           <Label htmlFor="email">Email Address</Label>
-                          <Input id="email" type="email" defaultValue={user?.email || ''} disabled className="mt-1 bg-muted/50 cursor-not-allowed border-muted/50" />
+                          <Input id="email" type="email" defaultValue={user?.email || ''} disabled className="mt-1 bg-muted/50 cursor-not-allowed border-input" />
                         </div>
                       </div>
                       <div className="space-y-4 pt-4 border-t">
@@ -403,7 +403,7 @@ export default function SettingsPageContent() {
               {firefliesToken ? (
                   <div className='space-y-3'>
                       <div className="flex items-center gap-2">
-                          <Input ref={webhookUrlInputRef} id="webhookUrl" value={webhookUrl} readOnly className="bg-muted/50" />
+                          <Input ref={webhookUrlInputRef} id="webhookUrl" value={webhookUrl} readOnly className="bg-input-bg" />
                           <Button variant="outline" size="icon" onClick={handleSelectAndCopy}>
                              {hasCopied ? <Check className="h-4 w-4 text-green-500"/> : <Copy className="h-4 w-4" />}
                           </Button>
