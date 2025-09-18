@@ -17,6 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { useFolders } from '@/contexts/FolderContext';
 import { useUIState } from '@/contexts/UIStateContext';
+import { useTasks } from '@/contexts/TaskContext';
 import type { Folder } from '@/types/folder';
 import type { Message as ChatMessageType, ExtractedTaskSchema } from '@/types/chat';
 import type { AppUser } from '@/contexts/AuthContext';
@@ -391,6 +392,7 @@ export default function ChatPageContent() {
   } = useChatHistory();
   const { folders } = useFolders();
   const { showCopyHint, setShowCopyHint, generationStyle, setGenerationStyle } = useUIState();
+  const { projects, addProject, addHierarchicalTasksToBoard } = useTasks();
 
   const [inputValue, setInputValue] = useState('');
   const [pastedContent, setPastedContent] = useState('');
@@ -706,18 +708,18 @@ export default function ChatPageContent() {
           existingTasks: sanitizedCurrentTasks.length > 0 ? sanitizedCurrentTasks : undefined,
         };
 
-        const { tasks, chatResponseText, people } = await extractTasksFromChat(extractInput);
+        const { tasks, chatResponseText, people: peopleFromAI } = await extractTasksFromChat(extractInput);
         
         let peopleMap = new Map<string, Partial<AppUser>>();
-        if (user && activeSessionId && generationStyle === 'meeting_transcript' && people && people.length > 0) {
+        if (user && activeSessionId && generationStyle === 'meeting_transcript' && peopleFromAI && peopleFromAI.length > 0) {
             const savedPeople = await Promise.all(
-                people.map(async (person) => {
+                peopleFromAI.map(async (person) => {
                     const personId = await addPerson(user.uid, person, activeSessionId!);
                     return { ...person, id: personId };
                 })
             );
             savedPeople.forEach(p => peopleMap.set(p.name, { uid: p.id, name: p.name, email: p.email }));
-            toast({ title: "People Identified", description: `${people.length} attendees have been saved to your People directory.` });
+            toast({ title: "People Identified", description: `${peopleFromAI.length} attendees have been saved to your People directory.` });
         }
 
 
@@ -1075,38 +1077,75 @@ export default function ChatPageContent() {
     setIsAssignPersonDialogOpen(true);
   };
 
-  const handleConfirmAssignPerson = (person: Person) => {
+  const handleConfirmAssignPerson = async (person: Person) => {
     if (!user) return;
+    
+    // 1. Find or create the default project
+    let defaultProject = projects.find(p => p.name === "AI-Assisted Tasks");
+    if (!defaultProject) {
+        const newProjectId = await addProject("AI-Assisted Tasks");
+        if (newProjectId) {
+            defaultProject = { id: newProjectId, name: "AI-Assisted Tasks", userId: user.uid, createdAt: new Date() };
+        } else {
+            toast({ title: "Error", description: "Could not create default project.", variant: "destructive" });
+            return;
+        }
+    }
+    const projectId = defaultProject.id;
+    const projectName = defaultProject.name;
     const assigneeInfo = { uid: person.id, name: person.name, email: person.email };
 
-    let idsToUpdate = new Set<string>();
+    // 2. Identify the full task trees for selected tasks
+    let tasksToProcess: ExtractedTaskSchema[] = [];
+    let rootTaskIds = new Set<string>();
+
+    // Find the highest-level selected tasks
     _selectedTaskIds.forEach(id => {
-      const task = findTaskById(_suggestedTasksPanel, id);
-      if (task) {
-        getTaskAndAllDescendantIds(task).forEach(descId => idsToUpdate.add(descId));
+      const ancestors = getAncestors(id, _suggestedTasksPanel);
+      if (ancestors.every(ancId => !_selectedTaskIds.has(ancId))) {
+        const task = findTaskById(_suggestedTasksPanel, id);
+        if (task) {
+          rootTaskIds.add(id);
+          tasksToProcess.push(task);
+        }
       }
     });
 
-    const updateAssigneeRecursively = (nodes: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+    // 3. Add to board
+    const addedTaskIds = await addHierarchicalTasksToBoard(tasksToProcess, projectId, assigneeInfo);
+    if (!addedTaskIds || addedTaskIds.length === 0) {
+        toast({ title: "Assignment Failed", description: "Could not save tasks to the board.", variant: "destructive"});
+        setIsAssignPersonDialogOpen(false);
+        return;
+    }
+    
+    // 4. Update UI to mark tasks as added
+    let tasksMarked = 0;
+    const markTasksAsAdded = (nodes: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
       return nodes.map(node => {
         let newNode = { ...node };
-        if (idsToUpdate.has(node.id)) {
+        if (_selectedTaskIds.has(node.id) && !node.addedToProjectId) {
+          newNode.addedToProjectId = projectId;
+          newNode.addedToProjectName = projectName;
           newNode.assignee = assigneeInfo;
+          tasksMarked++;
         }
         if (node.subtasks) {
-          newNode.subtasks = updateAssigneeRecursively(node.subtasks);
+          newNode.subtasks = markTasksAsAdded(node.subtasks);
         }
         return newNode;
       });
     };
-
-    const newExtractedTasks = updateAssigneeRecursively(_suggestedTasksPanel);
+    
+    const newExtractedTasks = markTasksAsAdded(_suggestedTasksPanel);
 
     _setSuggestedTasksPanel(newExtractedTasks);
     if (activeSessionId) {
       updateActiveSessionSuggestions(newExtractedTasks);
     }
-    toast({ title: "Tasks Assigned", description: `${_selectedTaskIds.size} task branch(es) assigned to ${person.name}.` });
+    _setSelectedTaskIds(new Set());
+    
+    toast({ title: "Tasks Assigned & Added", description: `${tasksMarked} tasks assigned to ${person.name} and added to "${projectName}".` });
     setIsAssignPersonDialogOpen(false);
   };
 

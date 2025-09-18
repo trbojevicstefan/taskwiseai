@@ -1,10 +1,9 @@
-
 // src/contexts/TaskContext.tsx
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
 import type { Task, Project } from '@/types/project'; // Use a single import
-import { useAuth } from '@/contexts/AuthContext';
+import { useAuth, type AppUser } from '@/contexts/AuthContext';
 import { useToast } from "@/hooks/use-toast";
 import {
   addTaskToFirestore,
@@ -29,7 +28,7 @@ interface TaskContextType {
   deleteProject: (projectId: string) => Promise<void>;
   isLoadingTasks: boolean;
   isLoadingProjects: boolean;
-  addHierarchicalTasksToBoard: (tasks: DisplayTask[], projectId: string) => Promise<string[] | undefined>;
+  addHierarchicalTasksToBoard: (tasks: DisplayTask[], projectId: string, assignee?: Partial<AppUser> | null) => Promise<string[] | undefined>;
 }
 
 const TaskContext = createContext<TaskContextType | undefined>(undefined);
@@ -169,7 +168,8 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
 
   const addHierarchicalTasksToBoard = useCallback(async (
     tasksToAdd: DisplayTask[],
-    projectId: string
+    projectId: string,
+    assignee?: Partial<AppUser> | null
   ): Promise<string[] | undefined> => {
     if (!user) {
         toast({ title: "Authentication Error", description: "You must be logged in.", variant: "destructive" });
@@ -191,12 +191,14 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
             parentId: parentFirestoreId,
             order: 0, 
             subtaskCount: task.subtasks?.length || 0,
+            assignee: task.assignee || assignee || undefined, // Prioritize task's own assignee
         };
         const firestoreId = await addTaskToFirestore(user.uid, newTask);
         addedTaskIds.push(firestoreId);
 
         if (task.subtasks) {
             for (const subtask of task.subtasks) {
+                // Pass down the top-level assignee unless the subtask has its own
                 await addTaskRecursive(subtask, firestoreId);
             }
         }
@@ -207,7 +209,6 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
         for (const rootTask of tasksToAdd) {
             await addTaskRecursive(rootTask, null);
         }
-        toast({ title: "Tasks Added", description: `Successfully added ${tasksToAdd.length} task trees to the project.` });
         return addedTaskIds;
     } catch (error) {
         console.error("Error adding hierarchical tasks:", error);
