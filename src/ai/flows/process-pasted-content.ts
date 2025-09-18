@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -91,7 +92,7 @@ const getStyleInstructions = (style: StyleOption) => {
             Your goal is to parse a meeting transcript to identify attendees, extract their details, and assign action items (tasks) to them.
 
             Instructions:
-            1.  **Identify All People**: First, read through the transcript and identify every unique person mentioned by name (e.g., Mark, Sam, Desiree). For each person, create an object for the 'people' array with their 'name', and if available, their 'email' and 'title'.
+            1.  **Identify All People**: First, read through the transcript and identify every unique person mentioned by name (e.g., Mark, Sam, Desiree). For each person, create an object for the 'people' array with their 'name', and if available, their 'email' and 'title'. If no people are mentioned by name, return an empty 'people' array.
             2.  **Create Person-Tasks**: Create a top-level task where the 'title' is the name of each person identified. These names MUST EXACTLY MATCH the names in the 'people' array. If no people are mentioned, you can create tasks under a single "General Tasks" topic.
             3.  **Assign Action Items**: Read through the transcript again and identify all action items. Place each action item as a sub-task under the person it was assigned to.
             4.  **Create a "General Tasks" Category**: Create one additional top-level task with the title "General Tasks".
@@ -235,3 +236,4 @@ const processPastedContentFlow = ai.defineFlow(
         return output;
     }
 );
+
