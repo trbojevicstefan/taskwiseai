@@ -5,7 +5,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { User, Info, Mail, Phone, Loader2, Briefcase, Save, MessageSquare, Bot, FileText, Slack, Edit3 } from 'lucide-react';
+import { User, Info, Mail, Phone, Loader2, Briefcase, Save, MessageSquare, Bot, FileText, Slack, Edit3, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getPersonDetails, getTasksForPerson, onTasksForPersonSnapshot, updatePersonInFirestore } from '@/lib/firebase/firestore';
 import type { Person, PersonWithTaskCount } from '@/types/person';
@@ -18,6 +18,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { cn } from '@/lib/utils';
+import { motion } from 'framer-motion';
+
 
 interface PersonDetailPageContentProps {
   personId: string;
@@ -39,26 +41,28 @@ const DetailField = ({ icon: Icon, label, value, placeholder, onChange, onSave, 
     isEditing: boolean;
     onEditToggle: () => void;
 }) => (
-    <div className="animated-gradient-border-wrapper">
-        <div className="p-4 rounded-md bg-background/40">
+    <div className="animated-gradient-border-wrapper rounded-lg">
+        <div className="p-4 rounded-lg bg-background/40">
             <div className="flex items-center justify-between mb-1">
                 <Label htmlFor={`person-${label.toLowerCase()}`} className="flex items-center text-sm font-medium text-muted-foreground group-hover/field:text-primary transition-colors">
                     <Icon className="mr-2 h-4 w-4 transition-transform group-hover/field:scale-110" />
                     {label}
                 </Label>
-                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onEditToggle}>
-                    <Edit3 className="h-3 w-3" />
-                </Button>
+                {!isEditing && (
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onEditToggle}>
+                        <Edit3 className="h-4 w-4" />
+                    </Button>
+                )}
             </div>
             {isEditing ? (
                  <div className="flex items-center gap-2">
-                    <Input id={`person-${label.toLowerCase()}`} value={value} onChange={onChange} placeholder={placeholder} disabled={isSaving} onKeyDown={(e) => e.key === 'Enter' && onSave()} />
-                    <Button size="sm" onClick={onSave} disabled={isSaving}>
+                    <Input id={`person-${label.toLowerCase()}`} value={value} onChange={onChange} placeholder={placeholder} disabled={isSaving} onKeyDown={(e) => e.key === 'Enter' && onSave()} autoFocus />
+                    <Button size="sm" onClick={onSave} disabled={isSaving} className="w-24">
                         {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
                     </Button>
                 </div>
             ) : (
-                <p className="text-base font-medium min-h-[40px] flex items-center">{value || <span className="text-muted-foreground italic">{placeholder}</span>}</p>
+                <p className="text-base font-medium min-h-[40px] flex items-center px-3">{value || <span className="text-muted-foreground italic">{placeholder}</span>}</p>
             )}
         </div>
     </div>
@@ -129,14 +133,32 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
   }
 
   const handleSaveChanges = async (fieldToSave: keyof Person) => {
-    if (!user || !person || !hasChanges) return;
+    if (!user || !person) return;
+    const currentValue = person[fieldToSave as keyof Person];
+    const newValue = editablePerson[fieldToSave];
+
+    if (JSON.stringify(currentValue) === JSON.stringify(newValue)) {
+        setEditingField(null);
+        return;
+    }
+    
     setIsSaving(true);
     try {
         await updatePersonInFirestore(user.uid, person.id, { [fieldToSave]: editablePerson[fieldToSave] });
         const updatedPersonDetails = await getPersonDetails(user.uid, person.id);
         setPerson(updatedPersonDetails);
         setEditablePerson(updatedPersonDetails || {});
-        toast({ title: "Profile Updated", description: `${person.name}'s profile has been saved.`});
+        
+        toast({
+          title: (
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-green-500" />
+              <span className="font-semibold">Profile Updated</span>
+            </div>
+          ),
+          description: `${person.name}'s profile has been successfully saved.`,
+        });
+
         setEditingField(null);
     } catch (error) {
         console.error("Error updating person profile:", error);
@@ -168,7 +190,7 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+        <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5 }} className="flex items-center gap-4">
             <Avatar className="w-20 h-20 border-4 border-primary/20">
                 <AvatarImage src={editablePerson.avatarUrl || `https://api.dicebear.com/8.x/initials/svg?seed=${editablePerson.name}`} alt={editablePerson.name} />
                 <AvatarFallback className="text-3xl">{getInitials(editablePerson.name)}</AvatarFallback>
@@ -177,7 +199,7 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
                  <h1 className="text-4xl font-bold font-headline">{person.name}</h1>
                  <p className="text-muted-foreground text-lg">{person.title || "No title specified"}</p>
             </div>
-        </div>
+        </motion.div>
       </div>
     
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -221,53 +243,51 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
                 <CardTitle className="flex items-center gap-2"><Bot className="text-primary"/> Integration Aliases</CardTitle>
                 <CardDescription>Add nicknames or IDs from other platforms to improve future fuzzy matching when extracting people from transcripts.</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <DetailField 
-                        icon={Slack}
-                        label="Slack Member ID"
-                        value={editablePerson.slackId || ''}
-                        placeholder="e.g. U02ABC123"
-                        onChange={(e) => handleInputChange('slackId', e.target.value)}
-                        onSave={() => handleSaveChanges('slackId')}
-                        isSaving={isSaving && editingField === 'slackId'}
-                        isEditing={editingField === 'slackId'}
-                        onEditToggle={() => setEditingField(editingField === 'slackId' ? null : 'slackId')}
-                    />
-                     <DetailField 
-                        icon={Bot}
-                        label="Fireflies.ai Nickname"
-                        value={editablePerson.firefliesId || ''}
-                        placeholder="e.g. 'Stefan'"
-                        onChange={(e) => handleInputChange('firefliesId', e.target.value)}
-                        onSave={() => handleSaveChanges('firefliesId')}
-                        isSaving={isSaving && editingField === 'firefliesId'}
-                        isEditing={editingField === 'firefliesId'}
-                        onEditToggle={() => setEditingField(editingField === 'firefliesId' ? null : 'firefliesId')}
-                    />
-                     <DetailField 
-                        icon={FileText}
-                        label="PhantomBuster ID"
-                        value={editablePerson.phantomBusterId || ''}
-                        placeholder="e.g. 123456789"
-                        onChange={(e) => handleInputChange('phantomBusterId', e.target.value)}
-                        onSave={() => handleSaveChanges('phantomBusterId')}
-                        isSaving={isSaving && editingField === 'phantomBusterId'}
-                        isEditing={editingField === 'phantomBusterId'}
-                        onEditToggle={() => setEditingField(editingField === 'phantomBusterId' ? null : 'phantomBusterId')}
-                    />
-                    <DetailField 
-                        icon={MessageSquare}
-                        label="Other Aliases"
-                        value={(editablePerson.aliases || []).join(', ')}
-                        placeholder="e.g. Stef, Steve, The Boss"
-                        onChange={handleAliasChange}
-                        onSave={() => handleSaveChanges('aliases')}
-                        isSaving={isSaving && editingField === 'aliases'}
-                        isEditing={editingField === 'aliases'}
-                        onEditToggle={() => setEditingField(editingField === 'aliases' ? null : 'aliases')}
-                    />
-                </div>
+            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <DetailField 
+                    icon={Slack}
+                    label="Slack Member ID"
+                    value={editablePerson.slackId || ''}
+                    placeholder="e.g. U02ABC123"
+                    onChange={(e) => handleInputChange('slackId', e.target.value)}
+                    onSave={() => handleSaveChanges('slackId')}
+                    isSaving={isSaving && editingField === 'slackId'}
+                    isEditing={editingField === 'slackId'}
+                    onEditToggle={() => setEditingField(editingField === 'slackId' ? null : 'slackId')}
+                />
+                 <DetailField 
+                    icon={Bot}
+                    label="Fireflies.ai Nickname"
+                    value={editablePerson.firefliesId || ''}
+                    placeholder="e.g. 'Stefan'"
+                    onChange={(e) => handleInputChange('firefliesId', e.target.value)}
+                    onSave={() => handleSaveChanges('firefliesId')}
+                    isSaving={isSaving && editingField === 'firefliesId'}
+                    isEditing={editingField === 'firefliesId'}
+                    onEditToggle={() => setEditingField(editingField === 'firefliesId' ? null : 'firefliesId')}
+                />
+                 <DetailField 
+                    icon={FileText}
+                    label="PhantomBuster ID"
+                    value={editablePerson.phantomBusterId || ''}
+                    placeholder="e.g. 123456789"
+                    onChange={(e) => handleInputChange('phantomBusterId', e.target.value)}
+                    onSave={() => handleSaveChanges('phantomBusterId')}
+                    isSaving={isSaving && editingField === 'phantomBusterId'}
+                    isEditing={editingField === 'phantomBusterId'}
+                    onEditToggle={() => setEditingField(editingField === 'phantomBusterId' ? null : 'phantomBusterId')}
+                />
+                <DetailField 
+                    icon={MessageSquare}
+                    label="Other Aliases"
+                    value={(editablePerson.aliases || []).join(', ')}
+                    placeholder="e.g. Stef, Steve, The Boss"
+                    onChange={handleAliasChange}
+                    onSave={() => handleSaveChanges('aliases')}
+                    isSaving={isSaving && editingField === 'aliases'}
+                    isEditing={editingField === 'aliases'}
+                    onEditToggle={() => setEditingField(editingField === 'aliases' ? null : 'aliases')}
+                />
             </CardContent>
         </Card>
       
