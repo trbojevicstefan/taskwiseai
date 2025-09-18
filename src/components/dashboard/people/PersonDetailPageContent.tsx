@@ -189,22 +189,46 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
 
   return (
     <div className="space-y-8">
-        <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.1 }} className="flex justify-between items-start">
-            <div className="flex items-center gap-4">
-                <div className="relative">
-                    <Avatar className="w-20 h-20 border-4 border-card">
+        <motion.div 
+            initial={{ opacity: 0, y: -20 }} 
+            animate={{ opacity: 1, y: 0 }} 
+            transition={{ duration: 0.5, delay: 0.1 }} 
+            className="flex justify-between items-center"
+        >
+            <div className="flex items-center gap-6">
+                <div className="relative group flex-shrink-0">
+                    <Avatar className="w-24 h-24 border-4 border-card shadow-lg">
                         <AvatarImage src={editablePerson.avatarUrl || `https://api.dicebear.com/8.x/initials/svg?seed=${editablePerson.name}`} alt={editablePerson.name} />
-                        <AvatarFallback className="text-3xl">{getInitials(editablePerson.name)}</AvatarFallback>
+                        <AvatarFallback className="text-4xl">{getInitials(editablePerson.name)}</AvatarFallback>
                     </Avatar>
-                     <div className="absolute -inset-1 rounded-full bg-gradient-to-r from-orange-400 via-red-500 to-yellow-400 -z-10 blur opacity-75 group-hover:opacity-100 transition duration-1000 group-hover:duration-200 animate-tilt"></div>
+                     <div className="absolute -inset-1.5 rounded-full bg-gradient-to-r from-orange-400 via-red-500 to-yellow-400 -z-10 blur opacity-75 group-hover:opacity-100 transition duration-1000 group-hover:duration-200 animate-tilt"></div>
                 </div>
-                <div>
-                     <h1 className="text-4xl font-bold font-headline text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-red-500 to-yellow-400">{person.name}</h1>
-                     <p className="text-muted-foreground text-lg">{person.title || "No title specified"}</p>
+                <div className="flex-grow">
+                     {isEditing ? (
+                        <div className="space-y-2">
+                           <Input 
+                                value={editablePerson.name || ''} 
+                                onChange={(e) => handleInputChange('name', e.target.value)} 
+                                placeholder="Person's Name" 
+                                className="text-4xl font-bold font-headline h-auto p-0 border-0 bg-transparent focus-visible:ring-0"
+                            />
+                            <Input 
+                                value={editablePerson.title || ''} 
+                                onChange={(e) => handleInputChange('title', e.target.value)} 
+                                placeholder="Job Title or Role"
+                                className="text-lg bg-transparent border-0 p-0 h-auto focus-visible:ring-0 text-muted-foreground"
+                             />
+                        </div>
+                     ) : (
+                        <div>
+                            <h1 className="text-4xl font-bold font-headline text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-red-500 to-yellow-400">{person.name}</h1>
+                            <p className="text-muted-foreground text-lg">{person.title || "No title specified"}</p>
+                        </div>
+                     )}
                 </div>
             </div>
-            <div className="flex items-center gap-2">
-                {isEditing && (
+            <div className="flex items-center gap-2 flex-shrink-0">
+                {isEditing ? (
                     <>
                         <Button variant="outline" onClick={() => { setIsEditing(false); setEditablePerson(person);}}>
                             <X className="mr-2 h-4 w-4"/> Cancel
@@ -214,8 +238,7 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
                             Save Changes
                         </Button>
                     </>
-                )}
-                {!isEditing && (
+                ) : (
                     <Button onClick={() => setIsEditing(true)}>
                         <Edit3 className="mr-2 h-4 w-4"/> Edit Profile
                     </Button>
@@ -224,17 +247,7 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
         </motion.div>
     
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.2 }} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            <DetailField
-                gradient
-                icon={User}
-                label="Name"
-                value={editablePerson.name || ''}
-                placeholder="Enter name"
-                isEditing={isEditing}
-                onChange={(e) => handleInputChange('name', e.target.value)}
-                className="lg:col-span-1"
-            />
-            <DetailField 
+             <DetailField 
                 icon={Mail}
                 label="Email"
                 value={editablePerson.email || ''}
@@ -242,57 +255,60 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
                 isEditing={isEditing}
                 onChange={(e) => handleInputChange('email', e.target.value)}
             />
-            <DetailField 
-                icon={Briefcase}
-                label="Title"
-                value={editablePerson.title || ''}
-                placeholder="Enter title"
-                isEditing={isEditing}
-                onChange={(e) => handleInputChange('title', e.target.value)}
-            />
         </motion.div>
-
+        
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.3 }}>
-            <Card className="bg-card/40 border border-border/30">
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><Bot className="text-primary"/> Integration Aliases</CardTitle>
-                    <CardDescription>Add nicknames or IDs from other platforms to improve future fuzzy matching when extracting people from transcripts.</CardDescription>
-                </CardHeader>
-                <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <DetailField 
-                        icon={Slack}
-                        label="Slack Member ID"
-                        value={editablePerson.slackId || ''}
-                        placeholder="e.g. U02ABC123"
-                        isEditing={isEditing}
-                        onChange={(e) => handleInputChange('slackId', e.target.value)}
-                    />
-                     <DetailField 
-                        icon={Bot}
-                        label="Fireflies.ai Nickname"
-                        value={editablePerson.firefliesId || ''}
-                        placeholder="e.g. 'Stefan'"
-                        isEditing={isEditing}
-                        onChange={(e) => handleInputChange('firefliesId', e.target.value)}
-                    />
-                     <DetailField 
-                        icon={FileText}
-                        label="PhantomBuster ID"
-                        value={editablePerson.phantomBusterId || ''}
-                        placeholder="e.g. 123456789"
-                        isEditing={isEditing}
-                        onChange={(e) => handleInputChange('phantomBusterId', e.target.value)}
-                    />
-                    <DetailField 
-                        icon={MessageSquare}
-                        label="Other Aliases"
-                        value={(editablePerson.aliases || []).join(', ')}
-                        placeholder="e.g. Stef, Steve, The Boss"
-                        isEditing={isEditing}
-                        onChange={handleAliasChange}
-                    />
-                </CardContent>
-            </Card>
+           <Accordion type="single" collapsible defaultValue="aliases" className="w-full">
+              <AccordionItem value="aliases" className="border-none">
+                  <Card className="bg-card/40 border border-border/30">
+                      <AccordionTrigger className="p-0 hover:no-underline">
+                          <CardHeader className="flex flex-row justify-between items-center w-full">
+                               <div className="text-left">
+                                  <CardTitle className="flex items-center gap-2"><Bot className="text-primary"/> Integration Aliases</CardTitle>
+                                  <CardDescription>Improve future AI matching by adding nicknames or IDs from other platforms.</CardDescription>
+                               </div>
+                               {/* The trigger's chevron is here by default */}
+                          </CardHeader>
+                      </AccordionTrigger>
+                      <AccordionContent>
+                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-0">
+                            <DetailField 
+                                icon={Slack}
+                                label="Slack Member ID"
+                                value={editablePerson.slackId || ''}
+                                placeholder="e.g. U02ABC123"
+                                isEditing={isEditing}
+                                onChange={(e) => handleInputChange('slackId', e.target.value)}
+                            />
+                             <DetailField 
+                                icon={Bot}
+                                label="Fireflies.ai Nickname"
+                                value={editablePerson.firefliesId || ''}
+                                placeholder="e.g. 'Stefan'"
+                                isEditing={isEditing}
+                                onChange={(e) => handleInputChange('firefliesId', e.target.value)}
+                            />
+                             <DetailField 
+                                icon={FileText}
+                                label="PhantomBuster ID"
+                                value={editablePerson.phantomBusterId || ''}
+                                placeholder="e.g. 123456789"
+                                isEditing={isEditing}
+                                onChange={(e) => handleInputChange('phantomBusterId', e.target.value)}
+                            />
+                            <DetailField 
+                                icon={MessageSquare}
+                                label="Other Aliases"
+                                value={(editablePerson.aliases || []).join(', ')}
+                                placeholder="e.g. Stef, Steve, The Boss"
+                                isEditing={isEditing}
+                                onChange={handleAliasChange}
+                            />
+                        </CardContent>
+                      </AccordionContent>
+                  </Card>
+              </AccordionItem>
+           </Accordion>
         </motion.div>
       
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.4 }}>
