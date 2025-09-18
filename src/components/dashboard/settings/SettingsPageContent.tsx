@@ -251,7 +251,7 @@ export default function SettingsPageContent() {
                         </div>
                         <div>
                           <Label htmlFor="email">Email Address</Label>
-                          <Input id="email" type="email" defaultValue={user?.email || ''} disabled className="mt-1 bg-muted/50 cursor-not-allowed" />
+                          <Input id="email" type="email" defaultValue={user?.email || ''} disabled className="mt-1 bg-muted/50 cursor-not-allowed border-muted/50" />
                         </div>
                       </div>
                       <div className="space-y-4 pt-4 border-t">
@@ -364,7 +364,7 @@ export default function SettingsPageContent() {
                       </div>
                       <div className="space-y-3">
                           <h4 className="font-medium">Current Members</h4>
-                          <div className="flex items-center justify-between p-3 rounded-md border">
+                          <div className="flex items-center justify-between p-3 rounded-md border bg-input-bg">
                               <div className="flex items-center gap-3">
                                  <Avatar className="h-8 w-8">
                                    <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || "User"} data-ai-hint="profile user"/>
