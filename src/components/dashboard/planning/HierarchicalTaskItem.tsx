@@ -6,7 +6,7 @@ import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { ChevronDown, ChevronRight, Brain, Edit3, MoreVertical, Loader2, Trash2, Zap as SimplifyIcon } from 'lucide-react';
+import { ChevronDown, ChevronRight, Brain, Edit3, MoreVertical, Loader2, Trash2, Zap as SimplifyIcon, UserPlus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
@@ -15,6 +15,14 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+
+
+const getInitials = (name: string | null | undefined) => {
+    if (!name) return 'U';
+    return name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
+};
+
 
 interface HierarchicalTaskItemProps {
   task: DisplayTask;
@@ -28,6 +36,7 @@ interface HierarchicalTaskItemProps {
   onViewDetails: (task: DisplayTask) => void;
   onDeleteTask: (task: DisplayTask) => void;
   onSimplifyTask: (task: DisplayTask) => void;
+  onAssignPerson: (task: DisplayTask) => void;
   getCheckboxState: (task: DisplayTask, currentSelectedIds: Set<string>, allDisplayTasks: DisplayTask[]) => 'checked' | 'unchecked' | 'indeterminate';
   isProcessingSubtasksGlobal: boolean; 
   taskForSubtaskGenerationId: string | null; 
@@ -45,6 +54,7 @@ const HierarchicalTaskItem: React.FC<HierarchicalTaskItemProps> = ({
   onViewDetails,
   onDeleteTask,
   onSimplifyTask,
+  onAssignPerson,
   getCheckboxState,
   isProcessingSubtasksGlobal,
   taskForSubtaskGenerationId,
@@ -78,6 +88,15 @@ const HierarchicalTaskItem: React.FC<HierarchicalTaskItemProps> = ({
           {task.title}
         </span>
         
+        {task.assignee?.name && (
+            <div className="flex items-center gap-2 ml-2">
+                <Avatar className="h-5 w-5">
+                    <AvatarImage src={`https://api.dicebear.com/8.x/initials/svg?seed=${task.assignee.name}`} alt={task.assignee.name} />
+                    <AvatarFallback className="text-xs">{getInitials(task.assignee.name)}</AvatarFallback>
+                </Avatar>
+            </div>
+        )}
+        
         <Badge
             variant={task.priority === 'high' ? 'destructive' : task.priority === 'medium' ? 'secondary' : 'outline'}
             className="ml-2 capitalize text-xs px-1.5 py-0.5 shrink-0"
@@ -96,6 +115,11 @@ const HierarchicalTaskItem: React.FC<HierarchicalTaskItemProps> = ({
               <Edit3 className="mr-2 h-4 w-4" />
               View/Edit Details
             </DropdownMenuItem>
+             <DropdownMenuItem onClick={() => onAssignPerson(task)} disabled={isProcessingSubtasksGlobal}>
+              <UserPlus className="mr-2 h-4 w-4" />
+              Assign to Person
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => onBreakDown(task)} disabled={isProcessingSubtasksGlobal || isCurrentlyBeingProcessed}>
               <Brain className="mr-2 h-4 w-4" />
               Break down with AI
@@ -137,6 +161,7 @@ const HierarchicalTaskItem: React.FC<HierarchicalTaskItemProps> = ({
               onViewDetails={onViewDetails}
               onDeleteTask={onDeleteTask}
               onSimplifyTask={onSimplifyTask}
+              onAssignPerson={onAssignPerson}
               getCheckboxState={getCheckboxState}
               isProcessingSubtasksGlobal={isProcessingSubtasksGlobal}
               taskForSubtaskGenerationId={taskForSubtaskGenerationId}

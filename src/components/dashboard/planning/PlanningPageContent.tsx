@@ -5,7 +5,7 @@ import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input'; // Added for title editing
-import { Loader2, Sparkles, Brain, ListTree, Share2, PlusCircle, Settings, Edit2, AlertTriangle, X, CalendarDays, Zap as SimplifyIcon, Copy, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, Users, Code, Bot } from 'lucide-react';
+import { Loader2, Sparkles, Brain, ListTree, Share2, PlusCircle, Settings, Edit2, AlertTriangle, X, CalendarDays, Zap as SimplifyIcon, Copy, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, Users, Code, Bot, UserPlus } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { extractTasksFromChat, type ExtractTasksFromChatInput, type ExtractTasksFromChatOutput } from '@/ai/flows/extract-tasks';
 import { generateResearchBrief, type GenerateResearchBriefInput, type GenerateResearchBriefOutput } from '@/ai/flows/generate-research-brief-flow';
@@ -21,10 +21,12 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import MindMapDisplay from './MindMapDisplay';
 import { useAuth } from '@/contexts/AuthContext';
-import { sanitizeTaskForFirestore as sanitizeTaskForFirestoreUtil } from '@/lib/firebase/firestore';
+import { sanitizeTaskForFirestore as sanitizeTaskForFirestoreUtil, onPeopleSnapshot, addPerson } from '@/lib/firebase/firestore';
 import HierarchicalTaskItem from './HierarchicalTaskItem';
 import TaskDetailDialog from './TaskDetailDialog';
 import SetDueDateDialog from './SetDueDateDialog';
+import AssignPersonDialog from './AssignPersonDialog';
+import type { Person } from '@/types/person';
 import { formatTasksToText, exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF } from '@/lib/exportUtils';
 import {
   ResizablePanelGroup,
@@ -82,6 +84,7 @@ const sanitizeTaskForInternalState = (task: any): DisplayTask => {
     dueAt: task.dueAt === undefined ? null : task.dueAt,
     researchBrief: task.researchBrief === undefined ? null : task.researchBrief,
     aiAssistanceText: task.aiAssistanceText === undefined ? null : task.aiAssistanceText,
+    assignee: task.assignee === undefined ? null : task.assignee,
     subtasks: task.subtasks ? task.subtasks.map((st: any) => sanitizeTaskForInternalState(st)) : null,
     addedToProjectId: task.addedToProjectId === undefined ? null : task.addedToProjectId,
     addedToProjectName: task.addedToProjectName === undefined ? null : task.addedToProjectName,
@@ -218,8 +221,24 @@ export default function PlanningPageContent() {
   const [editedPastedContent, setEditedPastedContent] = useState("");
   const [isEditingPastedContent, setIsEditingPastedContent] = useState(false);
 
+  const [isAssignPersonDialogOpen, setIsAssignPersonDialogOpen] = useState(false);
+  const [taskToAssign, setTaskToAssign] = useState<DisplayTask | null>(null);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [isLoadingPeople, setIsLoadingPeople] = useState(true);
+
 
   const stableGetActivePlanningSession = useCallback(getActivePlanningSession, [getActivePlanningSession]);
+
+  useEffect(() => {
+    if (user?.uid) {
+      setIsLoadingPeople(true);
+      const unsubscribe = onPeopleSnapshot(user.uid, (loadedPeople) => {
+        setPeople(loadedPeople);
+        setIsLoadingPeople(false);
+      });
+      return () => unsubscribe();
+    }
+  }, [user]);
 
   useEffect(() => {
     const activeSession = stableGetActivePlanningSession();
@@ -820,6 +839,64 @@ export default function PlanningPageContent() {
     toast({ title: "Content Updated", description: "The attached content has been saved."});
   };
   
+  const handleOpenAssignPersonDialog = (task: DisplayTask) => {
+    setTaskToAssign(task);
+    setIsAssignPersonDialogOpen(true);
+  };
+
+  const handleConfirmAssignPerson = (person: Person) => {
+    if (!taskToAssign || !user) return;
+    
+    const assigneeInfo = { uid: person.id, name: person.name, email: person.email };
+
+    const updateAssigneeRecursively = (nodes: DisplayTask[], targetTaskId: string): DisplayTask[] => {
+      return nodes.map(node => {
+        if (node.id === targetTaskId) {
+           const descendants = getTaskAndAllDescendantIds(node);
+           const updateDescendants = (tasks: DisplayTask[]): DisplayTask[] => {
+               return tasks.map(t => {
+                   if (descendants.has(t.id)) {
+                       return {...t, assignee: assigneeInfo};
+                   }
+                   if (t.subtasks) {
+                       return {...t, subtasks: updateDescendants(t.subtasks)}
+                   }
+                   return t;
+               })
+           }
+           return {...updateDescendants([node])[0]};
+        }
+        if (node.subtasks) {
+          return { ...node, subtasks: updateAssigneeRecursively(node.subtasks, targetTaskId) };
+        }
+        return node;
+      });
+    };
+
+    const newExtractedTasks = updateAssigneeRecursively(extractedTasks, taskToAssign.id);
+
+    setExtractedTasks(newExtractedTasks);
+    if(activePlanningSessionId) {
+        updateActivePlanningSession({ extractedTasks: newExtractedTasks.map(sanitizeTaskForFirestoreUtil) });
+    }
+    toast({ title: "Task Assigned", description: `"${taskToAssign.title}" and its subtasks assigned to ${person.name}.` });
+    setIsAssignPersonDialogOpen(false);
+    setTaskToAssign(null);
+  };
+  
+  const handleCreatePerson = async (name: string): Promise<string | undefined> => {
+      if (!user) return;
+      try {
+        const newPersonId = await addPerson(user.uid, { name }, activePlanningSessionId || 'planning-manual-add');
+        toast({ title: "Person Added", description: `${name} has been added to your people directory.` });
+        return newPersonId;
+      } catch(e) {
+          toast({ title: "Error", description: "Could not create new person.", variant: "destructive" });
+      }
+      return undefined;
+  };
+
+
   const renderFolderMenuItems = (
       folderList: (Folder & { children: Folder[] })[],
       currentLevel = 0,
@@ -828,14 +905,12 @@ export default function PlanningPageContent() {
       return folderList.map(folder => (
           <DropdownMenuSub key={folder.id}>
               <DropdownMenuSubTrigger disabled={currentLevel >= maxDepth}>
-                  <FolderIcon className="mr-2 h-4 w-4" />
-                  <span>{folder.name}</span>
+                  <FolderIcon className="mr-2 h-4 w-4" /><span>{folder.name}</span>
               </DropdownMenuSubTrigger>
               <DropdownMenuPortal>
                   <DropdownMenuSubContent>
                       <DropdownMenuItem onClick={() => handleMoveToFolder(folder.id)}>
-                          <FolderIcon className="mr-2 h-4 w-4" />
-                          <span>Move to "{folder.name}"</span>
+                          <FolderIcon className="mr-2 h-4 w-4" /><span>Move to "{folder.name}"</span>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       {folder.children && folder.children.length > 0 && renderFolderMenuItems(folder.children, currentLevel + 1, maxDepth)}
@@ -851,7 +926,6 @@ export default function PlanningPageContent() {
       folders.map(f => [f.id, { ...f, children: [] }])
     );
     const rootFolders: (Folder & { children: Folder[] })[] = [];
-
     folders.forEach(f => {
         const folderWithChildren = folderMap.get(f.id)!;
         if (f.parentId && folderMap.has(f.parentId)) {
@@ -1127,6 +1201,7 @@ export default function PlanningPageContent() {
                       onViewDetails={handleViewDetails}
                       onDeleteTask={openDeleteConfirmDialog}
                       onSimplifyTask={openSimplifyConfirmDialog}
+                      onAssignPerson={handleOpenAssignPersonDialog}
                       getCheckboxState={getTaskCheckboxState}
                       isProcessingSubtasksGlobal={isProcessingSubtasks || isProcessingSimplify}
                       taskForSubtaskGenerationId={taskForSubtaskGenerationId}
@@ -1211,6 +1286,16 @@ export default function PlanningPageContent() {
         isOpen={isSetDueDateDialogOpen}
         onClose={() => setIsSetDueDateDialogOpen(false)}
         onConfirm={handleConfirmSetDueDate}
+      />
+      
+      <AssignPersonDialog
+        isOpen={isAssignPersonDialogOpen}
+        onClose={() => setIsAssignPersonDialogOpen(false)}
+        people={people}
+        isLoadingPeople={isLoadingPeople}
+        onAssign={handleConfirmAssignPerson}
+        onCreatePerson={handleCreatePerson}
+        task={taskToAssign}
       />
 
       <Dialog open={isFullTextViewerOpen} onOpenChange={setIsFullTextViewerOpen}>

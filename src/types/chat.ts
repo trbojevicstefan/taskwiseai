@@ -1,4 +1,3 @@
-
 // src/types/chat.ts
 import type { AppUser } from '@/contexts/AuthContext';
 
