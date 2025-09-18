@@ -11,7 +11,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 import type { ExtractedTaskSchema } from '@/types/chat'; // Import the unified type
 import { styleOptions, type StyleOption } from '@/types/paste-options'; // Updated import
 
@@ -77,6 +77,17 @@ export async function processPastedContent(input: ProcessPastedContentInput): Pr
 // Generate the style-specific instructions for the prompt
 const getStyleInstructions = (style: StyleOption) => {
     switch (style) {
+        case 'meeting_transcript':
+            return `
+            Adopt the persona of an expert meeting summarizer and project manager.
+            Your goal is to parse a meeting transcript to identify attendees and assign action items (tasks) to them.
+            1.  Identify the people mentioned in the transcript.
+            2.  For each person who has been assigned a task or mentioned in relation to an action item, create a top-level task. The 'title' of this top-level task MUST be the person's name.
+            3.  Nest all action items for that person as sub-tasks under their name.
+            4.  If a task is mentioned but not assigned to anyone specific, create a top-level task with the title "General Tasks" or "Unassigned" and place it there.
+            5.  Ensure each sub-task is a clear, actionable item. Extract priority and due dates if mentioned.
+            The final output should be a list of people, each with their assigned tasks.
+            `;
         case 'vibe_coding':
             return `
             Adopt a 'Vibe Coding' persona. Your response should be casual, use developer slang, and maybe some emojis.

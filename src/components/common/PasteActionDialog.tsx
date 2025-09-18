@@ -13,7 +13,7 @@ import type { StyleOption } from '@/types/paste-options'; // Corrected import
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Loader2, MessageSquare, Brain, Search, LayoutTemplate, Bot, Code, Sparkles, ChevronLeft } from 'lucide-react';
+import { Loader2, MessageSquare, Brain, Search, LayoutTemplate, Bot, Code, Sparkles, ChevronLeft, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ExtractedTaskSchema } from '@/types/chat';
 
@@ -26,6 +26,7 @@ const destinationOptions = [
 ];
 
 const styleOptions = [
+    { id: 'meeting_transcript', label: 'Meeting Transcript', icon: Users, description: 'Assign tasks to people' },
     { id: 'general', label: 'General', icon: Sparkles, description: 'Professional & clear tasks' },
     { id: 'vibe_coding', label: 'Vibe Coding', icon: Code, description: 'Casual, dev-focused slang' },
     { id: 'ai', label: 'AI Persona', icon: Bot, description: 'Emulate a specific AI model' },
@@ -71,7 +72,7 @@ const PasteActionDialog = () => {
         setStep(2);
     };
 
-    const handleStyleSelect = async (style: 'general' | 'vibe_coding' | 'ai') => {
+    const handleStyleSelect = async (style: 'general' | 'vibe_coding' | 'ai' | 'meeting_transcript') => {
         if (style === 'ai') {
             setStep(3); // Go to AI model selection
         } else {
@@ -170,7 +171,7 @@ const PasteActionDialog = () => {
                             <DialogTitle>Choose a Style</DialogTitle>
                             <DialogDescription>How should the AI break down the tasks?</DialogDescription>
                         </DialogHeader>
-                        <div className="grid grid-cols-3 gap-4 py-4">
+                        <div className="grid grid-cols-2 gap-4 py-4">
                              {styleOptions.map(opt => <OptionCard key={opt.id} option={opt as any} onSelect={handleStyleSelect} disabled={isProcessing} />)}
                         </div>
                     </>
@@ -194,7 +195,7 @@ const PasteActionDialog = () => {
 
     return (
         <Dialog open={isDialogOpen} onOpenChange={handleClose}>
-            <DialogContent className="sm:max-w-lg">
+            <DialogContent className="sm:max-w-xl">
                 <div className="relative">
                     {step > 1 && !isProcessing && (
                          <Button variant="ghost" size="icon" className="absolute top-0 left-0" onClick={handleBack}>
