@@ -1,4 +1,7 @@
-// src/components/dashboard/chat/ShareWizard.tsx
+// This component is no longer used by the primary sharing flow in ChatPageContent.
+// It is kept here for potential future use or for other parts of the application.
+// You can safely delete this file if it is not needed elsewhere.
+
 "use client";
 
 import React, { useState, useEffect } from 'react';

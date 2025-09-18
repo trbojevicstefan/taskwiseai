@@ -26,7 +26,7 @@ import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog';
-import ShareWizard from '@/components/dashboard/chat/ShareWizard';
+import QuickShare from '@/components/dashboard/chat/QuickShare';
 import PeopleDiscoveryDialog from '@/components/dashboard/people/PeopleDiscoveryDialog';
 import {
   Dialog,
@@ -417,7 +417,6 @@ export default function ChatPageContent() {
   
   const [animatedMessages, setAnimatedMessages] = useState<Set<string>>(new Set());
 
-  const [isShareWizardOpen, setIsShareWizardOpen] = useState(false);
   const [taskToShare, setTaskToShare] = useState<ExtractedTaskSchema | null>(null);
 
   const [isAssignPersonDialogOpen, setIsAssignPersonDialogOpen] = useState(false);
@@ -774,11 +773,12 @@ export default function ChatPageContent() {
         const sanitizedCurrentTasks = sanitizeTasksForAI(currentTasks);
         const extractInput: ExtractTasksFromChatInput = {
           message: fullMessageForAI,
+          isFirstMessage: getActiveSession()?.messages.length === 1, // It's the first if there's only the user message
           requestedDetailLevel: detailLevel,
           existingTasks: sanitizedCurrentTasks.length > 0 ? sanitizedCurrentTasks : undefined,
         };
 
-        const { tasks, chatResponseText, people: peopleFromAI } = await extractTasksFromChat(extractInput);
+        const { tasks, chatResponseText, sessionTitle, people: peopleFromAI } = await extractTasksFromChat(extractInput);
         
         aiChatResponseText = chatResponseText;
         if (!isRegeneration) {
@@ -810,6 +810,11 @@ export default function ChatPageContent() {
         _setSuggestedTasksPanel(extractedDisplayTasks);
         updateActiveSessionSuggestions(extractedDisplayTasks);
         _setSelectedTaskIds(new Set());
+        
+        if (sessionTitle && activeSessionId) {
+          updateSessionTitle(activeSessionId, sessionTitle);
+        }
+
 
         if (generationStyle === 'meeting_transcript' && peopleFromAI && peopleFromAI.length > 0) {
             setDiscoveredPeople(peopleFromAI);
@@ -1040,8 +1045,9 @@ export default function ChatPageContent() {
   };
 
   const handleShareTask = (task: ExtractedTaskSchema) => {
-    setTaskToShare(task);
-    setIsShareWizardOpen(true);
+    const selectedTask = findTaskById(_suggestedTasksPanel, task.id);
+    if (!selectedTask) return;
+    toast({ title: "Sharing Task", description: `Preparing to share "${selectedTask.title}"...` });
   };
 
 
@@ -1534,28 +1540,10 @@ export default function ChatPageContent() {
                                 </Badge>
                               </CardTitle>
                               <div className="flex items-center">
-                                 <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button variant="ghost" size="sm" className="h-7" >
-                                            <Share2 className="mr-2 h-4 w-4"/> Share
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                        <DropdownMenuItem onClick={() => console.log('Add to project clicked for:', task.id)}>
-                                            <Briefcase className="mr-2 h-4 w-4" />
-                                            <span>Add to Project</span>
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem onClick={() => handleShareTask(task)}>
-                                            <MessageSquareIcon className="mr-2 h-4 w-4" />
-                                            <span>Share via Slack/etc.</span>
-                                        </DropdownMenuItem>
-                                        <DropdownMenuSeparator />
-                                        <DropdownMenuItem onClick={() => handleExport('pdf')}>
-                                            <FileDown className="mr-2 h-4 w-4" />
-                                            <span>Export...</span>
-                                        </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                  </DropdownMenu>
+                                 <QuickShare
+                                      task={task}
+                                      onShare={(destination, task) => toast({ title: `Sharing task "${task.title}" to ${destination}...`})}
+                                  />
                               </div>
                           </div>
                       </CardHeader>
@@ -1621,11 +1609,6 @@ export default function ChatPageContent() {
           )}
         </DialogContent>
       </Dialog>
-      <ShareWizard 
-        isOpen={isShareWizardOpen}
-        onClose={() => setIsShareWizardOpen(false)}
-        task={taskToShare}
-      />
       <AssignPersonDialog
         isOpen={isAssignPersonDialogOpen}
         onClose={() => setIsAssignPersonDialogOpen(false)}
