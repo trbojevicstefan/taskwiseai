@@ -1,27 +1,44 @@
-// src/types/project.ts
-import type { AppUser } from '@/contexts/AuthContext';
+// src/components/dashboard/reports/ReportingPageContent.tsx
+"use client";
 
-export interface Project {
-  id: string; // Firestore document ID
-  name: string;
-  userId: string; // ID of the user who owns this project
-  createdAt: any; // Firestore Timestamp or number for client-side sorting
-  description?: string;
-  // Add other project-specific fields if needed, e.g., color, icon
+import { BarChart, Users } from 'lucide-react';
+import ReportCard from './ReportCard';
+
+export default function ReportingPageContent() {
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <BarChart className="h-8 w-8 text-primary" />
+        <div>
+          <h1 className="text-3xl font-bold font-headline">Reports</h1>
+          <p className="text-muted-foreground">
+            Visualize your productivity and track team performance.
+          </p>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <ReportCard
+          title="Tasks Completed This Week"
+          value="42"
+          change="+10%"
+          changeType="increase"
+        />
+        <ReportCard
+          title="Avg. Task Completion Time"
+          value="2.5 days"
+          change="-5%"
+          changeType="decrease"
+        />
+        <ReportCard
+          title="Overdue Tasks"
+          value="8"
+          change="+15%"
+          changeType="increase"
+        />
+        {/* Add more ReportCard components here as needed */}
+      </div>
+    </div>
+  );
 }
 
-export interface Task {
-  id: string;
-  title: string;
-  description?: string;
-  status: 'todo' | 'inprogress' | 'done' | 'recurring';
-  priority: 'high' | 'medium' | 'low';
-  dueAt?: string | Date | null;
-  assignee?: AppUser; 
-  aiSuggested?: boolean;
-  projectId: string; 
-  userId: string; // Ensure this is part of the base Task type
-  parentId?: string | null; 
-  order?: number;
-  subtaskCount?: number;
-}
+    

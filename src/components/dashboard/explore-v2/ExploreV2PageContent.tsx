@@ -1,4 +1,3 @@
-
 // src/components/dashboard/explore-v2/ExploreV2PageContent.tsx
 "use client";
 
@@ -131,7 +130,7 @@ export default function ExploreV2PageContent() {
         if (activeCanvasSessionId) {
             updateActiveCanvasSession({ inputText, nodes: allNodes });
         } else {
-            createNewCanvasSession(inputText, allNodes);
+            createNewCanvasSession(inputText, allNodes, result.sessionTitle);
         }
 
       } else {
@@ -202,7 +201,7 @@ export default function ExploreV2PageContent() {
         }
     });
    
-   const addedTaskIds = await addHierarchicalTasksToBoard(roots, project.id);
+   const addedTaskIds = await addHierarchicalTasksToBoard(roots, project.id, {});
    
    if (addedTaskIds && addedTaskIds.length > 0) {
      toast({ title: "Canvas Added to Project", description: `Canvas concepts added as tasks to project ${project.name}.` });
@@ -310,3 +309,5 @@ export default function ExploreV2PageContent() {
     </>
   );
 }
+
+    

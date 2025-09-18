@@ -1,27 +1,22 @@
-// src/types/project.ts
-import type { AppUser } from '@/contexts/AuthContext';
+// src/types/canvas.ts
 
-export interface Project {
-  id: string; // Firestore document ID
-  name: string;
-  userId: string; // ID of the user who owns this project
-  createdAt: any; // Firestore Timestamp or number for client-side sorting
-  description?: string;
-  // Add other project-specific fields if needed, e.g., color, icon
+export interface CanvasNode {
+    id: string | number;
+    title: string;
+    description?: string | null;
+    priority: 'high' | 'medium' | 'low';
+    position: { x: number; y: number };
+    parentId?: string | number | null;
 }
 
-export interface Task {
-  id: string;
-  title: string;
-  description?: string;
-  status: 'todo' | 'inprogress' | 'done' | 'recurring';
-  priority: 'high' | 'medium' | 'low';
-  dueAt?: string | Date | null;
-  assignee?: AppUser; 
-  aiSuggested?: boolean;
-  projectId: string; 
-  userId: string; // Ensure this is part of the base Task type
-  parentId?: string | null; 
-  order?: number;
-  subtaskCount?: number;
+export interface CanvasSession {
+    id: string;
+    userId: string;
+    title: string;
+    inputText: string;
+    nodes: CanvasNode[];
+    createdAt: any;
+    lastActivityAt: any;
 }
+
+    

@@ -1,27 +1,37 @@
-// src/types/project.ts
-import type { AppUser } from '@/contexts/AuthContext';
+// src/components/dashboard/reports/ReportCard.tsx
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ArrowUp, ArrowDown } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
-export interface Project {
-  id: string; // Firestore document ID
-  name: string;
-  userId: string; // ID of the user who owns this project
-  createdAt: any; // Firestore Timestamp or number for client-side sorting
-  description?: string;
-  // Add other project-specific fields if needed, e.g., color, icon
-}
-
-export interface Task {
-  id: string;
+interface ReportCardProps {
   title: string;
-  description?: string;
-  status: 'todo' | 'inprogress' | 'done' | 'recurring';
-  priority: 'high' | 'medium' | 'low';
-  dueAt?: string | Date | null;
-  assignee?: AppUser; 
-  aiSuggested?: boolean;
-  projectId: string; 
-  userId: string; // Ensure this is part of the base Task type
-  parentId?: string | null; 
-  order?: number;
-  subtaskCount?: number;
+  value: string;
+  change?: string;
+  changeType?: 'increase' | 'decrease';
 }
+
+export default function ReportCard({ title, value, change, changeType }: ReportCardProps) {
+  const isIncrease = changeType === 'increase';
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base font-medium text-muted-foreground">{title}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="text-3xl font-bold">{value}</div>
+        {change && (
+          <p className={cn(
+            "text-sm text-muted-foreground flex items-center mt-2",
+            isIncrease ? "text-destructive" : "text-green-500"
+          )}>
+            {isIncrease ? <ArrowUp className="h-4 w-4 mr-1" /> : <ArrowDown className="h-4 w-4 mr-1" />}
+            {change} from last week
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+    

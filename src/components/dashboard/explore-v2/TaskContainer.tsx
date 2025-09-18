@@ -1,27 +1,32 @@
-// src/types/project.ts
-import type { AppUser } from '@/contexts/AuthContext';
+// src/components/dashboard/explore-v2/TaskContainer.tsx
+import React from 'react';
+import { useDroppable } from '@dnd-kit/core';
+import { cn } from '@/lib/utils';
 
-export interface Project {
-  id: string; // Firestore document ID
-  name: string;
-  userId: string; // ID of the user who owns this project
-  createdAt: any; // Firestore Timestamp or number for client-side sorting
-  description?: string;
-  // Add other project-specific fields if needed, e.g., color, icon
+interface TaskContainerProps {
+  id: string | number;
+  children: React.ReactNode;
+  className?: string;
 }
 
-export interface Task {
-  id: string;
-  title: string;
-  description?: string;
-  status: 'todo' | 'inprogress' | 'done' | 'recurring';
-  priority: 'high' | 'medium' | 'low';
-  dueAt?: string | Date | null;
-  assignee?: AppUser; 
-  aiSuggested?: boolean;
-  projectId: string; 
-  userId: string; // Ensure this is part of the base Task type
-  parentId?: string | null; 
-  order?: number;
-  subtaskCount?: number;
-}
+export const TaskContainer: React.FC<TaskContainerProps> = ({ id, children, className }) => {
+  const { setNodeRef, isOver } = useDroppable({
+    id: id,
+    data: { type: 'container' },
+  });
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={cn(
+        "p-4 border rounded-lg transition-colors",
+        isOver ? "bg-primary/10 border-primary" : "bg-muted/20 border-border",
+        className
+      )}
+    >
+      {children}
+    </div>
+  );
+};
+
+    
