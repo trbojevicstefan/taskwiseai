@@ -25,4 +25,6 @@ export interface Task {
   parentId?: string | null; 
   order?: number;
   subtaskCount?: number;
+  sourceSessionId?: string | null; // New field
+  sourceSessionName?: string | null; // New field
 }

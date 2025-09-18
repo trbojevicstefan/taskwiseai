@@ -28,7 +28,7 @@ interface TaskContextType {
   deleteProject: (projectId: string) => Promise<void>;
   isLoadingTasks: boolean;
   isLoadingProjects: boolean;
-  addHierarchicalTasksToBoard: (tasks: DisplayTask[], projectId: string, assignee?: Partial<AppUser> | null) => Promise<string[] | undefined>;
+  addHierarchicalTasksToBoard: (tasks: DisplayTask[], projectId: string, options: { assignee?: Partial<AppUser> | null, sourceSessionId?: string, sourceSessionName?: string }) => Promise<string[] | undefined>;
 }
 
 const TaskContext = createContext<TaskContextType | undefined>(undefined);
@@ -169,23 +169,23 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
   const addHierarchicalTasksToBoard = useCallback(async (
     tasksToAdd: DisplayTask[],
     projectId: string,
-    assignee?: Partial<AppUser> | null
+    options: { assignee?: Partial<AppUser> | null, sourceSessionId?: string, sourceSessionName?: string }
   ): Promise<string[] | undefined> => {
     if (!user) {
         toast({ title: "Authentication Error", description: "You must be logged in.", variant: "destructive" });
         return;
     }
 
+    const { assignee, sourceSessionId, sourceSessionName } = options;
     const addedTaskIds: string[] = [];
 
     const addTaskRecursive = async (task: DisplayTask, parentFirestoreId: string | null): Promise<string> => {
-        // This is the fix: ensure the assignee object is clean for Firestore.
         const cleanAssignee = (rawAssignee: Partial<AppUser> | null | undefined): AppUser | undefined => {
             if (!rawAssignee) return undefined;
             return {
                 uid: rawAssignee.uid || '',
-                name: rawAssignee.displayName || null, // Use displayName as name
-                email: rawAssignee.email || null, // Ensure email is null, not undefined
+                name: rawAssignee.name || rawAssignee.displayName || null,
+                email: rawAssignee.email || null,
                 photoURL: rawAssignee.photoURL || null,
             };
         };
@@ -205,6 +205,8 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
             order: 0, 
             subtaskCount: task.subtasks?.length || 0,
             assignee: cleanAssignee(finalAssignee),
+            sourceSessionId: sourceSessionId || null,
+            sourceSessionName: sourceSessionName || null,
         };
         const firestoreId = await addTaskToFirestore(user.uid, newTask);
         addedTaskIds.push(firestoreId);

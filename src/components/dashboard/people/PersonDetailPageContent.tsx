@@ -5,7 +5,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { User, Info, Mail, Phone, Loader2, Briefcase, Save, MessageSquare, Bot, FileText, Slack } from 'lucide-react';
+import { User, Info, Mail, Phone, Loader2, Briefcase, Save, MessageSquare, Bot, FileText, Slack, Edit3 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getPersonDetails, getTasksForPerson, onTasksForPersonSnapshot, updatePersonInFirestore } from '@/lib/firebase/firestore';
 import type { Person, PersonWithTaskCount } from '@/types/person';
@@ -16,6 +16,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { cn } from '@/lib/utils';
 
 interface PersonDetailPageContentProps {
   personId: string;
@@ -26,6 +28,43 @@ const getInitials = (name: string | null | undefined) => {
     return name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
 };
 
+const DetailField = ({ icon: Icon, label, value, placeholder, onChange, onSave, isSaving, isEditing, onEditToggle }: {
+    icon: React.ElementType;
+    label: string;
+    value: string;
+    placeholder: string;
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+    onSave: () => void;
+    isSaving: boolean;
+    isEditing: boolean;
+    onEditToggle: () => void;
+}) => (
+    <div className="animated-gradient-border-wrapper">
+        <div className="p-4 rounded-md bg-background/40">
+            <div className="flex items-center justify-between mb-1">
+                <Label htmlFor={`person-${label.toLowerCase()}`} className="flex items-center text-sm font-medium text-muted-foreground group-hover/field:text-primary transition-colors">
+                    <Icon className="mr-2 h-4 w-4 transition-transform group-hover/field:scale-110" />
+                    {label}
+                </Label>
+                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={onEditToggle}>
+                    <Edit3 className="h-3 w-3" />
+                </Button>
+            </div>
+            {isEditing ? (
+                 <div className="flex items-center gap-2">
+                    <Input id={`person-${label.toLowerCase()}`} value={value} onChange={onChange} placeholder={placeholder} disabled={isSaving} onKeyDown={(e) => e.key === 'Enter' && onSave()} />
+                    <Button size="sm" onClick={onSave} disabled={isSaving}>
+                        {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
+                    </Button>
+                </div>
+            ) : (
+                <p className="text-base font-medium min-h-[40px] flex items-center">{value || <span className="text-muted-foreground italic">{placeholder}</span>}</p>
+            )}
+        </div>
+    </div>
+);
+
+
 export default function PersonDetailPageContent({ personId }: PersonDetailPageContentProps) {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -34,7 +73,20 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
   const [tasks, setTasks] = useState<Task[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  
+  const [editingField, setEditingField] = useState<string | null>(null);
+
+  const groupedTasks = useMemo(() => {
+    if (tasks.length === 0) return {};
+    return tasks.reduce((acc, task) => {
+      const groupName = task.sourceSessionName || "General Tasks";
+      if (!acc[groupName]) {
+        acc[groupName] = [];
+      }
+      acc[groupName].push(task);
+      return acc;
+    }, {} as Record<string, Task[]>);
+  }, [tasks]);
+
   const hasChanges = useMemo(() => {
     if (!person || Object.keys(editablePerson).length === 0) return false;
     for (const key in editablePerson) {
@@ -76,16 +128,16 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
       handleInputChange('aliases', aliases);
   }
 
-  const handleSaveChanges = async () => {
+  const handleSaveChanges = async (fieldToSave: keyof Person) => {
     if (!user || !person || !hasChanges) return;
     setIsSaving(true);
     try {
-        await updatePersonInFirestore(user.uid, person.id, editablePerson);
-        // Refetch the person to update the main state
+        await updatePersonInFirestore(user.uid, person.id, { [fieldToSave]: editablePerson[fieldToSave] });
         const updatedPersonDetails = await getPersonDetails(user.uid, person.id);
         setPerson(updatedPersonDetails);
         setEditablePerson(updatedPersonDetails || {});
         toast({ title: "Profile Updated", description: `${person.name}'s profile has been saved.`});
+        setEditingField(null);
     } catch (error) {
         console.error("Error updating person profile:", error);
         toast({ title: "Save Failed", description: "Could not save the changes.", variant: "destructive"});
@@ -114,107 +166,152 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
   }
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardContent className="p-6">
-            <div className="flex flex-col sm:flex-row items-center gap-6">
-                <Avatar className="w-24 h-24 border-4 border-primary/20">
-                    <AvatarImage src={editablePerson.avatarUrl || `https://api.dicebear.com/8.x/initials/svg?seed=${editablePerson.name}`} alt={editablePerson.name} />
-                    <AvatarFallback className="text-4xl">{getInitials(editablePerson.name)}</AvatarFallback>
-                </Avatar>
-                <div className="space-y-3 flex-1 w-full">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <Label htmlFor="person-name">Name</Label>
-                            <Input id="person-name" value={editablePerson.name || ''} onChange={(e) => handleInputChange('name', e.target.value)} />
-                        </div>
-                        <div>
-                            <Label htmlFor="person-title">Title</Label>
-                            <Input id="person-title" value={editablePerson.title || ''} onChange={(e) => handleInputChange('title', e.target.value)} placeholder="e.g. Project Manager" />
-                        </div>
-                         <div>
-                            <Label htmlFor="person-email">Email</Label>
-                            <Input id="person-email" type="email" value={editablePerson.email || ''} onChange={(e) => handleInputChange('email', e.target.value)} placeholder="person@example.com" />
-                        </div>
-                         <div>
-                            <Label htmlFor="person-avatar">Avatar URL</Label>
-                            <Input id="person-avatar" value={editablePerson.avatarUrl || ''} onChange={(e) => handleInputChange('avatarUrl', e.target.value)} placeholder="https://..." />
-                        </div>
-                    </div>
-                </div>
+    <div className="space-y-8">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+            <Avatar className="w-20 h-20 border-4 border-primary/20">
+                <AvatarImage src={editablePerson.avatarUrl || `https://api.dicebear.com/8.x/initials/svg?seed=${editablePerson.name}`} alt={editablePerson.name} />
+                <AvatarFallback className="text-3xl">{getInitials(editablePerson.name)}</AvatarFallback>
+            </Avatar>
+            <div>
+                 <h1 className="text-4xl font-bold font-headline">{person.name}</h1>
+                 <p className="text-muted-foreground text-lg">{person.title || "No title specified"}</p>
             </div>
-             {hasChanges && (
-                <div className="flex justify-end mt-4">
-                    <Button onClick={handleSaveChanges} disabled={isSaving}>
-                        {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                        Save Profile Changes
-                    </Button>
-                </div>
-            )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
+    
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <DetailField 
+            icon={User}
+            label="Name"
+            value={editablePerson.name || ''}
+            placeholder="Enter name"
+            onChange={(e) => handleInputChange('name', e.target.value)}
+            onSave={() => handleSaveChanges('name')}
+            isSaving={isSaving && editingField === 'name'}
+            isEditing={editingField === 'name'}
+            onEditToggle={() => setEditingField(editingField === 'name' ? null : 'name')}
+        />
+         <DetailField 
+            icon={Mail}
+            label="Email"
+            value={editablePerson.email || ''}
+            placeholder="Enter email"
+            onChange={(e) => handleInputChange('email', e.target.value)}
+            onSave={() => handleSaveChanges('email')}
+            isSaving={isSaving && editingField === 'email'}
+            isEditing={editingField === 'email'}
+            onEditToggle={() => setEditingField(editingField === 'email' ? null : 'email')}
+        />
+         <DetailField 
+            icon={Briefcase}
+            label="Title"
+            value={editablePerson.title || ''}
+            placeholder="Enter title"
+            onChange={(e) => handleInputChange('title', e.target.value)}
+            onSave={() => handleSaveChanges('title')}
+            isSaving={isSaving && editingField === 'title'}
+            isEditing={editingField === 'title'}
+            onEditToggle={() => setEditingField(editingField === 'title' ? null : 'title')}
+        />
+      </div>
 
        <Card>
             <CardHeader>
-                <CardTitle>Integration Aliases</CardTitle>
+                <CardTitle className="flex items-center gap-2"><Bot className="text-primary"/> Integration Aliases</CardTitle>
                 <CardDescription>Add nicknames or IDs from other platforms to improve future fuzzy matching when extracting people from transcripts.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <Label htmlFor="slack-id" className="flex items-center"><Slack className="mr-2 h-4 w-4" /> Slack Member ID</Label>
-                        <Input id="slack-id" value={editablePerson.slackId || ''} onChange={(e) => handleInputChange('slackId', e.target.value)} placeholder="e.g. U02ABC123" />
-                    </div>
-                     <div>
-                        <Label htmlFor="fireflies-id" className="flex items-center"><Bot className="mr-2 h-4 w-4" /> Fireflies.ai Nickname</Label>
-                        <Input id="fireflies-id" value={editablePerson.firefliesId || ''} onChange={(e) => handleInputChange('firefliesId', e.target.value)} placeholder="e.g. 'Stefan'" />
-                    </div>
-                     <div>
-                        <Label htmlFor="phantombuster-id" className="flex items-center"><FileText className="mr-2 h-4 w-4" /> PhantomBuster ID</Label>
-                        <Input id="phantombuster-id" value={editablePerson.phantomBusterId || ''} onChange={(e) => handleInputChange('phantomBusterId', e.target.value)} />
-                    </div>
-                    <div>
-                        <Label htmlFor="aliases" className="flex items-center"><MessageSquare className="mr-2 h-4 w-4" /> Other Aliases (comma-separated)</Label>
-                        <Input id="aliases" value={(editablePerson.aliases || []).join(', ')} onChange={handleAliasChange} placeholder="e.g. Stef, Steve, The Boss" />
-                    </div>
+                    <DetailField 
+                        icon={Slack}
+                        label="Slack Member ID"
+                        value={editablePerson.slackId || ''}
+                        placeholder="e.g. U02ABC123"
+                        onChange={(e) => handleInputChange('slackId', e.target.value)}
+                        onSave={() => handleSaveChanges('slackId')}
+                        isSaving={isSaving && editingField === 'slackId'}
+                        isEditing={editingField === 'slackId'}
+                        onEditToggle={() => setEditingField(editingField === 'slackId' ? null : 'slackId')}
+                    />
+                     <DetailField 
+                        icon={Bot}
+                        label="Fireflies.ai Nickname"
+                        value={editablePerson.firefliesId || ''}
+                        placeholder="e.g. 'Stefan'"
+                        onChange={(e) => handleInputChange('firefliesId', e.target.value)}
+                        onSave={() => handleSaveChanges('firefliesId')}
+                        isSaving={isSaving && editingField === 'firefliesId'}
+                        isEditing={editingField === 'firefliesId'}
+                        onEditToggle={() => setEditingField(editingField === 'firefliesId' ? null : 'firefliesId')}
+                    />
+                     <DetailField 
+                        icon={FileText}
+                        label="PhantomBuster ID"
+                        value={editablePerson.phantomBusterId || ''}
+                        placeholder="e.g. 123456789"
+                        onChange={(e) => handleInputChange('phantomBusterId', e.target.value)}
+                        onSave={() => handleSaveChanges('phantomBusterId')}
+                        isSaving={isSaving && editingField === 'phantomBusterId'}
+                        isEditing={editingField === 'phantomBusterId'}
+                        onEditToggle={() => setEditingField(editingField === 'phantomBusterId' ? null : 'phantomBusterId')}
+                    />
+                    <DetailField 
+                        icon={MessageSquare}
+                        label="Other Aliases"
+                        value={(editablePerson.aliases || []).join(', ')}
+                        placeholder="e.g. Stef, Steve, The Boss"
+                        onChange={handleAliasChange}
+                        onSave={() => handleSaveChanges('aliases')}
+                        isSaving={isSaving && editingField === 'aliases'}
+                        isEditing={editingField === 'aliases'}
+                        onEditToggle={() => setEditingField(editingField === 'aliases' ? null : 'aliases')}
+                    />
                 </div>
-                 {hasChanges && (
-                    <div className="flex justify-end pt-4 border-t">
-                        <Button onClick={handleSaveChanges} disabled={isSaving}>
-                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                            Save Aliases
-                        </Button>
-                    </div>
-                )}
             </CardContent>
         </Card>
       
       <Card>
         <CardHeader>
-          <CardTitle>Assigned Tasks ({tasks.length})</CardTitle>
-          <CardDescription>A complete history of all tasks assigned to {person.name} from any source.</CardDescription>
+          <CardTitle className="flex items-center gap-2"><Briefcase className="text-primary"/> Assigned Tasks ({tasks.length})</CardTitle>
+          <CardDescription>A complete history of all tasks assigned to {person.name}, grouped by their source session.</CardDescription>
         </CardHeader>
         <CardContent>
           {tasks.length > 0 ? (
-            <div className="space-y-3">
-              {tasks.map(task => (
-                <div key={task.id} className="p-3 rounded-md border bg-card hover:bg-muted/50 transition-colors">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <p className="font-semibold">{task.title}</p>
-                      {task.description && <p className="text-sm text-muted-foreground mt-1">{task.description}</p>}
+            <Accordion type="multiple" defaultValue={Object.keys(groupedTasks)} className="w-full">
+              {Object.entries(groupedTasks).map(([sessionName, sessionTasks]) => (
+                <AccordionItem value={sessionName} key={sessionName}>
+                  <AccordionTrigger className="hover:no-underline">
+                      <div className="flex items-center gap-3">
+                        <MessageSquare className="h-5 w-5 text-muted-foreground"/>
+                        <span className="font-semibold text-lg">{sessionName}</span>
+                        <Badge variant="secondary">{sessionTasks.length}</Badge>
+                      </div>
+                  </AccordionTrigger>
+                  <AccordionContent>
+                     <div className="space-y-3 pl-6 border-l-2 border-primary/20 ml-2">
+                        {sessionTasks.map(task => (
+                           <div key={task.id} className="p-3 rounded-md border bg-background hover:bg-muted/50 transition-colors">
+                            <div className="flex justify-between items-start">
+                                <div>
+                                <p className="font-semibold">{task.title}</p>
+                                {task.description && <p className="text-sm text-muted-foreground mt-1">{task.description}</p>}
+                                </div>
+                                <div className="text-right text-sm flex-shrink-0 ml-4">
+                                <Badge variant={
+                                    task.status === 'done' ? 'default' : 
+                                    task.status === 'inprogress' ? 'secondary' : 'outline'
+                                } className={cn("capitalize", task.status === 'done' && 'bg-green-600')}>{task.status}</Badge>
+                                <p className="text-xs text-muted-foreground mt-1">{task.dueAt ? format(new Date(task.dueAt as string), 'MMM d, yyyy') : 'No due date'}</p>
+                                </div>
+                            </div>
+                            </div>
+                        ))}
                     </div>
-                    <div className="text-right text-sm">
-                      <Badge variant={
-                          task.status === 'done' ? 'default' : 
-                          task.status === 'inprogress' ? 'secondary' : 'outline'
-                      } className="capitalize">{task.status}</Badge>
-                      <p className="text-xs text-muted-foreground mt-1">{task.dueAt ? format(new Date(task.dueAt as string), 'MMM d, yyyy') : 'No due date'}</p>
-                    </div>
-                  </div>
-                </div>
+                  </AccordionContent>
+                </AccordionItem>
               ))}
-            </div>
+            </Accordion>
           ) : (
              <div className="text-center py-12 text-muted-foreground">
                 <p>No tasks have been assigned to {person.name} yet.</p>

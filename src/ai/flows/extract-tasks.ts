@@ -4,7 +4,7 @@
 
 /**
  * @fileOverview This file defines a Genkit flow for automatically extracting tasks and subtasks from chat messages or breaking down existing tasks.
- * It focuses on creating macro tasks for projects or sub-tasks for a given context. It also provides a textual summary for the chat.
+ * It focuses on creating macro tasks for projects or sub-tasks for a given context. It also provides a textual summary for the chat and can suggest a session title.
  *
  * - extractTasksFromChat - A function that extracts tasks from chat messages or breaks down an existing task.
  * - ExtractTasksFromChatInput - The input type for the extractTasksFromChat function.
@@ -38,6 +38,7 @@ const TaskSchema: z.ZodType<TaskType> = BaseTaskSchema.extend({
 
 const ExtractTasksFromChatInputSchema = z.object({
   message: z.string().describe('The chat message to extract tasks from, or a topic to create a mind map for.'),
+  isFirstMessage: z.boolean().optional().describe('Set to true if this is the first message of a new session, to trigger title generation.'),
   requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).optional().describe("The user's desired level of task breakdown detail. Defaults to 'medium' if not specified."),
   contextTaskTitle: z.string().optional().describe('The title of an existing task to break down further.'),
   contextTaskDescription: z.string().optional().describe('The description of an existing task to break down further.'),
@@ -48,6 +49,7 @@ export type ExtractTasksFromChatInput = z.infer<typeof ExtractTasksFromChatInput
 
 const ExtractTasksFromChatOutputSchema = z.object({
   chatResponseText: z.string().describe('A concise textual response for the chat interface, summarizing the action taken.'),
+  sessionTitle: z.string().optional().describe('A short, descriptive title for the chat session. This should only be generated if `isFirstMessage` was true.'),
   tasks: z.array(TaskSchema).describe('The final list of tasks. If existingTasks were provided, this should be the modified list. If no existing tasks were provided, this is the newly extracted list.'),
   people: z.array(z.object(PersonSchema.shape)).optional().describe("An array of unique people identified from the chat, if any. This is especially relevant for meeting transcripts."),
 });
@@ -124,6 +126,7 @@ You are an expert project planner and concept visualizer AI. Your goal is to ana
 4.  **Extract Details for ALL tasks/subtasks**: Extract \`title\`, \`description\` (optional), \`priority\` (optional, default 'medium'), \`dueAt\` (optional), and \`assigneeName\` (if applicable).
 5.  **Task Output**: Populate the \`tasks\` array with the entire nested structure.
 6.  **Chat Response Text**: Formulate a concise \`chatResponseText\`. Example: "Okay, I've created a plan for '{{{message}}}'. You can see the breakdown in the Suggestions panel."
+7.  {{#if isFirstMessage}}**Session Title**: Generate a short, descriptive \`sessionTitle\` for this new session based on the content of the user's message. (e.g., "Q3 Roadmap Planning", "Website Redesign Brainstorm").{{/if}}
 
 Your output MUST be a valid JSON object adhering to the ExtractTasksFromChatOutputSchema.
 
@@ -196,10 +199,9 @@ const extractTasksFromChatFlow = ai.defineFlow(
 
     return { 
         chatResponseText: output?.chatResponseText || "I processed your request, but couldn't generate a specific summary.", 
+        sessionTitle: output?.sessionTitle,
         tasks: filteredTasks,
         people: output?.people || [],
     };
   }
 );
-
-    

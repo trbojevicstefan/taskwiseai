@@ -701,9 +701,9 @@ export default function ChatPageContent() {
         setPeople(loadedPeople);
         // Now assign tasks with the updated people list
         assignTasksToPeople(savedPeople, loadedPeople);
+        unsubscribe(); // Unsubscribe after one update
       });
-      // Unsubscribe after one update
-      setTimeout(() => unsubscribe(), 5000);
+
     }
   };
 
@@ -1168,7 +1168,11 @@ export default function ChatPageContent() {
     });
 
     // 3. Add to board
-    const addedTaskIds = await addHierarchicalTasksToBoard(tasksToProcess, projectId, assigneeInfo);
+    const addedTaskIds = await addHierarchicalTasksToBoard(tasksToProcess, projectId, {
+        assignee: assigneeInfo,
+        sourceSessionId: activeSessionId,
+        sourceSessionName: currentSessionTitle,
+    });
     if (!addedTaskIds || addedTaskIds.length === 0) {
         toast({ title: "Assignment Failed", description: "Could not save tasks to the board.", variant: "destructive"});
         setIsAssignPersonDialogOpen(false);

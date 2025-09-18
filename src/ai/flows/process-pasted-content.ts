@@ -48,7 +48,7 @@ export type PersonSchema = z.infer<typeof PersonSchema>;
 
 const ProcessPastedContentOutputSchema = z.object({
   tasks: z.array(LocalTaskSchema).describe('The tasks extracted and formatted based on the selected style.'),
-  people: z.array(PersonSchema).describe("An array of unique people identified from the transcript. This is REQUIRED for 'meeting_transcript' style, can be empty otherwise."),
+  people: z.array(PersonSchema).optional().describe("An array of unique people identified from the transcript. This is REQUIRED for 'meeting_transcript' style, can be empty otherwise."),
   titleSuggestion: z.string().describe('A suggested title for the new session/plan based on the content.'),
 });
 // This type is local to the flow, but we will return ExtractedTaskSchema[] from the exported function
