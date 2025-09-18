@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon, Link as LinkIcon, Settings as SettingsIcon, ZoomIn, Bot, Slack, FileText, MessageSquare } from 'lucide-react';
+import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon, Link as LinkIcon, Settings as SettingsIcon, ZoomIn, Bot, Slack, FileText, MessageSquare, User } from 'lucide-react';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
 import { useToast } from '@/hooks/use-toast';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -231,7 +231,7 @@ export default function SettingsPageContent() {
               <Card className="shadow-lg rounded-xl">
                  <CardHeader>
                     <div className="flex items-center gap-3">
-                      <Users className="h-6 w-6 text-muted-foreground" />
+                      <User className="h-6 w-6 text-blue-500" />
                       <CardTitle className="font-headline text-xl">My Profile</CardTitle>
                     </div>
                     <CardDescription>Update your personal information and integration IDs to improve AI accuracy.</CardDescription>
@@ -288,7 +288,7 @@ export default function SettingsPageContent() {
               <Card className="shadow-lg rounded-xl">
                   <CardHeader>
                       <div className="flex items-center gap-3">
-                          <SettingsIcon className="h-6 w-6 text-muted-foreground" />
+                          <SettingsIcon className="h-6 w-6 text-orange-500" />
                           <CardTitle className="font-headline text-xl">Appearance</CardTitle>
                       </div>
                     <CardDescription>Customize the look and feel of the application.</CardDescription>
@@ -319,7 +319,7 @@ export default function SettingsPageContent() {
               <Card className="shadow-lg rounded-xl">
                   <CardHeader>
                       <div className="flex items-center gap-3">
-                          <Building className="h-6 w-6 text-muted-foreground" />
+                          <Building className="h-6 w-6 text-purple-500" />
                           <CardTitle className="font-headline text-xl">Workspace</CardTitle>
                       </div>
                     <CardDescription>Manage your workspace settings.</CardDescription>
@@ -346,7 +346,7 @@ export default function SettingsPageContent() {
                <Card className="shadow-lg rounded-xl">
                   <CardHeader>
                       <div className="flex items-center gap-3">
-                          <Users className="h-6 w-6 text-muted-foreground" />
+                          <Users className="h-6 w-6 text-green-500" />
                           <CardTitle className="font-headline text-xl">Team Members</CardTitle>
                       </div>
                     <CardDescription>Invite and manage your team.</CardDescription>
