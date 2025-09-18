@@ -172,7 +172,7 @@ const processPastedContentPrompt = ai.definePrompt({
     **Language Handling:** The user's pasted content may be in any language. Your entire output, including all task titles, descriptions, and the title suggestion, MUST be in English.
 
     **Style Instructions:**
-    {{styleInstructions}}
+    {{{styleInstructions}}}
 
     **User's Pasted Content:**
     """
