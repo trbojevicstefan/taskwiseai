@@ -1,4 +1,3 @@
-
 // src/components/dashboard/settings/SettingsPageContent.tsx
 "use client";
 
@@ -9,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon, Link as LinkIcon, Settings as SettingsIcon, ZoomIn, Bot, Slack, FileText, MessageSquare, User, Info as InfoIcon } from 'lucide-react';
+import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon, Link as LinkIcon, Settings as SettingsIcon, ZoomIn, Bot, Slack, FileText, MessageSquare, User, Info as InfoIcon, ToyBrick } from 'lucide-react';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
@@ -37,7 +36,7 @@ const scaleLabels: { [key in UIScale]: string } = {
 const scaleValues: UIScale[] = ['small', 'medium', 'large', 'very-large'];
 
 const IntegrationCard: React.FC<{
-  icon: string | React.ElementType;
+  icon: React.ElementType;
   title: string;
   description: string;
   isConnected: boolean;
@@ -45,19 +44,11 @@ const IntegrationCard: React.FC<{
   onConnect: () => void;
   onDisconnect: () => void;
 }> = ({ icon: Icon, title, description, isConnected, isLoading, onConnect, onDisconnect }) => {
-  
-    const renderIcon = () => {
-        if (typeof Icon === 'string') {
-            return <Image src={Icon} alt={`${title} logo`} width={32} height={32} className="rounded-md" />;
-        }
-        return <Icon className="h-8 w-8" />;
-    };
-
-    return (
+  return (
     <div className="flex items-center justify-between p-4 rounded-lg bg-card border border-border/50 hover:border-primary/50 transition-colors">
       <div className="flex items-center gap-4">
         <div className="p-2 bg-background rounded-lg">
-          {renderIcon()}
+            <Icon className="h-8 w-8" />
         </div>
         <div>
           <h4 className="font-semibold text-foreground">{title}</h4>
@@ -229,7 +220,7 @@ export default function SettingsPageContent() {
     <>
       <div className="space-y-8 max-w-5xl mx-auto">
         
-        <Card>
+        <Card className="shadow-lg rounded-xl">
             <CardHeader>
                 <div className="flex items-center gap-3">
                     <Logo size="md" />
@@ -240,10 +231,10 @@ export default function SettingsPageContent() {
         </Card>
 
         {/* Profile Card */}
-        <Card>
+        <Card className="shadow-lg rounded-xl">
             <CardHeader>
                 <CardTitle className="flex items-center gap-3 font-headline text-xl">
-                    <User className="text-blue-400 drop-shadow-[0_2px_4px_rgba(59,130,246,0.5)]" />
+                     <User className="text-blue-400 drop-shadow-[0_2px_4px_rgba(59,130,246,0.5)]" />
                     My Profile
                 </CardTitle>
                 <CardDescription>Update your personal information.</CardDescription>
@@ -266,7 +257,7 @@ export default function SettingsPageContent() {
                     </div>
                     <div>
                       <Label htmlFor="email">Email Address</Label>
-                      <Input id="email" type="email" defaultValue={user?.email || ''} disabled className="mt-1 bg-input-bg cursor-not-allowed" />
+                      <Input id="email" type="email" defaultValue={user?.email || ''} disabled className="mt-1 bg-muted/50 cursor-not-allowed" />
                     </div>
                 </div>
             </CardContent>
@@ -278,8 +269,8 @@ export default function SettingsPageContent() {
             </CardFooter>
         </Card>
 
-        {/* Integrations Settings */}
-        <Card>
+         {/* Integrations Settings */}
+        <Card className="shadow-lg rounded-xl">
           <CardHeader>
             <CardTitle className="flex items-center gap-3 font-headline text-xl">
                 <LinkIcon className="text-purple-400 drop-shadow-[0_2px_4px_rgba(168,85,247,0.5)]" />
@@ -288,45 +279,100 @@ export default function SettingsPageContent() {
             <CardDescription>Connect TaskWiseAI with your favorite services.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-                <IntegrationCard 
-                    icon="/integrations/slack.svg"
-                    title="Slack"
-                    description="Automatically send highlights to Slack in real-time."
-                    isConnected={false}
-                    isLoading={false}
-                    onConnect={() => {}}
-                    onDisconnect={() => {}}
+               <IntegrationCard 
+                    icon={Bot}
+                    title="Google Tasks"
+                    description="Sync your tasks with your Google account."
+                    isConnected={isGoogleTasksConnected}
+                    isLoading={isLoadingGoogleConnection}
+                    onConnect={connectGoogleTasks}
+                    onDisconnect={disconnectGoogleTasks}
                 />
-                <IntegrationCard 
-                    icon="/integrations/salesforce.svg"
-                    title="Salesforce"
-                    description="Sync call summaries & highlights to matching Contacts & Accounts."
-                    isConnected={false}
-                    isLoading={false}
-                    onConnect={() => {}}
-                    onDisconnect={() => {}}
+                 <IntegrationCard 
+                    icon={ToyBrick}
+                    title="Trello"
+                    description="Create Trello cards from your tasks."
+                    isConnected={isTrelloConnected}
+                    isLoading={isLoadingTrelloConnection}
+                    onConnect={connectTrello}
+                    onDisconnect={disconnectTrello}
                 />
-                <IntegrationCard 
-                    icon="/integrations/hubspot.svg"
-                    title="HubSpot"
-                    description="Sync call summaries & highlights to matching Contacts & Accounts."
-                    isConnected={false}
-                    isLoading={false}
-                    onConnect={() => {}}
-                    onDisconnect={() => {}}
-                />
+                <div className="p-4 rounded-lg bg-card border border-border/50">
+                    <div className="flex items-center gap-4">
+                        <div className="p-2 bg-background rounded-lg"><Bot className="h-8 w-8 text-green-400" /></div>
+                        <div>
+                            <h4 className="font-semibold text-foreground">Fireflies.ai Webhook</h4>
+                            <p className="text-sm text-muted-foreground">Push meeting summaries from Fireflies.ai to create new plans.</p>
+                        </div>
+                    </div>
+                    <div className="mt-4 flex flex-col sm:flex-row items-center gap-2">
+                        <Input
+                            ref={webhookUrlInputRef}
+                            id="webhook-url"
+                            type="text"
+                            readOnly
+                            value={webhookUrl || 'Click "Generate" to create your unique webhook URL.'}
+                            className="flex-1 bg-muted/50"
+                        />
+                        {firefliesToken ? (
+                            <Button variant="ghost" size="sm" onClick={handleSelectAndCopy} className="w-full sm:w-auto">
+                                {hasCopied ? <Check className="mr-2 h-4 w-4 text-green-500"/> : <Copy className="mr-2 h-4 w-4"/>}
+                                {hasCopied ? "Copied!" : "Copy URL"}
+                            </Button>
+                        ) : (
+                            <Button onClick={handleGenerateWebhook} disabled={isGeneratingToken} className="w-full sm:w-auto">
+                                {isGeneratingToken ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4"/>}
+                                Generate
+                            </Button>
+                        )}
+                    </div>
+                     {firefliesToken && (
+                        <div className="mt-4 flex items-start gap-3 p-3 bg-background rounded-lg border border-border/30">
+                            <InfoIcon className="h-5 w-5 mt-0.5 text-muted-foreground flex-shrink-0" />
+                            <p className="text-xs text-muted-foreground">
+                                To complete the setup, go to your Fireflies.ai integrations page, create a new webhook, and paste this URL. TaskWiseAI will automatically create a new plan every time a meeting summary is generated.
+                            </p>
+                        </div>
+                    )}
+                </div>
           </CardContent>
-          <CardFooter className="flex items-center justify-center gap-6 text-muted-foreground">
-              <Image src="/integrations/salesforce.svg" alt="Salesforce" width={24} height={24} />
-              <Image src="/integrations/hubspot.svg" alt="Hubspot" width={24} height={24} />
-              <Image src="/integrations/zapier.svg" alt="Zapier" width={80} height={24} />
-          </CardFooter>
+        </Card>
+
+        {/* Appearance Settings */}
+        <Card className="shadow-lg rounded-xl">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-3 font-headline text-xl">
+              <ImageIcon className="text-orange-400 drop-shadow-[0_2px_4px_rgba(251,146,60,0.5)]" />
+              Appearance
+            </CardTitle>
+            <CardDescription>Customize the look and feel of the application.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <Label>UI Scale</Label>
+              <div className="flex items-center gap-4">
+                <ZoomIn size={16} />
+                <Slider
+                  min={0}
+                  max={scaleValues.length - 1}
+                  step={1}
+                  value={[scaleValues.indexOf(uiScale)]}
+                  onValueChange={([value]) => setUiScale(scaleValues[value])}
+                />
+                <ZoomIn size={24} />
+              </div>
+              <div className="text-center text-sm text-muted-foreground">{scaleLabels[uiScale]}</div>
+            </div>
+          </CardContent>
         </Card>
 
         {/* Account Settings */}
-        <Card className="border-destructive">
+        <Card className="shadow-lg rounded-xl border-destructive/50">
           <CardHeader>
-            <CardTitle className="font-headline text-xl text-destructive">Account Actions</CardTitle>
+            <CardTitle className="font-headline text-xl text-destructive flex items-center gap-3">
+              <Building className="drop-shadow-[0_2px_4px_rgba(239,68,68,0.5)]" />
+              Account Actions
+            </CardTitle>
             <CardDescription>Manage your account settings.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -407,5 +453,3 @@ export default function SettingsPageContent() {
     </>
   );
 }
-
-    
