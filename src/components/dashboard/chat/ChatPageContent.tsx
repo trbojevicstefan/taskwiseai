@@ -1450,7 +1450,7 @@ export default function ChatPageContent() {
               {_suggestedTasksPanel.length > 0 ? (
                 <div className="space-y-4">
                   {_suggestedTasksPanel.map((task) => (
-                    <Card key={task.id} className={cn(
+                    <Card key={`${task.id}-${task.title}`} className={cn(
                       "transition-colors border-yellow-500/60 bg-yellow-500/10"
                     )}>
                       <CardHeader className="p-3 border-b">
