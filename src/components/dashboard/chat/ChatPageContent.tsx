@@ -659,6 +659,10 @@ export default function ChatPageContent() {
 
 
   const processTaskGeneration = async (promptText: string, contextText: string | null, detailLevel?: 'light' | 'medium' | 'detailed', isRegeneration: boolean = false) => {
+      if (!user?.uid) {
+        toast({ title: "Authentication Error", description: "You must be logged in to generate tasks.", variant: "destructive" });
+        return;
+      }
       setIsSendingMessage(true);
       
       const tempTypingIndicator: ChatMessageType = {
@@ -687,6 +691,15 @@ export default function ChatPageContent() {
         };
 
         const result: ExtractTasksFromChatOutput = await extractTasksFromChat(extractInput);
+        
+        const activeSessionForPeople = getActiveSession();
+        if (activeSessionForPeople && generationStyle === 'meeting_transcript' && result.people && result.people.length > 0) {
+            for (const person of result.people) {
+                await addPerson(user.uid, person, activeSessionForPeople.id);
+            }
+            toast({ title: "People Identified", description: `${result.people.length} attendees have been saved to your People directory.` });
+        }
+
 
         aiChatResponseText = result.chatResponseText;
         if (!isRegeneration) {
@@ -1077,7 +1090,7 @@ export default function ChatPageContent() {
 
 
   const DetailLevelButton = ({ level, label }: {level: 'light' | 'medium' | 'detailed', label: string}) => (
-    <TooltipProvider>
+    <TooltipProvider key={level}>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
@@ -1308,9 +1321,9 @@ export default function ChatPageContent() {
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
-                    <DetailLevelButton key="level-light" level="light" label="Light" />
-                    <DetailLevelButton key="level-medium" level="medium" label="Medium"/>
-                    <DetailLevelButton key="level-detailed" level="detailed" label="Detailed" />
+                    <DetailLevelButton level="light" label="Light" />
+                    <DetailLevelButton level="medium" label="Medium"/>
+                    <DetailLevelButton level="detailed" label="Detailed" />
                  </div>
             </div>
             <ScrollArea className="flex-1 p-4 pt-0">

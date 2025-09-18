@@ -1,4 +1,3 @@
-
 'use server';
 
 /**
@@ -48,14 +47,14 @@ export type PersonSchema = z.infer<typeof PersonSchema>;
 
 const ProcessPastedContentOutputSchema = z.object({
   tasks: z.array(LocalTaskSchema).describe('The tasks extracted and formatted based on the selected style.'),
-  people: z.array(PersonSchema).optional().describe("An array of unique people identified from the transcript, especially for the 'meeting_transcript' style."),
+  people: z.array(PersonSchema).describe("An array of unique people identified from the transcript. This is REQUIRED for 'meeting_transcript' style, can be empty otherwise."),
   titleSuggestion: z.string().describe('A suggested title for the new session/plan based on the content.'),
 });
 // This type is local to the flow, but we will return ExtractedTaskSchema[] from the exported function
 export type ProcessPastedContentOutput = z.infer<typeof ProcessPastedContentOutputSchema>;
 
 // The exported function will now explicitly return the app-wide ExtractedTaskSchema type
-export async function processPastedContent(input: ProcessPastedContentInput): Promise<{ tasks: ExtractedTaskSchema[], people: PersonSchema[] | undefined, titleSuggestion: string }> {
+export async function processPastedContent(input: ProcessPastedContentInput): Promise<{ tasks: ExtractedTaskSchema[], people: PersonSchema[], titleSuggestion: string }> {
   const result = await processPastedContentFlow(input);
 
   // Helper to convert from the AI's output structure to the app's unified ExtractedTaskSchema
@@ -78,7 +77,7 @@ export async function processPastedContent(input: ProcessPastedContentInput): Pr
   
   return {
     tasks: convertToExtractedTaskSchema(result.tasks),
-    people: result.people,
+    people: result.people || [],
     titleSuggestion: result.titleSuggestion
   };
 }
@@ -93,7 +92,7 @@ const getStyleInstructions = (style: StyleOption) => {
 
             Instructions:
             1.  **Identify All People**: First, read through the transcript and identify every unique person mentioned by name (e.g., Mark, Sam, Desiree). For each person, create an object for the 'people' array with their 'name', and if available, their 'email' and 'title'.
-            2.  **Create Person-Tasks**: Create a top-level task where the 'title' is the name of each person identified. These names MUST EXACTLY MATCH the names in the 'people' array.
+            2.  **Create Person-Tasks**: Create a top-level task where the 'title' is the name of each person identified. These names MUST EXACTLY MATCH the names in the 'people' array. If no people are mentioned, you can create tasks under a single "General Tasks" topic.
             3.  **Assign Action Items**: Read through the transcript again and identify all action items. Place each action item as a sub-task under the person it was assigned to.
             4.  **Create a "General Tasks" Category**: Create one additional top-level task with the title "General Tasks".
             5.  **CRUCIAL FINAL STEP**: Go through all the individual action items you assigned to people and add a DUPLICATE of every single one under the "General Tasks" list. This provides a complete list of all actions in one place.
@@ -197,7 +196,7 @@ const processPastedContentPrompt = ai.definePrompt({
     1.  Read the user's pasted content.
     2.  Analyze it based on the style instructions provided.
     3.  Generate a list of actionable tasks and sub-tasks.
-    4.  If the style is 'meeting_transcript', generate a list of identified people.
+    4.  If the style is 'meeting_transcript', generate a list of identified people in the 'people' field. If it's not a meeting transcript, this field can be an empty array.
     5.  Create a concise and relevant 'titleSuggestion' for a new Chat, Plan, or Canvas session based on the content.
     6.  Ensure your entire output is a valid JSON object that adheres to the defined output schema.
     `,
@@ -227,6 +226,12 @@ const processPastedContentFlow = ai.defineFlow(
         if (!output) {
             throw new Error("AI failed to process the pasted content.");
         }
+        
+        // Ensure people is an array, even if the AI fails to provide it for meeting_transcript style
+        if (input.style === 'meeting_transcript' && !output.people) {
+            output.people = [];
+        }
+
         return output;
     }
 );
