@@ -165,8 +165,8 @@ const TaskDisplayItem: React.FC<{
 
 
   return (
-    <div className={cn("py-1", level > 0 && "ml-4 pl-3 border-l border-yellow-500/20")}>
-      <div className="flex items-center justify-between group p-1 rounded-md hover:bg-yellow-500/10 transition-colors">
+    <div className={cn("py-1", level > 0 && "ml-4 pl-3 border-l-2 border-border/30")}>
+      <div className="flex items-center justify-between group p-1 rounded-md hover:bg-muted/50 transition-colors">
         <div className="flex items-center flex-1 min-w-0">
           <Checkbox
             id={`task-select-${task.id}`}
@@ -1236,14 +1236,12 @@ export default function ChatPageContent() {
       return folderList.map(folder => (
           <DropdownMenuSub key={folder.id}>
               <DropdownMenuSubTrigger disabled={currentLevel >= maxDepth}>
-                  <FolderIcon className="mr-2 h-4 w-4" />
-                  <span>{folder.name}</span>
+                  <FolderIcon className="mr-2 h-4 w-4" /><span>{folder.name}</span>
               </DropdownMenuSubTrigger>
               <DropdownMenuPortal>
                   <DropdownMenuSubContent>
                       <DropdownMenuItem onClick={() => handleMoveToFolder(folder.id)}>
-                          <FolderIcon className="mr-2 h-4 w-4" />
-                          <span>Move to "{folder.name}"</span>
+                          <FolderIcon className="mr-2 h-4 w-4" /><span>Move to "{folder.name}"</span>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       {folder.children && folder.children.length > 0 && renderFolderMenuItems(folder.children, currentLevel + 1, maxDepth)}
@@ -1516,9 +1514,7 @@ export default function ChatPageContent() {
               {_suggestedTasksPanel.length > 0 ? (
                 <div className="space-y-4">
                   {_suggestedTasksPanel.map((task) => (
-                    <Card key={`${task.id}-${task.title}`} className={cn(
-                      "transition-colors border-yellow-500/60 bg-yellow-500/10"
-                    )}>
+                    <Card key={`${task.id}-${task.title}`} className="bg-card shadow-sm border">
                       <CardHeader className="p-3 border-b">
                           <div className="flex items-center justify-between">
                               <CardTitle className="flex items-center text-md gap-2">
