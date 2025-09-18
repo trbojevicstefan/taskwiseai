@@ -1,4 +1,3 @@
-
 // src/contexts/TaskContext.tsx
 "use client";
 
@@ -11,7 +10,7 @@ import {
   onUserTasksSnapshot,
   updateTaskInFirestore,
   deleteTaskRecursiveFromFirestore,
-  addProject as addProjectToFirestore, // Correctly import and alias if needed
+  addProject as addProjectToFirestoreUtil,
   onUserProjectsSnapshot,
   updateProject as updateProjectInFirestore,
   deleteProject as deleteProjectFromFirestore,
@@ -130,7 +129,7 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     try {
-      const projectId = await addProjectToFirestore(user.uid, { name: projectName });
+      const projectId = await addProjectToFirestoreUtil(user.uid, { name: projectName });
       toast({ title: "Project Created", description: `Project "${projectName}" has been created.` });
       return projectId;
     } catch (error) {
@@ -180,6 +179,19 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
     const addedTaskIds: string[] = [];
 
     const addTaskRecursive = async (task: DisplayTask, parentFirestoreId: string | null): Promise<string> => {
+        // This is the fix: ensure the assignee object is clean for Firestore.
+        const cleanAssignee = (rawAssignee: Partial<AppUser> | null | undefined): AppUser | undefined => {
+            if (!rawAssignee) return undefined;
+            return {
+                uid: rawAssignee.uid || '',
+                name: rawAssignee.displayName || null, // Use displayName as name
+                email: rawAssignee.email || null, // Ensure email is null, not undefined
+                photoURL: rawAssignee.photoURL || null,
+            };
+        };
+
+        const finalAssignee = task.assignee || assignee;
+
         const newTask: Omit<Task, 'id' | 'createdAt'> = {
             title: task.title,
             description: task.description || '',
@@ -192,14 +204,13 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
             parentId: parentFirestoreId,
             order: 0, 
             subtaskCount: task.subtasks?.length || 0,
-            assignee: task.assignee || assignee || undefined, // Prioritize task's own assignee
+            assignee: cleanAssignee(finalAssignee),
         };
         const firestoreId = await addTaskToFirestore(user.uid, newTask);
         addedTaskIds.push(firestoreId);
 
         if (task.subtasks) {
             for (const subtask of task.subtasks) {
-                // Pass down the top-level assignee unless the subtask has its own
                 await addTaskRecursive(subtask, firestoreId);
             }
         }
