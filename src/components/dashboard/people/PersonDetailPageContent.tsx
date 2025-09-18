@@ -4,6 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import { User, Info, Mail, Phone, Loader2, Briefcase } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getPersonDetails, getTasksForPerson, onTasksForPersonSnapshot, type PersonWithTaskCount } from '@/lib/firebase/firestore';
