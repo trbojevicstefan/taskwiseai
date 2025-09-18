@@ -20,6 +20,7 @@ import { useFolders } from '@/contexts/FolderContext';
 import { useUIState } from '@/contexts/UIStateContext';
 import type { Folder } from '@/types/folder';
 import type { Message as ChatMessageType, ExtractedTaskSchema } from '@/types/chat';
+import type { AppUser } from '@/contexts/AuthContext';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -693,10 +694,12 @@ export default function ChatPageContent() {
 
         const { tasks, chatResponseText, people } = await extractTasksFromChat(extractInput);
         
-        const activeSessionForPeople = getActiveSession();
-        if (activeSessionForPeople && generationStyle === 'meeting_transcript' && people && people.length > 0) {
+        let peopleMap = new Map<string, Partial<AppUser>>();
+
+        if (user && activeSessionId && generationStyle === 'meeting_transcript' && people && people.length > 0) {
             for (const person of people) {
-                await addPerson(user.uid, person, activeSessionForPeople.id);
+                const personId = await addPerson(user.uid, person, activeSessionId);
+                peopleMap.set(person.name, { uid: personId, name: person.name, email: person.email });
             }
             toast({ title: "People Identified", description: `${people.length} attendees have been saved to your People directory.` });
         }
@@ -708,16 +711,22 @@ export default function ChatPageContent() {
         }
 
         if (tasks) { // Always update with the full task list returned by the AI
-          const assignUniqueIds = (tasks: any[]): ExtractedTaskSchema[] =>
+          const assignUniqueIds = (tasks: any[], parentAssignee?: Partial<AppUser>): ExtractedTaskSchema[] =>
             tasks.map((task, index) => {
               const newId = uuidv4();
+              // Determine the assignee for this task
+              let taskAssignee = parentAssignee;
+              if (task.assigneeName && peopleMap.has(task.assigneeName)) {
+                taskAssignee = peopleMap.get(task.assigneeName);
+              }
               return {
                 id: newId,
                 title: task.title,
                 description: task.description ?? null,
                 priority: task.priority || 'medium',
                 dueAt: task.dueAt ?? null,
-                subtasks: task.subtasks ? assignUniqueIds(task.subtasks) : null,
+                assignee: taskAssignee,
+                subtasks: task.subtasks ? assignUniqueIds(task.subtasks, taskAssignee) : null,
                 addedToProjectId: task.addedToProjectId ?? null,
                 addedToProjectName: task.addedToProjectName ?? null,
                 firestoreTaskId: task.firestoreTaskId ?? null,

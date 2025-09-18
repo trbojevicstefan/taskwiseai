@@ -1,3 +1,4 @@
+
 // src/components/dashboard/people/PersonDetailPageContent.tsx
 "use client";
 

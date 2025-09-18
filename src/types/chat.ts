@@ -1,5 +1,7 @@
 
 // src/types/chat.ts
+import type { AppUser } from '@/contexts/AuthContext';
+
 
 // Task schema extracted from AI flow
 export interface ExtractedTaskSchema {
@@ -9,6 +11,8 @@ export interface ExtractedTaskSchema {
   priority: 'high' | 'medium' | 'low';
   dueAt?: string | Date | null; // Allow string, Date, or null
   subtasks?: ExtractedTaskSchema[] | null; // Allow null
+  assignee?: Partial<AppUser> | null;
+  assigneeName?: string | null;
   addedToProjectId?: string | null; // To mark if task has been added
   addedToProjectName?: string | null; // To display which project it was added to
   firestoreTaskId?: string | null; // ID of the task in Firestore once added
