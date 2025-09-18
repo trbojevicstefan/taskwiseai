@@ -1,3 +1,4 @@
+
 // src/lib/firebase/auth.ts
 import {
   getAuth,
@@ -90,14 +91,18 @@ export const createUserProfile = async (user: FirebaseUser, additionalData: Part
       const defaultWorkspaceName = `${displayName || email?.split('@')[0] || 'User'}'s Workspace`;
       await setDoc(userRef, {
         uid: user.uid,
+        id: user.uid,
+        userId: user.uid,
+        name: displayName || email?.split('@')[0] || 'New User',
         email,
-        displayName: displayName || email?.split('@')[0] || 'New User',
-        photoURL: photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${displayName || email?.charAt(0) || 'U'}`,
+        avatarUrl: photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${displayName || email?.charAt(0) || 'U'}`,
         createdAt: serverTimestamp(),
         lastUpdated: serverTimestamp(),
+        lastSeenAt: serverTimestamp(),
         firefliesWebhookToken: null,
         workspace: { name: defaultWorkspaceName },
         onboardingCompleted: false, // Ensure this is set for new users
+        sourceSessionIds: [],
         ...additionalData,
       });
     }

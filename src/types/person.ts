@@ -1,3 +1,4 @@
+
 // src/types/person.ts
 
 export interface Person {

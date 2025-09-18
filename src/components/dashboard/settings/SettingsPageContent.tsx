@@ -9,15 +9,16 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon, Link, Settings as SettingsIcon, ZoomIn } from 'lucide-react';
+import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon, Link as LinkIcon, Settings as SettingsIcon, ZoomIn, Bot, Slack, FileText, MessageSquare } from 'lucide-react';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
 import { useToast } from '@/hooks/use-toast';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getFirebaseServices } from '@/lib/firebase/config';
-import { useUIState, type UIScale } from '@/contexts/UIStateContext'; // New
-import { Slider } from '@/components/ui/slider'; // New
+import { useUIState, type UIScale } from '@/contexts/UIStateContext';
+import { Slider } from '@/components/ui/slider';
+import { cn } from '@/lib/utils';
 
 
 const AVATAR_STYLES = [
@@ -38,7 +39,7 @@ const scaleValues: UIScale[] = ['small', 'medium', 'large', 'very-large'];
 
 export default function SettingsPageContent() {
   const { user, firebaseUser, loading: authLoading, updateUserProfile } = useAuth();
-  const { uiScale, setUiScale } = useUIState(); // New
+  const { uiScale, setUiScale } = useUIState();
   const {
     isGoogleTasksConnected,
     isLoadingGoogleConnection,
@@ -65,6 +66,12 @@ export default function SettingsPageContent() {
   const randomSeed = useMemo(() => user?.uid || Math.random().toString(36).substring(7), [user]);
   const webhookUrlInputRef = useRef<HTMLInputElement>(null);
 
+  // New state for integration IDs
+  const [slackId, setSlackId] = useState('');
+  const [firefliesId, setFirefliesId] = useState('');
+  const [phantomBusterId, setPhantomBusterId] = useState('');
+  const [aliases, setAliases] = useState('');
+
 
   useEffect(() => {
     if (user) {
@@ -72,6 +79,11 @@ export default function SettingsPageContent() {
       setWorkspaceName(user.workspace?.name || `${user.displayName}'s Workspace`);
       setFirefliesToken(user.firefliesWebhookToken || null);
       setSelectedAvatarUrl(user.photoURL || '');
+      // Set new ID states
+      setSlackId(user.slackId || '');
+      setFirefliesId(user.firefliesId || '');
+      setPhantomBusterId(user.phantomBusterId || '');
+      setAliases((user.aliases || []).join(', '));
     }
   }, [user]);
 
@@ -80,15 +92,18 @@ export default function SettingsPageContent() {
       toast({ title: 'Invalid Name', description: 'Display name cannot be empty.', variant: 'destructive' });
       return;
     }
-    if (displayName === user?.displayName) {
-        toast({ title: 'No Changes', description: 'Your display name is already up to date.'});
-        return;
-    }
-
+    
     setIsSaving(true);
     try {
-      await updateUserProfile({ displayName });
-      toast({ title: 'Profile Updated', description: 'Your display name has been saved.' });
+      const aliasesArray = aliases.split(',').map(a => a.trim()).filter(Boolean);
+      await updateUserProfile({ 
+        displayName: displayName.trim(),
+        slackId: slackId.trim(),
+        firefliesId: firefliesId.trim(),
+        phantomBusterId: phantomBusterId.trim(),
+        aliases: aliasesArray
+      });
+      toast({ title: 'Profile Updated', description: 'Your personal information and integration IDs have been saved.' });
     } catch (error) {
       console.error("Failed to save profile:", error);
       toast({ title: 'Error', description: 'Could not save your profile changes.', variant: 'destructive' });
@@ -212,6 +227,63 @@ export default function SettingsPageContent() {
         
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
           <div className="lg:col-span-2 space-y-8">
+              {/* Profile Card */}
+              <Card className="shadow-lg rounded-xl">
+                 <CardHeader>
+                    <div className="flex items-center gap-3">
+                      <Users className="h-6 w-6 text-muted-foreground" />
+                      <CardTitle className="font-headline text-xl">My Profile</CardTitle>
+                    </div>
+                    <CardDescription>Update your personal information and integration IDs to improve AI accuracy.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                     <div className="flex items-center space-x-4">
+                        <Avatar className="h-16 w-16">
+                          <AvatarImage src={user?.photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${user?.displayName || user?.email}`} alt={user?.displayName || "User Avatar"} data-ai-hint="profile user"/>
+                          <AvatarFallback className="text-xl">{getInitials(user?.displayName)}</AvatarFallback>
+                        </Avatar>
+                        <Button variant="outline" size="sm" onClick={() => setIsAvatarDialogOpen(true)}>Change Avatar</Button>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                          <Label htmlFor="displayName">Display Name</Label>
+                          <Input id="displayName" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="mt-1" disabled={isSaving || authLoading} />
+                        </div>
+                        <div>
+                          <Label htmlFor="email">Email Address</Label>
+                          <Input id="email" type="email" defaultValue={user?.email || ''} disabled className="mt-1 bg-muted/50 cursor-not-allowed" />
+                        </div>
+                      </div>
+                      <div className="space-y-4 pt-4 border-t">
+                        <h4 className="font-medium">Integration IDs</h4>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="space-y-1">
+                                <Label htmlFor="slackId" className="flex items-center gap-2 text-muted-foreground"><Slack size={14}/> Slack Member ID</Label>
+                                <Input id="slackId" value={slackId} onChange={(e) => setSlackId(e.target.value)} placeholder="e.g. U02ABC123" disabled={isSaving} />
+                            </div>
+                             <div className="space-y-1">
+                                <Label htmlFor="firefliesId" className="flex items-center gap-2 text-muted-foreground"><Bot size={14}/> Fireflies.ai Nickname</Label>
+                                <Input id="firefliesId" value={firefliesId} onChange={(e) => setFirefliesId(e.target.value)} placeholder="e.g. 'Stefan'" disabled={isSaving} />
+                            </div>
+                             <div className="space-y-1">
+                                <Label htmlFor="phantomBusterId" className="flex items-center gap-2 text-muted-foreground"><FileText size={14}/> PhantomBuster ID</Label>
+                                <Input id="phantomBusterId" value={phantomBusterId} onChange={(e) => setPhantomBusterId(e.target.value)} placeholder="e.g. 123456789" disabled={isSaving} />
+                            </div>
+                             <div className="space-y-1">
+                                <Label htmlFor="aliases" className="flex items-center gap-2 text-muted-foreground"><MessageSquare size={14}/> Other Aliases</Label>
+                                <Input id="aliases" value={aliases} onChange={(e) => setAliases(e.target.value)} placeholder="e.g. Stef, Steve (comma-separated)" disabled={isSaving} />
+                            </div>
+                        </div>
+                      </div>
+                  </CardContent>
+                  <CardFooter>
+                      <Button onClick={handleProfileSave} disabled={isSaving || authLoading} className="bg-primary text-primary-foreground hover:bg-primary/90">
+                        {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4"/>}
+                        Save Profile
+                      </Button>
+                  </CardFooter>
+              </Card>
+
               {/* Appearance Settings */}
               <Card className="shadow-lg rounded-xl">
                   <CardHeader>
@@ -240,7 +312,9 @@ export default function SettingsPageContent() {
                       </div>
                   </CardContent>
               </Card>
+          </div>
 
+          <div className="lg:col-span-1 space-y-8">
               {/* Workspace Settings */}
               <Card className="shadow-lg rounded-xl">
                   <CardHeader>
@@ -248,9 +322,9 @@ export default function SettingsPageContent() {
                           <Building className="h-6 w-6 text-muted-foreground" />
                           <CardTitle className="font-headline text-xl">Workspace</CardTitle>
                       </div>
-                    <CardDescription>Manage your workspace settings and team members.</CardDescription>
+                    <CardDescription>Manage your workspace settings.</CardDescription>
                   </CardHeader>
-                  <CardContent className="space-y-6">
+                  <CardContent className="space-y-4">
                       <div>
                           <Label htmlFor="workspaceName">Workspace Name</Label>
                           <Input 
@@ -261,13 +335,14 @@ export default function SettingsPageContent() {
                               disabled={isSavingWorkspace}
                           />
                       </div>
-                       <Button onClick={handleWorkspaceSave} disabled={isSavingWorkspace || workspaceName === user?.workspace?.name}>
-                          {isSavingWorkspace && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                       <Button onClick={handleWorkspaceSave} disabled={isSavingWorkspace || workspaceName === user?.workspace?.name} className="w-full">
+                          {isSavingWorkspace ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4"/>}
                           Save Workspace
                       </Button>
                   </CardContent>
               </Card>
-              {/* Team Settings */}
+              
+               {/* Team Settings */}
                <Card className="shadow-lg rounded-xl">
                   <CardHeader>
                       <div className="flex items-center gap-3">
@@ -306,43 +381,6 @@ export default function SettingsPageContent() {
                   </CardContent>
               </Card>
           </div>
-
-          <div className="lg:col-span-1 space-y-8">
-              {/* Profile Settings */}
-              <Card className="shadow-lg rounded-xl">
-                  <CardHeader>
-                  <CardTitle className="font-headline text-xl">My Profile</CardTitle>
-                  <CardDescription>Update your personal information.</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-6">
-                  <div className="flex items-center space-x-4">
-                      <Avatar className="h-16 w-16">
-                      <AvatarImage src={user?.photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${user?.displayName || user?.email}`} alt={user?.displayName || "User Avatar"} data-ai-hint="profile user"/>
-                      <AvatarFallback className="text-xl">{getInitials(user?.displayName)}</AvatarFallback>
-                      </Avatar>
-                      <Button variant="outline" size="sm" onClick={() => setIsAvatarDialogOpen(true)}>Change</Button>
-                  </div>
-                  <div>
-                      <Label htmlFor="displayName">Display Name</Label>
-                      <Input 
-                          id="displayName" 
-                          value={displayName}
-                          onChange={(e) => setDisplayName(e.target.value)}
-                          className="mt-1" 
-                          disabled={isSaving || authLoading}
-                      />
-                  </div>
-                  <div>
-                      <Label htmlFor="email">Email Address</Label>
-                      <Input id="email" type="email" defaultValue={user?.email || ''} disabled className="mt-1 bg-muted/50 cursor-not-allowed" />
-                  </div>
-                  <Button onClick={handleProfileSave} disabled={isSaving || authLoading || displayName === user?.displayName} className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
-                      {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Save Profile
-                  </Button>
-                  </CardContent>
-              </Card>
-          </div>
         </div>
 
 
@@ -350,10 +388,10 @@ export default function SettingsPageContent() {
          <Card className="shadow-lg rounded-xl">
           <CardHeader>
              <div className="flex items-center gap-3">
-                <Link className="h-6 w-6 text-muted-foreground" />
-                <CardTitle className="font-headline text-xl">Incoming Webhook</CardTitle>
+                <LinkIcon className="h-6 w-6 text-muted-foreground" />
+                <CardTitle className="font-headline text-xl">Incoming Webhook & Integrations</CardTitle>
             </div>
-            <CardDescription>Generate a unique webhook URL to send text data from any external service into a new Plan in TaskWiseAI.</CardDescription>
+            <CardDescription>Connect TaskWiseAI with other services.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             {/* Generic Webhook */}

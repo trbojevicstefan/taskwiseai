@@ -17,16 +17,14 @@ import {
   FupdateFirebaseAuthProfile, // Import the new specific function
 } from '@/lib/firebase/auth';
 import OnboardingWizard from "@/components/auth/OnboardingWizard";
+import type { Person } from '@/types/person'; // Import Person
 
 export interface Workspace {
   name: string;
 }
-export interface AppUser {
-  uid: string;
-  email: string | null;
-  displayName: string | null;
-  photoURL?: string | null;
-  createdAt?: any; 
+
+// Combine AppUser with Person to include all fields
+export interface AppUser extends Person {
   plan?: string;
   orgId?: string;
   tz?: string;
@@ -34,6 +32,7 @@ export interface AppUser {
   workspace?: Workspace;
   onboardingCompleted?: boolean;
 }
+
 
 interface AuthContextType {
   user: AppUser | null;
@@ -43,7 +42,7 @@ interface AuthContextType {
   signup: (email?: string, password?: string, displayName?: string) => Promise<void>;
   logout: () => Promise<void>;
   loginWithGoogle: () => Promise<void>;
-  updateUserProfile: (data: Partial<Omit<AppUser, 'uid' | 'email' | 'createdAt' | 'plan' | 'orgId' | 'tz' | 'firefliesWebhookToken'>>, avoidGlobalLoading?: boolean) => Promise<void>;
+  updateUserProfile: (data: Partial<Omit<AppUser, 'id' | 'uid' | 'email' | 'createdAt' | 'plan' | 'orgId' | 'tz' | 'firefliesWebhookToken'>>, avoidGlobalLoading?: boolean) => Promise<void>;
   completeOnboarding: () => Promise<void>;
 }
 
@@ -66,9 +65,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           let profile = await getUserProfile(fbUser.uid);
           if (!profile) {
             await createUserProfile(fbUser, { 
-              displayName: fbUser.displayName, 
+              name: fbUser.displayName, 
               email: fbUser.email, 
-              photoURL: fbUser.photoURL,
+              avatarUrl: fbUser.photoURL,
               workspace: { name: `${fbUser.displayName || fbUser.email?.split('@')[0]}'s Workspace` },
               onboardingCompleted: false, // New user default
             });
@@ -77,7 +76,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             // Backfill missing fields for existing users
             const updates: Partial<AppUser> = {};
             if (!profile.workspace) {
-              updates.workspace = { name: `${profile.displayName}'s Workspace` };
+              updates.workspace = { name: `${profile.name}'s Workspace` };
             }
             if (profile.onboardingCompleted === undefined) {
               updates.onboardingCompleted = true; // Assume existing users are onboarded
@@ -86,7 +85,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             profile = { ...profile, ...updates }; // Update local profile object
           }
 
-          setUser(profile);
+          setUser(profile as AppUser);
           const isAuthPage = pathname === '/login' || pathname === '/signup';
 
           if (profile) {
@@ -165,7 +164,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const updateUserProfile = async (data: Partial<Omit<AppUser, 'uid' | 'email'>>, avoidGlobalLoading = false) => {
+  const updateUserProfile = async (data: Partial<Omit<AppUser, 'id' | 'uid' | 'email'>>, avoidGlobalLoading = false) => {
     if (!firebaseUser) throw new Error("No user is currently signed in.");
     if (!avoidGlobalLoading) {
       setLoading(true);
@@ -174,13 +173,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       // 1. Update Firestore document
       await FupdateUserProfile(firebaseUser.uid, data);
 
-      // 2. Update Firebase Auth profile if displayName or photoURL are present
+      // 2. Update Firebase Auth profile if name or photoURL are present
       const authUpdateData: { displayName?: string | null; photoURL?: string | null } = {};
-      if (data.displayName !== undefined) {
-        authUpdateData.displayName = data.displayName;
+      if (data.name !== undefined) {
+        authUpdateData.displayName = data.name;
       }
-      if (data.photoURL !== undefined) {
-        authUpdateData.photoURL = data.photoURL;
+      if (data.avatarUrl !== undefined) {
+        authUpdateData.photoURL = data.avatarUrl;
       }
       
       if (Object.keys(authUpdateData).length > 0) {
@@ -189,7 +188,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       
       // 3. Fetch the latest profile from Firestore to update local state
       const updatedProfile = await getUserProfile(firebaseUser.uid);
-      setUser(updatedProfile);
+      setUser(updatedProfile as AppUser);
     } catch (error) {
       console.error("Error updating user profile:", error);
       throw error;
@@ -226,4 +225,3 @@ export const useAuth = () => {
   }
   return context;
 };
-
