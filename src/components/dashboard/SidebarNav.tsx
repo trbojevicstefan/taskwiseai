@@ -4,7 +4,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { MessageSquare, CheckSquare, BarChart3, Settings as SettingsIcon, LogOut, PlusCircle, Trash2, Edit3, Archive, Brain, Waypoints, Search, FolderOpen, MessageCircle as MessageCircleIcon, ListChecks as ListChecksIcon, LayoutTemplate, SquareKanban, Star, MoreVertical, Folder as FolderIcon, FolderPlus, X, Check } from 'lucide-react';
+import { MessageSquare, CheckSquare, BarChart3, Settings as SettingsIcon, LogOut, PlusCircle, Trash2, Edit3, Archive, Brain, Waypoints, Search, FolderOpen, MessageCircle as MessageCircleIcon, ListChecks as ListChecksIcon, LayoutTemplate, SquareKanban, Star, MoreVertical, Folder as FolderIcon, FolderPlus, X, Check, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
@@ -55,6 +55,7 @@ const mainNavItems = [
   { href: '/chat', label: 'Chat', icon: MessageSquare },
   { href: '/planning', label: 'Planning', icon: Brain },
   { href: '/explore', label: 'Explore', icon: Search },
+  { href: '/people', label: 'People', icon: Users },
 ];
 
 const truncateTitle = (title: string | undefined, maxLength: number = 25): string => {
@@ -472,7 +473,7 @@ export default function SidebarNav() {
       <div className="p-2 space-y-1">
         <SidebarMenu>
             {mainNavItems.map((item) => {
-              const isActive = pathname === item.href;
+              const isActive = pathname.startsWith(item.href);
               return (
               <SidebarMenuItem key={item.href}>
                 <SidebarMenuButton
