@@ -16,7 +16,8 @@ import {
   writeBatch,
   getDocs,
   type QueryConstraint,
-  collectionGroup
+  collectionGroup,
+  arrayUnion, // Import arrayUnion for client-side use
 } from "firebase/firestore";
 import { getFirebaseServices } from "./config"; // Firebase app and Firestore instance
 import type { AppUser } from "@/contexts/AuthContext";
@@ -316,7 +317,7 @@ export const addPerson = async (userId: string, personData: Omit<Person, 'id' | 
         const existingPersonDoc = querySnapshot.docs[0];
         await updateDoc(existingPersonDoc.ref, {
             lastSeenAt: serverTimestamp(),
-            sourceSessionIds: admin.firestore.FieldValue.arrayUnion(sourceSessionId),
+            sourceSessionIds: arrayUnion(sourceSessionId),
             // Optionally update email/title if new info is provided
             ...(personData.email && { email: personData.email }),
             ...(personData.title && { title: personData.title }),
