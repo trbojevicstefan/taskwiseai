@@ -30,7 +30,19 @@ const getInitials = (name: string | null | undefined) => {
     return name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
 };
 
-const DetailField = ({ icon: Icon, label, value, placeholder, onChange, onSave, isSaving, isEditing, onEditToggle }: {
+const DetailField = ({ 
+    icon: Icon, 
+    label, 
+    value, 
+    placeholder, 
+    onChange, 
+    onSave, 
+    isSaving, 
+    isEditing, 
+    onEditToggle,
+    className,
+    gradient = false
+}: {
     icon: React.ElementType;
     label: string;
     value: string;
@@ -40,31 +52,32 @@ const DetailField = ({ icon: Icon, label, value, placeholder, onChange, onSave, 
     isSaving: boolean;
     isEditing: boolean;
     onEditToggle: () => void;
+    className?: string;
+    gradient?: boolean;
 }) => (
-    <div className="animated-gradient-border-wrapper rounded-lg">
-        <div className="p-4 rounded-lg bg-background/40">
-            <div className="flex items-center justify-between mb-1">
-                <Label htmlFor={`person-${label.toLowerCase()}`} className="flex items-center text-sm font-medium text-muted-foreground group-hover/field:text-primary transition-colors">
-                    <Icon className="mr-2 h-4 w-4 transition-transform group-hover/field:scale-110" />
-                    {label}
-                </Label>
-                {!isEditing && (
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onEditToggle}>
-                        <Edit3 className="h-4 w-4" />
-                    </Button>
-                )}
+    <div className={cn("p-4 rounded-lg bg-card/50 border border-border/30 relative group", className)}>
+        <Label htmlFor={`person-${label.toLowerCase()}`} className="flex items-center text-sm font-medium text-muted-foreground mb-1">
+            <Icon className="mr-2 h-4 w-4" />
+            {label}
+        </Label>
+        
+        {gradient && <div className="absolute inset-0 -z-10 bg-gradient-to-br from-purple-500/20 via-fuchsia-500/20 to-orange-500/20 rounded-lg opacity-60 group-hover:opacity-100 transition-opacity" />}
+
+        {isEditing ? (
+             <div className="flex items-center gap-2 mt-2">
+                <Input id={`person-${label.toLowerCase()}`} value={value} onChange={onChange} placeholder={placeholder} disabled={isSaving} onKeyDown={(e) => e.key === 'Enter' && onSave()} autoFocus className="bg-background/70"/>
+                <Button size="sm" onClick={onSave} disabled={isSaving} className="w-24 bg-primary text-primary-foreground hover:bg-primary/90">
+                    {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
+                </Button>
             </div>
-            {isEditing ? (
-                 <div className="flex items-center gap-2">
-                    <Input id={`person-${label.toLowerCase()}`} value={value} onChange={onChange} placeholder={placeholder} disabled={isSaving} onKeyDown={(e) => e.key === 'Enter' && onSave()} autoFocus />
-                    <Button size="sm" onClick={onSave} disabled={isSaving} className="w-24">
-                        {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save'}
-                    </Button>
-                </div>
-            ) : (
-                <p className="text-base font-medium min-h-[40px] flex items-center px-3">{value || <span className="text-muted-foreground italic">{placeholder}</span>}</p>
-            )}
-        </div>
+        ) : (
+             <div className="flex items-center justify-between min-h-[40px]">
+                <p className="text-base font-medium text-foreground">{value || <span className="text-muted-foreground italic">{placeholder}</span>}</p>
+                <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity" onClick={onEditToggle}>
+                    <Edit3 className="h-4 w-4 text-muted-foreground" />
+                </Button>
+             </div>
+        )}
     </div>
 );
 
@@ -90,16 +103,6 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
       return acc;
     }, {} as Record<string, Task[]>);
   }, [tasks]);
-
-  const hasChanges = useMemo(() => {
-    if (!person || Object.keys(editablePerson).length === 0) return false;
-    for (const key in editablePerson) {
-      if (editablePerson[key as keyof Person] !== person[key as keyof Person]) {
-        return true;
-      }
-    }
-    return false;
-  }, [person, editablePerson]);
 
   useEffect(() => {
     if (user?.uid && personId) {
@@ -189,7 +192,7 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
+        {/* Header Section */}
         <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5 }} className="flex items-center gap-4">
             <Avatar className="w-20 h-20 border-4 border-primary/20">
                 <AvatarImage src={editablePerson.avatarUrl || `https://api.dicebear.com/8.x/initials/svg?seed=${editablePerson.name}`} alt={editablePerson.name} />
@@ -200,45 +203,47 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
                  <p className="text-muted-foreground text-lg">{person.title || "No title specified"}</p>
             </div>
         </motion.div>
-      </div>
     
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <DetailField 
-            icon={User}
-            label="Name"
-            value={editablePerson.name || ''}
-            placeholder="Enter name"
-            onChange={(e) => handleInputChange('name', e.target.value)}
-            onSave={() => handleSaveChanges('name')}
-            isSaving={isSaving && editingField === 'name'}
-            isEditing={editingField === 'name'}
-            onEditToggle={() => setEditingField(editingField === 'name' ? null : 'name')}
-        />
-         <DetailField 
-            icon={Mail}
-            label="Email"
-            value={editablePerson.email || ''}
-            placeholder="Enter email"
-            onChange={(e) => handleInputChange('email', e.target.value)}
-            onSave={() => handleSaveChanges('email')}
-            isSaving={isSaving && editingField === 'email'}
-            isEditing={editingField === 'email'}
-            onEditToggle={() => setEditingField(editingField === 'email' ? null : 'email')}
-        />
-         <DetailField 
-            icon={Briefcase}
-            label="Title"
-            value={editablePerson.title || ''}
-            placeholder="Enter title"
-            onChange={(e) => handleInputChange('title', e.target.value)}
-            onSave={() => handleSaveChanges('title')}
-            isSaving={isSaving && editingField === 'title'}
-            isEditing={editingField === 'title'}
-            onEditToggle={() => setEditingField(editingField === 'title' ? null : 'title')}
-        />
-      </div>
+        {/* Personal Details Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <DetailField
+                gradient
+                icon={User}
+                label="Name"
+                value={editablePerson.name || ''}
+                placeholder="Enter name"
+                onChange={(e) => handleInputChange('name', e.target.value)}
+                onSave={() => handleSaveChanges('name')}
+                isSaving={isSaving && editingField === 'name'}
+                isEditing={editingField === 'name'}
+                onEditToggle={() => setEditingField(editingField === 'name' ? null : 'name')}
+            />
+            <DetailField 
+                icon={Mail}
+                label="Email"
+                value={editablePerson.email || ''}
+                placeholder="Enter email"
+                onChange={(e) => handleInputChange('email', e.target.value)}
+                onSave={() => handleSaveChanges('email')}
+                isSaving={isSaving && editingField === 'email'}
+                isEditing={editingField === 'email'}
+                onEditToggle={() => setEditingField(editingField === 'email' ? null : 'email')}
+            />
+            <DetailField 
+                icon={Briefcase}
+                label="Title"
+                value={editablePerson.title || ''}
+                placeholder="Enter title"
+                onChange={(e) => handleInputChange('title', e.target.value)}
+                onSave={() => handleSaveChanges('title')}
+                isSaving={isSaving && editingField === 'title'}
+                isEditing={editingField === 'title'}
+                onEditToggle={() => setEditingField(editingField === 'title' ? null : 'title')}
+            />
+        </div>
 
-       <Card>
+        {/* Integration Aliases Card */}
+        <Card className="bg-card/40 border border-border/30">
             <CardHeader>
                 <CardTitle className="flex items-center gap-2"><Bot className="text-primary"/> Integration Aliases</CardTitle>
                 <CardDescription>Add nicknames or IDs from other platforms to improve future fuzzy matching when extracting people from transcripts.</CardDescription>
@@ -291,54 +296,55 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
             </CardContent>
         </Card>
       
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Briefcase className="text-primary"/> Assigned Tasks ({tasks.length})</CardTitle>
-          <CardDescription>A complete history of all tasks assigned to {person.name}, grouped by their source session.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {tasks.length > 0 ? (
-            <Accordion type="multiple" defaultValue={Object.keys(groupedTasks)} className="w-full">
-              {Object.entries(groupedTasks).map(([sessionName, sessionTasks]) => (
-                <AccordionItem value={sessionName} key={sessionName}>
-                  <AccordionTrigger className="hover:no-underline">
-                      <div className="flex items-center gap-3">
-                        <MessageSquare className="h-5 w-5 text-muted-foreground"/>
-                        <span className="font-semibold text-lg">{sessionName}</span>
-                        <Badge variant="secondary">{sessionTasks.length}</Badge>
-                      </div>
-                  </AccordionTrigger>
-                  <AccordionContent>
-                     <div className="space-y-3 pl-6 border-l-2 border-primary/20 ml-2">
-                        {sessionTasks.map(task => (
-                           <div key={task.id} className="p-3 rounded-md border bg-background hover:bg-muted/50 transition-colors">
-                            <div className="flex justify-between items-start">
-                                <div>
-                                <p className="font-semibold">{task.title}</p>
-                                {task.description && <p className="text-sm text-muted-foreground mt-1">{task.description}</p>}
+        {/* Assigned Tasks Card */}
+        <Card className="bg-card/40 border border-border/30">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><Briefcase className="text-primary"/> Assigned Tasks ({tasks.length})</CardTitle>
+              <CardDescription>A complete history of all tasks assigned to {person.name}, grouped by their source session.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {tasks.length > 0 ? (
+                <Accordion type="multiple" defaultValue={Object.keys(groupedTasks)} className="w-full">
+                  {Object.entries(groupedTasks).map(([sessionName, sessionTasks]) => (
+                    <AccordionItem value={sessionName} key={sessionName}>
+                      <AccordionTrigger className="hover:no-underline">
+                          <div className="flex items-center gap-3">
+                            <MessageSquare className="h-5 w-5 text-muted-foreground"/>
+                            <span className="font-semibold text-lg">{sessionName}</span>
+                            <Badge variant="secondary">{sessionTasks.length}</Badge>
+                          </div>
+                      </AccordionTrigger>
+                      <AccordionContent className="pl-6 border-l-2 border-primary/20 ml-2">
+                         <div className="space-y-3">
+                            {sessionTasks.map(task => (
+                               <div key={task.id} className="p-3 rounded-md border bg-background hover:bg-muted/50 transition-colors">
+                                <div className="flex justify-between items-start">
+                                    <div>
+                                    <p className="font-semibold">{task.title}</p>
+                                    {task.description && <p className="text-sm text-muted-foreground mt-1">{task.description}</p>}
+                                    </div>
+                                    <div className="text-right text-sm flex-shrink-0 ml-4">
+                                    <Badge variant={
+                                        task.status === 'done' ? 'default' : 
+                                        task.status === 'inprogress' ? 'secondary' : 'outline'
+                                    } className={cn("capitalize", task.status === 'done' && 'bg-green-600')}>{task.status}</Badge>
+                                    <p className="text-xs text-muted-foreground mt-1">{task.dueAt ? format(new Date(task.dueAt as string), 'MMM d, yyyy') : 'No due date'}</p>
+                                    </div>
                                 </div>
-                                <div className="text-right text-sm flex-shrink-0 ml-4">
-                                <Badge variant={
-                                    task.status === 'done' ? 'default' : 
-                                    task.status === 'inprogress' ? 'secondary' : 'outline'
-                                } className={cn("capitalize", task.status === 'done' && 'bg-green-600')}>{task.status}</Badge>
-                                <p className="text-xs text-muted-foreground mt-1">{task.dueAt ? format(new Date(task.dueAt as string), 'MMM d, yyyy') : 'No due date'}</p>
                                 </div>
-                            </div>
-                            </div>
-                        ))}
-                    </div>
-                  </AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
-          ) : (
-             <div className="text-center py-12 text-muted-foreground">
-                <p>No tasks have been assigned to {person.name} yet.</p>
-             </div>
-          )}
-        </CardContent>
-      </Card>
+                            ))}
+                        </div>
+                      </AccordionContent>
+                    </AccordionItem>
+                  ))}
+                </Accordion>
+              ) : (
+                 <div className="text-center py-12 text-muted-foreground">
+                    <p>No tasks have been assigned to {person.name} yet.</p>
+                 </div>
+              )}
+            </CardContent>
+        </Card>
     </div>
   );
 }
