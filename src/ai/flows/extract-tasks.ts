@@ -13,7 +13,12 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
-import { PersonSchema } from './process-pasted-content'; // Re-use from the other flow
+
+const PersonSchema = z.object({
+    name: z.string().describe("The full name of the person identified in the transcript."),
+    email: z.string().optional().describe("The person's email address, if mentioned."),
+    title: z.string().optional().describe("The person's job title or role, if mentioned."),
+});
 
 const BaseTaskSchema = z.object({
   title: z.string().describe('The meaningful and descriptive title of the task, topic, or item. Avoid using generic placeholders. Ensure title is not empty.'),
@@ -196,4 +201,4 @@ const extractTasksFromChatFlow = ai.defineFlow(
   }
 );
 
-  
+    
