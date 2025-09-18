@@ -1,4 +1,4 @@
-
+// src/app/page.tsx
 "use client";
 
 import React, { useMemo, useState } from "react";
@@ -33,6 +33,7 @@ import {
   TabsContent,
 } from "@/components/ui/tabs";
 import { Logo } from "@/components/ui/logo";
+import AnimatedTaskHero from "@/components/landing/AnimatedTaskHero";
 
 const brandGradient =
   "bg-[radial-gradient(1200px_600px_at_10%_10%,rgba(255,86,48,0.25),transparent_60%),radial-gradient(1200px_600px_at_90%_20%,rgba(255,175,0,0.25),transparent_60%),radial-gradient(1200px_600px_at_50%_90%,rgba(255,0,128,0.25),transparent_60%)]";
@@ -70,90 +71,6 @@ const Section = ({
     {children}
   </section>
 );
-
-function DemoExtractor() {
-  const text =
-    "Team synced on the Q3 roadmap. Record a kickoff on Monday, invite Legal to review the DPA, ship the public beta by July 20, and create a follow‑up deck for investors.";
-
-  const tasks = useMemo(() => {
-    // Very lightweight demo parser – split on punctuation and keep imperative-y sentences.
-    return text
-      .split(/(?<=[.!?])\s+/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .flatMap((s) =>
-        s
-          .replace(/\band\b/gi, "•")
-          .split("•")
-          .map((x) => x.trim())
-      )
-      .filter((s) => /\b(create|record|invite|ship|review|draft|email|schedule|publish|summarize|assign|plan|design)/i.test(s))
-      .slice(0, 6);
-  }, [text]);
-
-  return (
-    <Card className="border-white/10 bg-white/5 backdrop-blur">
-      <CardContent className="p-4 sm:p-6">
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div>
-            <div className="mb-2 flex items-center gap-2">
-              <Pill>
-                <Mic className="h-3.5 w-3.5" /> Transcript
-              </Pill>
-              <Pill>
-                <Sparkles className="h-3.5 w-3.5" /> AI
-              </Pill>
-            </div>
-            <Textarea
-              value={text}
-              readOnly
-              className="min-h-[160px] border-white/10 bg-black/30 text-white placeholder:text-white/40"
-              placeholder="Paste your meeting transcript, idea dump, or notes…"
-            />
-            <div className="mt-3 flex items-center gap-2 text-xs text-white/60">
-              <Upload className="h-3.5 w-3.5" />
-              Supports: audio, video, text
-            </div>
-          </div>
-
-          <div>
-            <div className="mb-3 flex items-center gap-2">
-              <Pill>
-                <CheckCircle2 className="h-3.5 w-3.5" /> Suggested Tasks
-              </Pill>
-            </div>
-            <ul className="space-y-2">
-              {tasks.length === 0 && (
-                <li className="rounded-lg border border-white/10 bg-black/20 p-4 text-sm text-white/60">
-                  No tasks yet. Type a few action statements above to see the extractor at work.
-                </li>
-              )}
-              {tasks.map((t, i) => (
-                <li
-                  key={i}
-                  className="group flex items-start gap-3 rounded-lg border border-white/10 bg-black/30 p-3 text-sm text-white/90"
-                >
-                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FF4D4D] via-[#FF9900] to-[#FF2E97] text-[10px] font-bold text-white">
-                    {i + 1}
-                  </span>
-                  <span className="flex-1 leading-5">{t}</span>
-                  <Button size="sm" variant="secondary" className="hidden sm:inline-flex bg-white/10 text-white hover:bg-white/20">
-                    Assign
-                  </Button>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-4 flex items-center gap-3">
-              <Button className="bg-gradient-to-r from-[#FF4D4D] via-[#FF9900] to-[#FF2E97] text-white shadow-lg shadow-[#ff4d4d]/20">
-                Create tasks <ChevronRight className="ml-1 h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
 
 function ExploreMindmapTabs() {
   return (
@@ -292,7 +209,7 @@ export default function TaskwiseAIPage() {
             <Button variant="secondary" className="hidden sm:inline-flex bg-white/10 text-white hover:bg-white/20" asChild>
                 <Link href="/login">Sign in</Link>
             </Button>
-            <Button className="bg-gradient-to-r from-[#FF4D4D] via-[#FF9900] to-[#FF2E97] text-white shadow-lg shadow-[#ff4d4d]/20" asChild>
+            <Button className="gem-button bg-gradient-to-r from-[#FF4D4D] via-[#FF9900] to-[#FF2E97] text-white" asChild>
               <Link href="/signup">Get started</Link>
             </Button>
           </div>
@@ -316,7 +233,7 @@ export default function TaskwiseAIPage() {
               TaskwiseAI breaks down transcripts, notes, or loose ideas into prioritized tasks, timelines, and mind‑maps. Explore your work, plan visually, or chat with AI to extract what matters.
             </p>
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3">
-              <Button size="lg" className="bg-gradient-to-r from-[#FF4D4D] via-[#FF9900] to-[#FF2E97] text-white shadow-lg shadow-[#ff4d4d]/20" asChild>
+              <Button size="lg" className="gem-button bg-gradient-to-r from-[#FF4D4D] via-[#FF9900] to-[#FF2E97] text-white" asChild>
                 <Link href="/signup">Try it free</Link>
               </Button>
               <Button size="lg" variant="secondary" className="bg-white/10 text-white hover:bg-white/20">
@@ -334,16 +251,9 @@ export default function TaskwiseAIPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
-            className="relative mt-8 lg:mt-0"
+            className="relative mt-8 lg:mt-0 perspective-container-hero"
           >
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-2 shadow-2xl backdrop-blur">
-              <div className="rounded-xl border border-white/10 bg-black/40 p-4">
-                <div className="mb-3 flex items-center gap-2 text-xs text-white/60">
-                  <Wand2 className="h-3.5 w-3.5" /> Live Extractor
-                </div>
-                <DemoExtractor />
-              </div>
-            </div>
+            <AnimatedTaskHero />
           </motion.div>
         </div>
       </section>
@@ -447,5 +357,3 @@ export default function TaskwiseAIPage() {
     </main>
   );
 }
-
-    

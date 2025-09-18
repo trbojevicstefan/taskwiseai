@@ -1,4 +1,3 @@
-
 // src/components/auth/OnboardingWizard.tsx
 "use client";
 
@@ -60,17 +59,17 @@ const birthdayPlanTasks: ExtractedTaskSchema[] = [
         { id: 'bp-1-1', title: 'Finalize guest list', priority: 'high', subtasks: null },
         { id: 'bp-1-2', title: 'Design and send out invitations', priority: 'medium', dueAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(), subtasks: null },
         { id: 'bp-1-3', title: 'Track RSVPs', priority: 'low', subtasks: null },
-    ], description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null },
+    ], description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null, assignee: null, assigneeName: null },
     { id: 'bp-2', title: 'Venue & Decorations', priority: 'high', subtasks: [
         { id: 'bp-2-1', title: 'Book party venue', priority: 'high', subtasks: null },
         { id: 'bp-2-2', title: 'Plan theme and decorations', priority: 'medium', subtasks: null },
         { id: 'bp-2-3', title: 'Purchase or make decorations', priority: 'medium', subtasks: null },
-    ], description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null },
+    ], description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null, assignee: null, assigneeName: null },
     { id: 'bp-3', title: 'Food & Drinks', priority: 'medium', subtasks: [
         { id: 'bp-3-1', title: 'Plan the menu', priority: 'medium', subtasks: null },
         { id: 'bp-3-2', title: 'Order the birthday cake', priority: 'high', subtasks: null },
         { id: 'bp-3-3', title: 'Buy drinks and snacks', priority: 'low', subtasks: null },
-    ], description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null },
+    ], description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null, assignee: null, assigneeName: null },
 ];
 
 const cakeTopic = "Bake a delicious chocolate cake";
@@ -200,84 +199,90 @@ const OnboardingWizard = () => {
         switch (currentStep) {
             case 1:
                 return (
-                     <div className="animated-gradient-border-wrapper--active">
-                        <div className="text-center p-6 bg-card rounded-xl shadow-2xl">
-                            <div className="flex justify-center mb-6">
-                               <Logo size="md" />
-                            </div>
-                            <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
-                                <Building size={24} />
-                            </div>
-                            <h2 className="text-2xl font-bold font-headline mb-2">{`Welcome, ${user?.displayName || 'User'}!`}</h2>
-                            <p className="text-muted-foreground mb-6">Let's start by giving your workspace a name. This helps you organize everything.</p>
-                            <div className="mb-6">
-                                <Input placeholder="e.g., My Company, Side Hustle, etc." value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} disabled={isLoading} onKeyDown={(e) => handleKeyDown(e, 1)}/>
-                            </div>
-                            <Button size="lg" className="w-full" onClick={handleStep1Submit} disabled={isLoading}>
-                                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : "Set Name & Continue"}
-                            </Button>
+                     <Step key={1} step={1} currentStep={currentStep}>
+                        <div className="animated-gradient-border-wrapper--active">
+                           <div className="text-center p-6 bg-card rounded-xl shadow-2xl">
+                               <div className="flex justify-center mb-6">
+                                  <Logo size="md" />
+                               </div>
+                               <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
+                                   <Building size={24} />
+                               </div>
+                               <h2 className="text-2xl font-bold font-headline mb-2">{`Welcome, ${user?.displayName || 'User'}!`}</h2>
+                               <p className="text-muted-foreground mb-6">Let's start by giving your workspace a name. This helps you organize everything.</p>
+                               <div className="mb-6">
+                                   <Input placeholder="e.g., My Company, Side Hustle, etc." value={workspaceName} onChange={(e) => setWorkspaceName(e.target.value)} disabled={isLoading} onKeyDown={(e) => handleKeyDown(e, 1)}/>
+                               </div>
+                               <Button size="lg" className="w-full" onClick={handleStep1Submit} disabled={isLoading}>
+                                   {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : "Set Name & Continue"}
+                               </Button>
+                           </div>
                         </div>
-                     </div>
+                     </Step>
                 );
             case 2:
                  return (
-                     <div className="animated-gradient-border-wrapper--active">
-                        <div className="text-center p-6 bg-card rounded-xl shadow-2xl">
-                            <div className="flex justify-center mb-6">
-                               <Logo size="md" />
-                            </div>
-                            <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
-                                <FolderPlus size={24} />
-                            </div>
-                            <h2 className="text-2xl font-bold font-headline mb-2">Create Your First Project Folder</h2>
-                            <p className="text-muted-foreground mb-6">Folders are how you organize different projects or areas of your life. Let's create one.</p>
-                            <div className="mb-6">
-                                <Input placeholder="e.g., Q3 Marketing, Website Redesign..." value={folderName} onChange={(e) => setFolderName(e.target.value)} disabled={isLoading} onKeyDown={(e) => handleKeyDown(e, 2)}/>
-                            </div>
-                            <Button size="lg" className="w-full" onClick={handleStep2Submit} disabled={isLoading}>
-                                {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : "Create Folder & Continue"}
-                            </Button>
+                     <Step key={2} step={2} currentStep={currentStep}>
+                        <div className="animated-gradient-border-wrapper--active">
+                           <div className="text-center p-6 bg-card rounded-xl shadow-2xl">
+                               <div className="flex justify-center mb-6">
+                                  <Logo size="md" />
+                               </div>
+                               <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
+                                   <FolderPlus size={24} />
+                               </div>
+                               <h2 className="text-2xl font-bold font-headline mb-2">Create Your First Project Folder</h2>
+                               <p className="text-muted-foreground mb-6">Folders are how you organize different projects or areas of your life. Let's create one.</p>
+                               <div className="mb-6">
+                                   <Input placeholder="e.g., Q3 Marketing, Website Redesign..." value={folderName} onChange={(e) => setFolderName(e.target.value)} disabled={isLoading} onKeyDown={(e) => handleKeyDown(e, 2)}/>
+                               </div>
+                               <Button size="lg" className="w-full" onClick={handleStep2Submit} disabled={isLoading}>
+                                   {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : "Create Folder & Continue"}
+                               </Button>
+                           </div>
                         </div>
-                     </div>
+                     </Step>
                 );
             case 3:
                 return (
-                     <div className="animated-gradient-border-wrapper--active">
-                         <div className="text-center p-6 bg-card rounded-xl shadow-2xl">
-                             <div className="flex justify-center mb-6">
-                               <Logo size="md" />
-                            </div>
-                            <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
-                                <Sparkles size={24} />
-                            </div>
-                            <h2 className="text-2xl font-bold font-headline mb-2">Get Started with an Example</h2>
-                            <p className="text-muted-foreground mb-6">Choose a template to see how TaskWiseAI can work for you.</p>
-                            <div className="grid grid-cols-1 gap-4">
-                                 <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleTemplateSelection('chat')} disabled={isLoading}>
-                                     <MessageSquare className="mr-4 h-6 w-6 text-blue-500"/>
-                                     <div>
-                                         <p className="font-semibold">Meeting Task Extraction</p>
-                                         <p className="text-xs text-muted-foreground">Extract action items from a sample meeting transcript.</p>
-                                     </div>
-                                 </Button>
-                                  <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleTemplateSelection('plan')} disabled={isLoading}>
-                                     <PartyPopper className="mr-4 h-6 w-6 text-fuchsia-500"/>
-                                     <div>
-                                         <p className="font-semibold">Plan a Birthday Party</p>
-                                         <p className="text-xs text-muted-foreground">See a pre-made hierarchical plan with tasks and sub-tasks.</p>
-                                     </div>
-                                 </Button>
-                                  <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleTemplateSelection('explore')} disabled={isLoading}>
-                                     <Brain className="mr-4 h-6 w-6 text-orange-500"/>
-                                     <div>
-                                         <p className="font-semibold">Explore "Bake a Cake"</p>
-                                         <p className="text-xs text-muted-foreground">Visualize all the steps in an interactive mind map.</p>
-                                     </div>
-                                 </Button>
-                            </div>
-                             {isLoading && <div className="flex items-center justify-center gap-2 mt-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin"/> Generating your example...</div>}
-                        </div>
-                     </div>
+                     <Step key={3} step={3} currentStep={currentStep}>
+                         <div className="animated-gradient-border-wrapper--active">
+                            <div className="text-center p-6 bg-card rounded-xl shadow-2xl">
+                                <div className="flex justify-center mb-6">
+                                  <Logo size="md" />
+                               </div>
+                               <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
+                                   <Sparkles size={24} />
+                               </div>
+                               <h2 className="text-2xl font-bold font-headline mb-2">Get Started with an Example</h2>
+                               <p className="text-muted-foreground mb-6">Choose a template to see how TaskWiseAI can work for you.</p>
+                               <div className="grid grid-cols-1 gap-4">
+                                    <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleTemplateSelection('chat')} disabled={isLoading}>
+                                        <MessageSquare className="mr-4 h-6 w-6 text-blue-500"/>
+                                        <div>
+                                            <p className="font-semibold">Meeting Task Extraction</p>
+                                            <p className="text-xs text-muted-foreground">Extract action items from a sample meeting transcript.</p>
+                                        </div>
+                                    </Button>
+                                     <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleTemplateSelection('plan')} disabled={isLoading}>
+                                        <PartyPopper className="mr-4 h-6 w-6 text-fuchsia-500"/>
+                                        <div>
+                                            <p className="font-semibold">Plan a Birthday Party</p>
+                                            <p className="text-xs text-muted-foreground">See a pre-made hierarchical plan with tasks and sub-tasks.</p>
+                                        </div>
+                                     </Button>
+                                      <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleTemplateSelection('explore')} disabled={isLoading}>
+                                         <Brain className="mr-4 h-6 w-6 text-orange-500"/>
+                                         <div>
+                                             <p className="font-semibold">Explore "Bake a Cake"</p>
+                                             <p className="text-xs text-muted-foreground">Visualize all the steps in an interactive mind map.</p>
+                                         </div>
+                                      </Button>
+                               </div>
+                                {isLoading && <div className="flex items-center justify-center gap-2 mt-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin"/> Generating your example...</div>}
+                           </div>
+                         </div>
+                     </Step>
                 );
             default:
                 return null;
