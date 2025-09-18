@@ -415,6 +415,30 @@
     }
   }
 
+  /* New Gem Icon Buttons for QuickShare */
+  .gem-icon-button {
+    @apply h-10 w-10 rounded-full flex items-center justify-center text-white transition-all duration-200 ease-in-out;
+    @apply shadow-[inset_0_1px_1px_rgba(255,255,255,0.3),inset_0_-1px_2px_rgba(0,0,0,0.4),0_2px_4px_rgba(0,0,0,0.2)];
+  }
+  .gem-icon-button:hover {
+    @apply scale-110 shadow-[inset_0_1px_2px_rgba(255,255,255,0.5),inset_0_-2px_4px_rgba(0,0,0,0.5),0_4px_8px_rgba(0,0,0,0.3)];
+  }
+  .gem-icon-button:active {
+    @apply scale-100 shadow-[inset_0_2px_4px_rgba(0,0,0,0.5)];
+  }
+
+  .gem-icon-button-slack {
+    @apply bg-gradient-to-br from-[#4A154B] to-[#36C5F0];
+  }
+  .gem-icon-button-email {
+    @apply bg-gradient-to-br from-blue-500 to-blue-700;
+  }
+  .gem-icon-button-sms {
+    @apply bg-gradient-to-br from-green-500 to-green-700;
+  }
+  .gem-icon-button-n8n {
+    @apply bg-gradient-to-br from-purple-600 to-indigo-700;
+  }
 }
 
     
