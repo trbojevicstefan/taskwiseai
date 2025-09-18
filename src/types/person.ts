@@ -11,3 +11,7 @@ export interface Person {
   createdAt: any; // Firestore Timestamp
   lastSeenAt: any; // Firestore Timestamp
 }
+
+export interface PersonWithTaskCount extends Person {
+    taskCount: number;
+}

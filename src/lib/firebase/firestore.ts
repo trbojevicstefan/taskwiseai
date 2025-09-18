@@ -27,6 +27,7 @@ import type { PlanningSession } from "@/types/chat";
 import type { ExploreSession } from "@/types/chat";
 import type { ExtractedTaskSchema } from "@/types/chat";
 import type { Folder } from '@/types/folder';
+import type { Person, PersonWithTaskCount } from '@/types/person';
 import { v4 as uuidv4 } from 'uuid';
 
 
@@ -101,6 +102,29 @@ const projectPath = (userId: string) => `users/${userId}/projects`;
 
 export const onUserProjectsSnapshot = (userId: string, callback: (projects: Project[]) => void) =>
   onCollectionSnapshot<Project>(projectPath(userId), callback, [orderBy("createdAt", "desc")]);
+
+export const addProject = async (userId: string, projectData: Omit<Project, 'id'|'userId'|'createdAt'>): Promise<string> => {
+    return addDocument<Project>(projectPath(userId), {...projectData, userId});
+};
+
+export const updateProject = (userId: string, projectId: string, projectData: Partial<Project>) => 
+    updateDocument(projectPath(userId), projectId, projectData);
+
+export const deleteProject = async (userId: string, projectId: string) => {
+    const { db } = getFirebaseServices();
+    if (!db) throw new Error("Firestore not initialized.");
+
+    // Delete project and all tasks within it
+    const batch = writeBatch(db);
+    const projRef = doc(db, projectPath(userId), projectId);
+    batch.delete(projRef);
+
+    const tasksQuery = query(collection(db, taskPath(userId)), where("projectId", "==", projectId));
+    const tasksSnapshot = await getDocs(tasksQuery);
+    tasksSnapshot.forEach(doc => batch.delete(doc.ref));
+
+    await batch.commit();
+};
 
 
 // --- Folders (for session organization) ---
@@ -273,6 +297,110 @@ export const updateExploreSessionInFirestore = (userId: string, sessionId: strin
 
 export const deleteExploreSessionFromFirestore = (userId: string, sessionId: string): Promise<void> =>
   deleteDocument(exploreSessionCollectionPath(userId), sessionId);
+
+
+// --- People ---
+const peoplePath = (userId: string) => `users/${userId}/people`;
+
+export const addPerson = async (userId: string, personData: Omit<Person, 'id' | 'userId' | 'createdAt' | 'lastSeenAt'>, sourceSessionId: string): Promise<string> => {
+    const { db } = getFirebaseServices();
+    if (!db) throw new Error("Firestore not initialized.");
+
+    const peopleCollection = collection(db, peoplePath(userId));
+    // Check if person already exists by name
+    const q = query(peopleCollection, where("name", "==", personData.name));
+    const querySnapshot = await getDocs(q);
+
+    if (!querySnapshot.empty) {
+        // Person exists, update them
+        const existingPersonDoc = querySnapshot.docs[0];
+        await updateDoc(existingPersonDoc.ref, {
+            lastSeenAt: serverTimestamp(),
+            sourceSessionIds: admin.firestore.FieldValue.arrayUnion(sourceSessionId),
+            // Optionally update email/title if new info is provided
+            ...(personData.email && { email: personData.email }),
+            ...(personData.title && { title: personData.title }),
+        });
+        return existingPersonDoc.id;
+    } else {
+        // Person does not exist, create new
+        const newPersonData = {
+            ...personData,
+            userId,
+            createdAt: serverTimestamp(),
+            lastSeenAt: serverTimestamp(),
+            sourceSessionIds: [sourceSessionId],
+        };
+        const docRef = await addDoc(peopleCollection, newPersonData);
+        return docRef.id;
+    }
+};
+
+export const onPeopleSnapshot = (userId: string, callback: (people: PersonWithTaskCount[]) => void): (() => void) => {
+    const { db } = getFirebaseServices();
+    if (!db) { console.warn("Firestore not initialized."); return () => {}; }
+
+    const peopleQuery = query(collection(db, peoplePath(userId)), orderBy("lastSeenAt", "desc"));
+
+    return onSnapshot(peopleQuery, async (snapshot) => {
+        const people = snapshot.docs.map(doc => ({ ...doc.data() as Person, id: doc.id }));
+        // In a real app with many tasks, this would be inefficient.
+        // A better approach would be to use a cloud function to maintain a `taskCount` on the person document.
+        // For this prototype, we'll do the count on the client.
+        const tasksQuery = query(collection(db, taskPath(userId)));
+        const tasksSnapshot = await getDocs(tasksQuery);
+        const tasks = tasksSnapshot.docs.map(doc => doc.data() as Task);
+
+        const peopleWithCounts: PersonWithTaskCount[] = people.map(person => {
+            const taskCount = tasks.filter(task => task.assignee?.uid === person.id).length;
+            return { ...person, taskCount };
+        });
+
+        callback(peopleWithCounts);
+    }, (error) => {
+        console.error("Error on People snapshot:", error);
+    });
+};
+
+export const getPersonDetails = async (userId: string, personId: string): Promise<PersonWithTaskCount | null> => {
+    const person = await getDocument<Person>(peoplePath(userId), personId);
+    if (!person) return null;
+    
+    // Again, simulating the task count for the detail view.
+    const { db } = getFirebaseServices();
+    if (!db) return { ...person, taskCount: 0 };
+    const tasksQuery = query(collection(db, taskPath(userId)), where("assignee.uid", "==", personId));
+    const tasksSnapshot = await getDocs(tasksQuery);
+    
+    return { ...person, taskCount: tasksSnapshot.size };
+};
+
+export const getTasksForPerson = async (userId: string, personId: string): Promise<Task[]> => {
+    const { db } = getFirebaseServices();
+    if (!db) return [];
+    const tasksQuery = query(
+        collection(db, taskPath(userId)),
+        where("assignee.uid", "==", personId),
+        orderBy("createdAt", "desc")
+    );
+    return getCollection<Task>("", [tasksQuery] as any); // Bit of a hack to reuse getCollection
+};
+
+export const onTasksForPersonSnapshot = (userId: string, personId: string, callback: (tasks: Task[]) => void): (() => void) => {
+    const { db } = getFirebaseServices();
+    if (!db) { console.warn("Firestore not initialized."); return () => {}; }
+    
+    const tasksQuery = query(
+        collection(db, taskPath(userId)),
+        where("assignee.uid", "==", personId),
+        orderBy("createdAt", "desc")
+    );
+    
+    return onSnapshot(tasksQuery, (snapshot) => {
+        const tasks = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Task));
+        callback(tasks);
+    });
+};
 
 
 // --- Integrations ---

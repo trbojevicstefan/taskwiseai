@@ -78,7 +78,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Logo } from '@/components/ui/logo';
-import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
+import { sanitizeTaskForFirestore, addPerson } from '@/lib/firebase/firestore';
 import { exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF, formatTasksToText } from '@/lib/exportUtils';
 import type { StyleOption } from '@/types/paste-options';
 
