@@ -1064,12 +1064,12 @@ export default function ChatPageContent() {
   const currentFolderId = getActiveSession()?.folderId;
 
 
-  const DetailLevelButton: React.FC<{level: 'light' | 'medium' | 'detailed', currentLevel?: string | null}> = ({level, currentLevel}) => (
+  const DetailLevelButton: React.FC<{level: 'light' | 'medium' | 'detailed', currentLevel?: string | null}> = ({level}) => (
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
-            variant={currentLevel === level ? "secondary" : "ghost"}
+            variant={getActiveSession()?.messages.some(m => m.text.includes(level)) ? "secondary" : "ghost"}
             size="xs"
             onClick={() => handleRegenerateSuggestions(level)}
             disabled={isSendingMessage || !lastMessageForTaskGeneration || isProcessingAiAction}
@@ -1273,8 +1273,8 @@ export default function ChatPageContent() {
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
-                    <DetailLevelButton level="light" key="level-light" />
-                    <DetailLevelButton level="medium" key="level-medium" />
+                    <DetailLevelButton key="level-light" level="light" />
+                    <DetailLevelButton key="level-medium" level="medium" />
                  </div>
             </div>
             <ScrollArea className="flex-1 p-4 pt-0">
