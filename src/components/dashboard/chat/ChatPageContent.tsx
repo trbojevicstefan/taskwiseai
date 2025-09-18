@@ -126,43 +126,14 @@ const TaskDisplayItem: React.FC<{
   onToggleSelection: (taskId: string, isSelected: boolean) => void;
   currentSelectedIds: Set<string>;
   allDisplayTasks: ExtractedTaskSchema[];
-}> = ({ task, onDismissSuggestion, onBreakDown, onSimplify, onViewDetails, isProcessing, level = 0, isSelected, isIndeterminate, onToggleSelection, currentSelectedIds, allDisplayTasks }) => {
+  getCheckboxState: (task: ExtractedTaskSchema) => 'checked' | 'unchecked' | 'indeterminate';
+}> = ({ task, onDismissSuggestion, onBreakDown, onSimplify, onViewDetails, isProcessing, level = 0, isSelected, isIndeterminate, onToggleSelection, getCheckboxState }) => {
   const [isExpanded, setIsExpanded] = useState(true);
   const hasSubtasks = task.subtasks && task.subtasks.length > 0;
 
   const handleCheckboxChange = (checked: boolean | 'indeterminate') => {
      onToggleSelection(task.id, checked as boolean);
   };
-
-  const getLocalTaskCheckboxState = (t: ExtractedTaskSchema): 'checked' | 'unchecked' | 'indeterminate' => {
-    if (!t.subtasks || t.subtasks.length === 0) {
-        return currentSelectedIds.has(t.id) ? 'checked' : 'unchecked';
-    }
-
-    let allChildrenSelected = true;
-    let someChildrenSelected = false;
-
-    for (const subtask of t.subtasks) {
-        const subtaskState = getTaskCheckboxState(subtask, currentSelectedIds, allDisplayTasks);
-        if (subtaskState === 'checked') {
-            someChildrenSelected = true;
-        } else if (subtaskState === 'indeterminate') {
-            someChildrenSelected = true;
-            allChildrenSelected = false;
-        } else {
-            allChildrenSelected = false;
-        }
-    }
-
-    if (currentSelectedIds.has(t.id)) {
-        if (allChildrenSelected) return 'checked';
-        return 'indeterminate';
-    } else {
-        if (someChildrenSelected) return 'indeterminate';
-        return 'unchecked';
-    }
-  };
-
 
   return (
     <div className={cn("py-1", level > 0 && "ml-4 pl-3 border-l-2 border-border/30")}>
@@ -227,47 +198,20 @@ const TaskDisplayItem: React.FC<{
               onBreakDown={onBreakDown}
               onSimplify={onSimplify}
               onViewDetails={onViewDetails}
-              isProcessing={isProcessingAiAction}
+              isProcessing={isProcessing}
               level={level + 1}
-              isSelected={currentSelectedIds.has(subtask.id)}
-              isIndeterminate={getLocalTaskCheckboxState(subtask) === 'indeterminate'}
+              isSelected={isSelected}
+              isIndeterminate={isIndeterminate}
               onToggleSelection={onToggleSelection}
-              currentSelectedIds={currentSelectedIds}
-              allDisplayTasks={allDisplayTasks}
+              currentSelectedIds={_selectedTaskIds}
+              allDisplayTasks={_suggestedTasksPanel}
+              getCheckboxState={getCheckboxState}
             />
           ))}
         </div>
       )}
     </div>
   );
-};
-
-const getTaskCheckboxState = (task: ExtractedTaskSchema, currentSelectedIds: Set<string>, allTasks: ExtractedTaskSchema[]): 'checked' | 'unchecked' | 'indeterminate' => {
-  if (task.addedToProjectId) return 'checked';
-
-  if (!task.subtasks || task.subtasks.length === 0) {
-    return currentSelectedIds.has(task.id) ? 'checked' : 'unchecked';
-  }
-  let allChildrenSelected = true;
-  let someChildrenSelected = false;
-  for (const subtask of task.subtasks) {
-    const subtaskState = getTaskCheckboxState(subtask, currentSelectedIds, allTasks);
-    if (subtaskState === 'checked') {
-      someChildrenSelected = true;
-    } else if (subtaskState === 'indeterminate') {
-      someChildrenSelected = true;
-      allChildrenSelected = false;
-    } else {
-      allChildrenSelected = false;
-    }
-  }
-  if (currentSelectedIds.has(task.id)) {
-    if (allChildrenSelected && task.subtasks.every(st => currentSelectedIds.has(st.id) || st.addedToProjectId)) return 'checked';
-    return 'indeterminate';
-  } else {
-    if (someChildrenSelected) return 'indeterminate';
-    return 'unchecked';
-  }
 };
 
 
@@ -528,42 +472,66 @@ export default function ChatPageContent() {
     if (path.length > 0) path.pop();
     return path;
   };
+    
+    const getCheckboxState = useCallback((task: ExtractedTaskSchema): 'checked' | 'unchecked' | 'indeterminate' => {
+        const descendantIds = getTaskAndAllDescendantIds(task);
+        let allSelected = true;
+        let someSelected = false;
 
-  const handleToggleSelection = useCallback((taskId: string, isSelectedNow: boolean) => {
-    _setSelectedTaskIds(prevSelectedIds => {
-      const newSelectedIds = new Set(prevSelectedIds);
-      const taskToToggle = findTaskById(_suggestedTasksPanel, taskId);
-      if (!taskToToggle || taskToToggle.addedToProjectId) return newSelectedIds;
-
-      const idsToUpdate = Array.from(getTaskAndAllDescendantIds(taskToToggle)).filter(id => {
-          const taskNode = findTaskById(_suggestedTasksPanel, id);
-          return taskNode && !taskNode.addedToProjectId;
-      });
-
-      if (isSelectedNow) {
-        idsToUpdate.forEach(id => newSelectedIds.add(id));
-      } else {
-        idsToUpdate.forEach(id => newSelectedIds.delete(id));
-      }
-      const ancestors = getAncestors(taskId, _suggestedTasksPanel);
-      ancestors.reverse().forEach(ancestorId => {
-        const ancestorTask = findTaskById(_suggestedTasksPanel, ancestorId);
-        if (ancestorTask && ancestorTask.subtasks && !ancestorTask.addedToProjectId) {
-          const allChildrenOfAncestorSelectedOrAdded = ancestorTask.subtasks.every(sub =>
-            sub.addedToProjectId || getTaskCheckboxState(sub, newSelectedIds, _suggestedTasksPanel) === 'checked'
-          );
-          if (allChildrenOfAncestorSelectedOrAdded) {
-            newSelectedIds.add(ancestorId);
-          } else {
-             if (!allChildrenOfAncestorSelectedOrAdded) {
-                newSelectedIds.delete(ancestorId);
-             }
-          }
+        for (const id of descendantIds) {
+            if (_selectedTaskIds.has(id)) {
+                someSelected = true;
+            } else {
+                allSelected = false;
+            }
         }
-      });
-      return newSelectedIds;
-    });
-  }, [_suggestedTasksPanel]);
+        
+        if (allSelected) return 'checked';
+        if (someSelected) return 'indeterminate';
+        return 'unchecked';
+
+    }, [_selectedTaskIds]);
+
+    const handleToggleSelection = useCallback((taskId: string) => {
+        _setSelectedTaskIds(prevSelectedIds => {
+            const newSelectedIds = new Set(prevSelectedIds);
+            const task = findTaskById(_suggestedTasksPanel, taskId);
+            if (!task) return prevSelectedIds;
+
+            const currentState = getCheckboxState(task);
+            const shouldSelect = currentState !== 'checked';
+            const descendantIds = getTaskAndAllDescendantIds(task);
+
+            descendantIds.forEach(id => {
+                const descendantTask = findTaskById(_suggestedTasksPanel, id);
+                if (descendantTask && !descendantTask.addedToProjectId) {
+                    if (shouldSelect) {
+                        newSelectedIds.add(id);
+                    } else {
+                        newSelectedIds.delete(id);
+                    }
+                }
+            });
+
+            // Update ancestors
+            const ancestors = getAncestors(taskId, _suggestedTasksPanel);
+            ancestors.forEach(ancestorId => {
+                const ancestorTask = findTaskById(_suggestedTasksPanel, ancestorId);
+                if (ancestorTask?.subtasks) {
+                    const allChildrenSelected = ancestorTask.subtasks.every(
+                        sub => getCheckboxState(sub) === 'checked'
+                    );
+                    if (allChildrenSelected) {
+                        newSelectedIds.add(ancestorId);
+                    } else {
+                        newSelectedIds.delete(ancestorId);
+                    }
+                }
+            });
+
+            return newSelectedIds;
+        });
+    }, [_suggestedTasksPanel, getCheckboxState]);
 
   const countAllTasksRecursive = (tasks: ExtractedTaskSchema[], countAddedAsSelected = false): number => {
     let count = 0;
@@ -1469,48 +1437,50 @@ export default function ChatPageContent() {
             </div>
           </ResizablePanel>
           <ResizableHandle withHandle />
-          <ResizablePanel defaultSize={33} minSize={20} className="flex flex-col bg-transparent">
-             <div className="p-4 border-b flex-wrap flex sm:flex-nowrap items-center justify-between gap-2">
-                <div className="flex items-center space-x-2">
-                    <Checkbox
-                        id="select-all-suggestions"
-                        checked={areAllUnaddedSuggestionsSelected}
-                        onCheckedChange={(checked) => handleSelectAllSuggestions(Boolean(checked))}
-                        disabled={unaddedTasksInPanel === 0 || isProcessingAiAction}
-                    />
-                    <Label htmlFor="select-all-suggestions" className="text-sm font-medium">
-                        {areAllUnaddedSuggestionsSelected ? "Deselect" : "Select"} All ({unaddedTasksInPanel})
-                    </Label>
-                </div>
-                 <div className="flex items-center gap-1 text-xs">
-                    {_selectedTaskIds.size > 0 ? (
-                       <>
-                         <Button onClick={handleOpenAssignDialog} size="sm" variant="outline" disabled={isProcessingAiAction || isLoadingPeople}>
-                           <UserPlus size={14} className="mr-1"/> Assign
-                         </Button>
-                         <DropdownMenu>
-                           <DropdownMenuTrigger asChild>
-                             <Button variant="outline" size="sm" disabled={isProcessingAiAction} className="h-8">
-                               <FileDown className="mr-2 h-4 w-4" /> Export
+          <ResizablePanel defaultSize={33} minSize={20} collapsible={true} collapsedSize={4} className="flex flex-col bg-transparent group/panel">
+            <div className="group-data-[collapsed=true]:opacity-0 transition-opacity">
+                 <div className="p-4 border-b flex-wrap flex sm:flex-nowrap items-center justify-between gap-2">
+                    <div className="flex items-center space-x-2">
+                        <Checkbox
+                            id="select-all-suggestions"
+                            checked={areAllUnaddedSuggestionsSelected}
+                            onCheckedChange={(checked) => handleSelectAllSuggestions(Boolean(checked))}
+                            disabled={unaddedTasksInPanel === 0 || isProcessingAiAction}
+                        />
+                        <Label htmlFor="select-all-suggestions" className="text-sm font-medium">
+                            {areAllUnaddedSuggestionsSelected ? "Deselect" : "Select"} All ({unaddedTasksInPanel})
+                        </Label>
+                    </div>
+                     <div className="flex items-center gap-1 text-xs">
+                        {_selectedTaskIds.size > 0 ? (
+                           <>
+                             <Button onClick={handleOpenAssignDialog} size="sm" variant="outline" disabled={isProcessingAiAction || isLoadingPeople}>
+                               <UserPlus size={14} className="mr-1"/> Assign
                              </Button>
-                           </DropdownMenuTrigger>
-                           <DropdownMenuContent>
-                             <DropdownMenuItem onSelect={() => handleExport('md')}>Markdown (.md)</DropdownMenuItem>
-                             <DropdownMenuItem onSelect={() => handleExport('csv')}>CSV (.csv)</DropdownMenuItem>
-                             <DropdownMenuItem onSelect={() => handleExport('pdf')}>PDF (.pdf)</DropdownMenuItem>
-                           </DropdownMenuContent>
-                         </DropdownMenu>
-                       </>
-                    ) : (
-                      <>
-                        <DetailLevelButton level="light" label="Light" />
-                        <DetailLevelButton level="medium" label="Medium"/>
-                        <DetailLevelButton level="detailed" label="Detailed" />
-                      </>
-                    )}
-                 </div>
+                             <DropdownMenu>
+                               <DropdownMenuTrigger asChild>
+                                 <Button variant="outline" size="sm" disabled={isProcessingAiAction} className="h-8">
+                                   <FileDown className="mr-2 h-4 w-4" /> Export
+                                 </Button>
+                               </DropdownMenuTrigger>
+                               <DropdownMenuContent>
+                                 <DropdownMenuItem onSelect={() => handleExport('md')}>Markdown (.md)</DropdownMenuItem>
+                                 <DropdownMenuItem onSelect={() => handleExport('csv')}>CSV (.csv)</DropdownMenuItem>
+                                 <DropdownMenuItem onSelect={() => handleExport('pdf')}>PDF (.pdf)</DropdownMenuItem>
+                               </DropdownMenuContent>
+                             </DropdownMenu>
+                           </>
+                        ) : (
+                          <>
+                            <DetailLevelButton level="light" label="Light" />
+                            <DetailLevelButton level="medium" label="Medium"/>
+                            <DetailLevelButton level="detailed" label="Detailed" />
+                          </>
+                        )}
+                     </div>
+                </div>
             </div>
-            <ScrollArea className="flex-1 p-4 pt-0">
+            <ScrollArea className="flex-1 p-4 pt-0 group-data-[collapsed=true]:opacity-0 transition-opacity">
               {_suggestedTasksPanel.length > 0 ? (
                 <div className="space-y-4">
                   {_suggestedTasksPanel.map((task) => (
@@ -1520,8 +1490,8 @@ export default function ChatPageContent() {
                               <CardTitle className="flex items-center text-md gap-2">
                                   <Checkbox
                                     id={`task-group-select-${task.id}`}
-                                    checked={getTaskCheckboxState(task, _selectedTaskIds, _suggestedTasksPanel) === 'checked' ? true : getTaskCheckboxState(task, _selectedTaskIds, _suggestedTasksPanel) === 'indeterminate' ? 'indeterminate' : false}
-                                    onCheckedChange={(checked) => handleToggleSelection(task.id, Boolean(checked))}
+                                    checked={getCheckboxState(task) === 'checked' ? true : getCheckboxState(task) === 'indeterminate' ? 'indeterminate' : false}
+                                    onCheckedChange={(checked) => handleToggleSelection(task.id)}
                                     className="mr-2 shrink-0 border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:bg-primary/50"
                                     aria-label={`Select task group ${task.title}`}
                                     disabled={isProcessingAiAction}
@@ -1556,8 +1526,9 @@ export default function ChatPageContent() {
                                     isProcessing={isProcessingAiAction}
                                     level={1}
                                     isSelected={_selectedTaskIds.has(subtask.id)}
-                                    isIndeterminate={getTaskCheckboxState(subtask, _selectedTaskIds, _suggestedTasksPanel) === 'indeterminate'}
-                                    onToggleSelection={handleToggleSelection}
+                                    isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
+                                    onToggleSelection={() => handleToggleSelection(subtask.id)}
+                                    getCheckboxState={getCheckboxState}
                                     currentSelectedIds={_selectedTaskIds}
                                     allDisplayTasks={_suggestedTasksPanel}
                                 />
