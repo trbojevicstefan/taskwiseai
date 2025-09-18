@@ -1,9 +1,9 @@
 
-
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { v4 as uuidv4 } from 'uuid'; // Import uuid
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -682,16 +682,16 @@ export default function ChatPageContent() {
         }
 
         if (result.tasks) { // Always update with the full task list returned by the AI
-          const assignUniqueIds = (tasks: any[], parentId = `ai-task-${Date.now()}`): ExtractedTaskSchema[] =>
+          const assignUniqueIds = (tasks: any[]): ExtractedTaskSchema[] =>
             tasks.map((task, index) => {
-              const newId = `${parentId}-${index}-${Math.random().toString(16).slice(2,6)}`;
+              const newId = uuidv4();
               return {
                 id: newId,
                 title: task.title,
                 description: task.description ?? null,
                 priority: task.priority || 'medium',
                 dueAt: task.dueAt ?? null,
-                subtasks: task.subtasks ? assignUniqueIds(task.subtasks, newId) : null,
+                subtasks: task.subtasks ? assignUniqueIds(task.subtasks) : null,
                 addedToProjectId: task.addedToProjectId ?? null,
                 addedToProjectName: task.addedToProjectName ?? null,
                 firestoreTaskId: task.firestoreTaskId ?? null,
@@ -797,13 +797,13 @@ export default function ChatPageContent() {
       let finalUpdatedTasks = _suggestedTasksPanel;
 
       if (result.tasks && result.tasks.length > 0) {
-        const assignUniqueIdsToBranch = (tasks: any[], parentPathId: string): ExtractedTaskSchema[] => 
-            tasks.map((task, index) => sanitizeTaskForFirestore({ 
+        const assignUniqueIdsToBranch = (tasks: any[]): ExtractedTaskSchema[] => 
+            tasks.map((task) => sanitizeTaskForFirestore({ 
                 ...task, 
-                id: `${parentPathId}-subgen-${index}-${Math.random().toString(16).slice(2,6)}`,
-                subtasks: task.subtasks ? assignUniqueIdsToBranch(task.subtasks, `${parentPathId}-subgen-${index}`) : null 
+                id: uuidv4(),
+                subtasks: task.subtasks ? assignUniqueIdsToBranch(task.subtasks) : null 
             }));
-        const newSubTasks = assignUniqueIdsToBranch(result.tasks, taskToBreakDown.id);
+        const newSubTasks = assignUniqueIdsToBranch(result.tasks);
 
         const updateTasksRecursively = (
             nodes: ExtractedTaskSchema[],
@@ -866,14 +866,14 @@ export default function ChatPageContent() {
         let finalUpdatedTasks = _suggestedTasksPanel;
 
         if (result.simplifiedTask) {
-            const assignUniqueIdsToSimplifiedBranch = (aiTask: any, parentPathId: string): ExtractedTaskSchema => 
+            const assignUniqueIdsToSimplifiedBranch = (aiTask: any): ExtractedTaskSchema => 
                 sanitizeTaskForFirestore({
                     ...aiTask,
-                    id: `${parentPathId}-simpl-${Math.random().toString(16).slice(2,6)}`,
-                    subtasks: aiTask.subtasks?.map((sub: any) => assignUniqueIdsToSimplifiedBranch(sub, `${parentPathId}-simpl-${Math.random().toString(16).slice(2,6)}`)) || null
+                    id: uuidv4(),
+                    subtasks: aiTask.subtasks?.map(assignUniqueIdsToSimplifiedBranch) || null
                 });
             
-            const newSimplifiedBranchRoot = assignUniqueIdsToSimplifiedBranch(result.simplifiedTask, `task-${Date.now()}`);
+            const newSimplifiedBranchRoot = assignUniqueIdsToSimplifiedBranch(result.simplifiedTask);
 
             const replaceTaskInTree = (nodes: ExtractedTaskSchema[], taskToReplaceId: string, replacementNode: ExtractedTaskSchema): ExtractedTaskSchema[] => {
                 return nodes.map(node => {
@@ -1400,3 +1400,5 @@ export default function ChatPageContent() {
     </>
   );
 }
+
+    
