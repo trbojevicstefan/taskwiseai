@@ -1,14 +1,13 @@
-
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { v4 as uuidv4 } from 'uuid'; // Import uuid
+import { v4 as uuidv4 } from 'uuid';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -73,9 +72,15 @@ import {
   DropdownMenuPortal,
   DropdownMenuSubContent,
 } from "@/components/ui/dropdown-menu";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Logo } from '@/components/ui/logo';
 import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 import { exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF, formatTasksToText } from '@/lib/exportUtils';
+import type { StyleOption } from '@/types/paste-options';
 
 
 let selectedTaskIdsLexical: Set<string> = new Set();
@@ -359,6 +364,13 @@ const MessageDisplay: React.FC<{ message: ChatMessageType; onShowFullText: (text
   );
 };
 
+const styleOptions: { id: StyleOption, label: string, icon: React.ElementType }[] = [
+    { id: 'meeting_transcript', label: 'Meeting', icon: Users },
+    { id: 'general', label: 'General', icon: Sparkles },
+    { id: 'vibe_coding', label: 'Developer', icon: Code },
+    { id: 'ai_gemini', label: 'Gemini', icon: Bot },
+];
+
 
 export default function ChatPageContent() {
   const { user } = useAuth();
@@ -376,7 +388,7 @@ export default function ChatPageContent() {
     updateSession,
   } = useChatHistory();
   const { folders } = useFolders();
-  const { setShowCopyHint } = useUIState();
+  const { showCopyHint, setShowCopyHint, generationStyle, setGenerationStyle } = useUIState();
 
   const [inputValue, setInputValue] = useState('');
   const [pastedContent, setPastedContent] = useState('');
@@ -1064,18 +1076,18 @@ export default function ChatPageContent() {
   const currentFolderId = getActiveSession()?.folderId;
 
 
-  const DetailLevelButton: React.FC<{level: 'light' | 'medium' | 'detailed', currentLevel?: string | null}> = ({level}) => (
+  const DetailLevelButton = ({ level, label }: {level: 'light' | 'medium' | 'detailed', label: string}) => (
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
-            variant={getActiveSession()?.messages.some(m => m.text.includes(level)) ? "secondary" : "ghost"}
+            variant={"ghost"}
             size="xs"
             onClick={() => handleRegenerateSuggestions(level)}
             disabled={isSendingMessage || !lastMessageForTaskGeneration || isProcessingAiAction}
             className="text-xs h-7 px-2 py-1"
           >
-            <RefreshCw size={12} className="mr-1"/> {level.charAt(0).toUpperCase() + level.slice(1)}
+            <RefreshCw size={12} className="mr-1"/> {label}
           </Button>
         </TooltipTrigger>
         <TooltipContent>
@@ -1085,6 +1097,7 @@ export default function ChatPageContent() {
     </TooltipProvider>
   );
 
+  const CurrentStyleIcon = styleOptions.find(opt => opt.id === generationStyle)?.icon || Sparkles;
 
   return (
     <>
@@ -1210,7 +1223,29 @@ export default function ChatPageContent() {
                       </div>
                     )}
                   <div className="flex w-full items-center gap-2">
-                      <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary"><Paperclip className="h-5 w-5" /><span className="sr-only">Attach file</span></Button>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
+                            <CurrentStyleIcon className="h-5 w-5" />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-1">
+                           <div className="grid grid-cols-2 gap-1">
+                             {styleOptions.map(opt => (
+                                <Button
+                                    key={opt.id}
+                                    variant={generationStyle === opt.id ? "secondary" : "ghost"}
+                                    size="sm"
+                                    onClick={() => setGenerationStyle(opt.id)}
+                                    className="justify-start"
+                                >
+                                    <opt.icon className="mr-2 h-4 w-4"/>
+                                    {opt.label}
+                                </Button>
+                             ))}
+                           </div>
+                        </PopoverContent>
+                      </Popover>
                       <div className="animated-gradient-border-wrapper flex-1">
                           <Input
                               type="text"
@@ -1273,8 +1308,9 @@ export default function ChatPageContent() {
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
-                    <DetailLevelButton key="level-light" level="light" />
-                    <DetailLevelButton key="level-medium" level="medium" />
+                    <DetailLevelButton key="level-light" level="light" label="Light" />
+                    <DetailLevelButton key="level-medium" level="medium" label="Medium"/>
+                    <DetailLevelButton key="level-detailed" level="detailed" label="Detailed" />
                  </div>
             </div>
             <ScrollArea className="flex-1 p-4 pt-0">
@@ -1400,5 +1436,3 @@ export default function ChatPageContent() {
     </>
   );
 }
-
-    

@@ -1,4 +1,3 @@
-
 // src/components/dashboard/planning/PlanningPageContent.tsx
 "use client";
 
@@ -6,7 +5,7 @@ import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input'; // Added for title editing
-import { Loader2, Sparkles, Brain, ListTree, Share2, PlusCircle, Settings, Edit2, AlertTriangle, X, CalendarDays, Zap as SimplifyIcon, Copy, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown } from 'lucide-react';
+import { Loader2, Sparkles, Brain, ListTree, Share2, PlusCircle, Settings, Edit2, AlertTriangle, X, CalendarDays, Zap as SimplifyIcon, Copy, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, Users, Code, Bot } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { extractTasksFromChat, type ExtractTasksFromChatInput, type ExtractTasksFromChatOutput } from '@/ai/flows/extract-tasks';
 import { generateResearchBrief, type GenerateResearchBriefInput, type GenerateResearchBriefOutput } from '@/ai/flows/generate-research-brief-flow';
@@ -41,7 +40,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
   DropdownMenu,
@@ -63,7 +61,13 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Badge } from '@/components/ui/badge';
+import type { StyleOption } from '@/types/paste-options';
 
 
 // Helper to sanitize a single task for Firestore compatibility
@@ -162,6 +166,13 @@ const truncateTitle = (title: string | undefined, maxLength: number = 30): strin
   return title.substring(0, maxLength - 3) + "...";
 };
 
+const styleOptions: { id: StyleOption, label: string, icon: React.ElementType }[] = [
+    { id: 'meeting_transcript', label: 'Meeting', icon: Users },
+    { id: 'general', label: 'General', icon: Sparkles },
+    { id: 'vibe_coding', label: 'Developer', icon: Code },
+    { id: 'ai_gemini', label: 'Gemini', icon: Bot },
+];
+
 
 export default function PlanningPageContent() {
   const { user } = useAuth();
@@ -180,7 +191,7 @@ export default function PlanningPageContent() {
     updatePlanningSession,
   } = usePlanningHistory();
   const { folders } = useFolders();
-  const { setShowCopyHint } = useUIState();
+  const { showCopyHint, setShowCopyHint, generationStyle, setGenerationStyle } = useUIState();
   
   const [isInputAreaVisible, setIsInputAreaVisible] = useState(true);
 
@@ -882,6 +893,7 @@ export default function PlanningPageContent() {
   };
 
   const anyProcessing = isGeneratingInitialPlan || isProcessingSubtasks || isProcessingBatchBriefs || isProcessingSimplify;
+  const CurrentStyleIcon = styleOptions.find(opt => opt.id === generationStyle)?.icon || Sparkles;
 
   return (
     <>
@@ -912,11 +924,7 @@ export default function PlanningPageContent() {
                   {truncateTitle(currentSessionTitle, 40)}
                 </h2>
               )}
-              {!isEditingTitle && activePlanningSessionId && (
-                <Button variant="ghost" size="icon" onClick={handleEditTitleClick} className="h-8 w-8 flex-shrink-0">
-                  <Edit2 size={16} />
-                </Button>
-              )}
+              {!isEditingTitle && activePlanningSessionId && (<Button variant="ghost" size="icon" onClick={handleEditTitleClick} className="h-8 w-8 flex-shrink-0"><Edit2 size={16} /></Button>)}
             </div>
             <div className="flex items-center gap-2 flex-wrap flex-shrink-0"> {/* flex-shrink-0 for this group */}
                <DropdownMenu>
@@ -927,11 +935,8 @@ export default function PlanningPageContent() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
                     {renderFolderMenuItems(folderStructure)}
-                    {folders.length > 0 && <DropdownMenuSeparator/>}
-                    <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}>
-                        <FolderOpen className="mr-2 h-4 w-4" />
-                         Move to Root
-                    </DropdownMenuItem>
+                    {folders.length > 0 && <DropdownMenuSeparator />}
+                    <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}><FolderOpen className="mr-2 h-4 w-4" /> Move to Root</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
               <Button onClick={handleNewPlan} variant="outline" size="sm" disabled={anyProcessing}>
@@ -958,11 +963,7 @@ export default function PlanningPageContent() {
                 {pastedContent && (
                   <div className="relative rounded-md border bg-muted/50 p-3">
                     <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                            <ClipboardPaste className="h-5 w-5 text-muted-foreground" />
-                            <div className="font-semibold">Pasted Content</div>
-                            <Badge variant="secondary">{pastedContent.length.toLocaleString()} chars</Badge>
-                        </div>
+                        <div className="flex items-center gap-2"><ClipboardPaste className="h-5 w-5 text-muted-foreground" /><div className="font-semibold">Pasted Content</div><Badge variant="secondary">{pastedContent.length.toLocaleString()} chars</Badge></div>
                         <div className="flex items-center gap-1">
                             <Button size="xs" variant="ghost" className="h-7" onClick={() => {setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(true);}}>Edit</Button>
                             <Button size="xs" variant="ghost" className="h-7" onClick={() => {setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(false);}}>View</Button>
@@ -987,7 +988,7 @@ export default function PlanningPageContent() {
                         disabled={anyProcessing}
                     />
                 </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2 items-center">
                 <Button onClick={handleGeneratePlan} disabled={anyProcessing || (!pastedContent.trim() && !typedInput.trim())} className="bg-primary hover:bg-primary/90 text-primary-foreground">
                   {isGeneratingInitialPlan ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
                   {activePlanningSessionId && extractedTasks.length > 0 ? "Update Plan" : "Generate Plan"}
@@ -997,6 +998,32 @@ export default function PlanningPageContent() {
                        <X className="mr-2 h-4 w-4" /> Cancel Edit
                     </Button>
                 )}
+                <div className="flex items-center gap-2 ml-auto">
+                    <Popover>
+                        <PopoverTrigger asChild>
+                          <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary gap-2">
+                            <CurrentStyleIcon className="h-4 w-4" />
+                            <span className="text-xs">{styleOptions.find(o => o.id === generationStyle)?.label}</span>
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-1">
+                           <div className="grid grid-cols-2 gap-1">
+                             {styleOptions.map(opt => (
+                                <Button
+                                    key={opt.id}
+                                    variant={generationStyle === opt.id ? "secondary" : "ghost"}
+                                    size="sm"
+                                    onClick={() => setGenerationStyle(opt.id)}
+                                    className="justify-start"
+                                >
+                                    <opt.icon className="mr-2 h-4 w-4"/>
+                                    {opt.label}
+                                </Button>
+                             ))}
+                           </div>
+                        </PopoverContent>
+                      </Popover>
+                </div>
               </div>
             </div>
           )}
@@ -1187,26 +1214,16 @@ export default function PlanningPageContent() {
 
       <Dialog open={isFullTextViewerOpen} onOpenChange={setIsFullTextViewerOpen}>
         <DialogContent className="max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>{isEditingPastedContent ? "Edit" : "View"} Pasted Content</DialogTitle>
-            <DialogDescription>
+          <DialogHeader><DialogTitle>{isEditingPastedContent ? "Edit" : "View"} Pasted Content</DialogTitle><DialogDescription>
               {isEditingPastedContent ? "Make changes to the attached content." : "The complete original text used to generate this plan."}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4">
-            <Textarea
+            </DialogDescription></DialogHeader>
+          <div className="py-4"><Textarea
               value={isEditingPastedContent ? editedPastedContent : pastedContent}
               onChange={(e) => isEditingPastedContent && setEditedPastedContent(e.target.value)}
               readOnly={!isEditingPastedContent}
               className="h-[60vh] max-h-[70vh] min-h-[300px]"
-            />
-          </div>
-          {isEditingPastedContent && (
-            <DialogFooter>
-                <Button variant="outline" onClick={() => setIsFullTextViewerOpen(false)}>Cancel</Button>
-                <Button onClick={handleSavePastedContent}>Save Content</Button>
-            </DialogFooter>
-          )}
+            /></div>
+          {isEditingPastedContent && (<DialogFooter><Button variant="outline" onClick={() => setIsFullTextViewerOpen(false)}>Cancel</Button><Button onClick={handleSavePastedContent}>Save Content</Button></DialogFooter>)}
         </DialogContent>
       </Dialog>
     </>
