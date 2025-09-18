@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -110,7 +110,6 @@ const TaskDisplayItem: React.FC<{
   onBreakDown: (task: ExtractedTaskSchema) => void;
   onSimplify: (task: ExtractedTaskSchema) => void;
   onViewDetails: (task: ExtractedTaskSchema) => void;
-  onShare: (task: ExtractedTaskSchema) => void;
   isProcessing: boolean;
   level?: number;
   isSelected: boolean;
@@ -118,7 +117,7 @@ const TaskDisplayItem: React.FC<{
   onToggleSelection: (taskId: string, isSelected: boolean) => void;
   currentSelectedIds: Set<string>;
   allDisplayTasks: ExtractedTaskSchema[];
-}> = ({ task, onDismissSuggestion, onBreakDown, onSimplify, onViewDetails, onShare, isProcessing, level = 0, isSelected, isIndeterminate, onToggleSelection, currentSelectedIds, allDisplayTasks }) => {
+}> = ({ task, onDismissSuggestion, onBreakDown, onSimplify, onViewDetails, isProcessing, level = 0, isSelected, isIndeterminate, onToggleSelection, currentSelectedIds, allDisplayTasks }) => {
   const [isExpanded, setIsExpanded] = useState(true);
   const hasSubtasks = task.subtasks && task.subtasks.length > 0;
 
@@ -219,7 +218,6 @@ const TaskDisplayItem: React.FC<{
               onBreakDown={onBreakDown}
               onSimplify={onSimplify}
               onViewDetails={onViewDetails}
-              onShare={onShare}
               isProcessing={isProcessing}
               level={level + 1}
               isSelected={currentSelectedIds.has(subtask.id)}
@@ -1289,6 +1287,14 @@ export default function ChatPageContent() {
                       <CardHeader className="p-3 border-b">
                           <div className="flex items-center justify-between">
                               <CardTitle className="flex items-center text-md gap-2">
+                                  <Checkbox
+                                    id={`task-group-select-${task.id}`}
+                                    checked={getTaskCheckboxState(task, _selectedTaskIds, _suggestedTasksPanel) === 'checked' ? true : getTaskCheckboxState(task, _selectedTaskIds, _suggestedTasksPanel) === 'indeterminate' ? 'indeterminate' : false}
+                                    onCheckedChange={(checked) => handleToggleSelection(task.id, Boolean(checked))}
+                                    className="mr-2 shrink-0 border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:bg-primary/50"
+                                    aria-label={`Select task group ${task.title}`}
+                                    disabled={isProcessingAiAction}
+                                  />
                                  <UserIcon className="h-5 w-5 text-muted-foreground" />
                                  <span className="truncate">{task.title}</span>
                                   <Badge
@@ -1299,9 +1305,28 @@ export default function ChatPageContent() {
                                 </Badge>
                               </CardTitle>
                               <div className="flex items-center">
-                                 <Button variant="ghost" size="sm" className="h-7" onClick={() => handleShareTask(task)}>
-                                    <Share2 className="mr-2 h-4 w-4"/> Share
-                                 </Button>
+                                 <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="ghost" size="sm" className="h-7" >
+                                            <Share2 className="mr-2 h-4 w-4"/> Share
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuItem onClick={() => console.log('Add to project clicked for:', task.id)}>
+                                            <Briefcase className="mr-2 h-4 w-4" />
+                                            <span>Add to Project</span>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => handleShareTask(task)}>
+                                            <MessageSquareIcon className="mr-2 h-4 w-4" />
+                                            <span>Share via Slack/etc.</span>
+                                        </DropdownMenuItem>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuItem onClick={() => handleExport('pdf')}>
+                                            <FileDown className="mr-2 h-4 w-4" />
+                                            <span>Export...</span>
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
                               </div>
                           </div>
                       </CardHeader>
@@ -1315,7 +1340,6 @@ export default function ChatPageContent() {
                                     onBreakDown={handleBreakDownTask}
                                     onSimplify={handleSimplifyTask}
                                     onViewDetails={handleViewDetails}
-                                    onShare={handleShareTask}
                                     isProcessing={isProcessingAiAction}
                                     level={1}
                                     isSelected={_selectedTaskIds.has(subtask.id)}
