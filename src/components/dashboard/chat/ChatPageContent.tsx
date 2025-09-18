@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog';
+import ShareWizard from '@/components/dashboard/chat/ShareWizard';
 import {
   Dialog,
   DialogContent,
@@ -103,6 +104,7 @@ const TaskDisplayItem: React.FC<{
   onBreakDown: (task: ExtractedTaskSchema) => void;
   onSimplify: (task: ExtractedTaskSchema) => void;
   onViewDetails: (task: ExtractedTaskSchema) => void;
+  onShare: (task: ExtractedTaskSchema) => void; // New prop for sharing
   isProcessing: boolean;
   level?: number;
   isSelected: boolean;
@@ -110,7 +112,7 @@ const TaskDisplayItem: React.FC<{
   onToggleSelection: (taskId: string, isSelected: boolean) => void;
   currentSelectedIds: Set<string>;
   allDisplayTasks: ExtractedTaskSchema[];
-}> = ({ task, onDismissSuggestion, onBreakDown, onSimplify, onViewDetails, isProcessing, level = 0, isSelected, isIndeterminate, onToggleSelection, currentSelectedIds, allDisplayTasks }) => {
+}> = ({ task, onDismissSuggestion, onBreakDown, onSimplify, onViewDetails, onShare, isProcessing, level = 0, isSelected, isIndeterminate, onToggleSelection, currentSelectedIds, allDisplayTasks }) => {
   const [isExpanded, setIsExpanded] = useState(true);
   const hasSubtasks = task.subtasks && task.subtasks.length > 0;
 
@@ -175,7 +177,12 @@ const TaskDisplayItem: React.FC<{
             {task.priority}
           </Badge>
         </div>
-        <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center">
+             {level === 0 && (
+                 <Button variant="ghost" size="sm" className="h-7" onClick={() => onShare(task)}>
+                    <Share2 className="mr-2 h-4 w-4"/> Share
+                 </Button>
+             )}
              {level === 0 && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -219,6 +226,7 @@ const TaskDisplayItem: React.FC<{
               onBreakDown={onBreakDown}
               onSimplify={onSimplify}
               onViewDetails={onViewDetails}
+              onShare={onShare}
               isProcessing={isProcessing}
               level={level + 1}
               isSelected={currentSelectedIds.has(subtask.id)}
@@ -400,6 +408,9 @@ export default function ChatPageContent() {
   const [textForViewer, setTextForViewer] = useState("");
   
   const [animatedMessages, setAnimatedMessages] = useState<Set<string>>(new Set());
+
+  const [isShareWizardOpen, setIsShareWizardOpen] = useState(false);
+  const [taskToShare, setTaskToShare] = useState<ExtractedTaskSchema | null>(null);
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const currentMessages = getActiveSession()?.messages || [];
@@ -928,6 +939,11 @@ export default function ChatPageContent() {
     toast({ title: "Suggestion Updated", description: "Changes saved to the current suggestion."});
   };
 
+  const handleShareTask = (task: ExtractedTaskSchema) => {
+    setTaskToShare(task);
+    setIsShareWizardOpen(true);
+  };
+
 
   if (isLoadingHistory && !user) {
     return (
@@ -1284,6 +1300,7 @@ export default function ChatPageContent() {
                         onBreakDown={handleBreakDownTask}
                         onSimplify={handleSimplifyTask}
                         onViewDetails={handleViewDetails}
+                        onShare={handleShareTask}
                         isProcessing={isProcessingAiAction}
                         level={0}
                         isSelected={_selectedTaskIds.has(task.id)}
@@ -1331,6 +1348,11 @@ export default function ChatPageContent() {
           )}
         </DialogContent>
       </Dialog>
+      <ShareWizard 
+        isOpen={isShareWizardOpen}
+        onClose={() => setIsShareWizardOpen(false)}
+        task={taskToShare}
+      />
     </>
   );
 }
