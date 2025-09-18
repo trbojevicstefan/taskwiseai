@@ -1273,8 +1273,8 @@ export default function ChatPageContent() {
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
-                    <DetailLevelButton level="light" />
-                    <DetailLevelButton level="medium" />
+                    <DetailLevelButton level="light" key="level-light" />
+                    <DetailLevelButton level="medium" key="level-medium" />
                  </div>
             </div>
             <ScrollArea className="flex-1 p-4 pt-0">
