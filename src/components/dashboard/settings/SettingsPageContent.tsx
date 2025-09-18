@@ -231,7 +231,7 @@ export default function SettingsPageContent() {
               <Card className="shadow-lg rounded-xl">
                  <CardHeader>
                     <div className="flex items-center gap-3">
-                      <User className="h-6 w-6 text-blue-500" />
+                      <User className="h-6 w-6 text-foreground drop-shadow-[0_2px_4px_rgba(59,130,246,0.5)]" />
                       <CardTitle className="font-headline text-xl">My Profile</CardTitle>
                     </div>
                     <CardDescription>Update your personal information and integration IDs to improve AI accuracy.</CardDescription>
@@ -288,7 +288,7 @@ export default function SettingsPageContent() {
               <Card className="shadow-lg rounded-xl">
                   <CardHeader>
                       <div className="flex items-center gap-3">
-                          <SettingsIcon className="h-6 w-6 text-orange-500" />
+                          <SettingsIcon className="h-6 w-6 text-foreground drop-shadow-[0_2px_4px_rgba(234,179,8,0.5)]" />
                           <CardTitle className="font-headline text-xl">Appearance</CardTitle>
                       </div>
                     <CardDescription>Customize the look and feel of the application.</CardDescription>
@@ -319,7 +319,7 @@ export default function SettingsPageContent() {
               <Card className="shadow-lg rounded-xl">
                   <CardHeader>
                       <div className="flex items-center gap-3">
-                          <Building className="h-6 w-6 text-purple-500" />
+                          <Building className="h-6 w-6 text-foreground drop-shadow-[0_2px_4px_rgba(168,85,247,0.5)]" />
                           <CardTitle className="font-headline text-xl">Workspace</CardTitle>
                       </div>
                     <CardDescription>Manage your workspace settings.</CardDescription>
@@ -346,7 +346,7 @@ export default function SettingsPageContent() {
                <Card className="shadow-lg rounded-xl">
                   <CardHeader>
                       <div className="flex items-center gap-3">
-                          <Users className="h-6 w-6 text-green-500" />
+                          <Users className="h-6 w-6 text-foreground drop-shadow-[0_2px_4px_rgba(34,197,94,0.5)]" />
                           <CardTitle className="font-headline text-xl">Team Members</CardTitle>
                       </div>
                     <CardDescription>Invite and manage your team.</CardDescription>
