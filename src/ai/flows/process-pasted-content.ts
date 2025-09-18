@@ -131,6 +131,8 @@ const processPastedContentPrompt = ai.definePrompt({
     You are an expert AI assistant that processes raw text and converts it into a structured list of tasks and subtasks.
     Your response MUST be tailored to the specified style.
 
+    **Language Handling:** The user's pasted content may be in any language. Your entire output, including all task titles, descriptions, and the title suggestion, MUST be in English.
+
     **Style Instructions:**
     {{styleInstructions}}
 
