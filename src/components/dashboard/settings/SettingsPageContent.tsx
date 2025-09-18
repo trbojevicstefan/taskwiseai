@@ -12,13 +12,13 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon, Link as LinkIcon, Settings as SettingsIcon, ZoomIn, Bot, Slack, FileText, MessageSquare, User } from 'lucide-react';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
 import { useToast } from '@/hooks/use-toast';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getFirebaseServices } from '@/lib/firebase/config';
 import { useUIState, type UIScale } from '@/contexts/UIStateContext';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
+import { Logo } from '@/components/ui/logo';
 
 
 const AVATAR_STYLES = [
@@ -223,7 +223,6 @@ export default function SettingsPageContent() {
   return (
     <>
       <div className="space-y-8 max-w-4xl mx-auto">
-        <h1 className="text-3xl font-bold font-headline text-foreground">Settings</h1>
         
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
           <div className="lg:col-span-2 space-y-8">
@@ -251,7 +250,7 @@ export default function SettingsPageContent() {
                         </div>
                         <div>
                           <Label htmlFor="email">Email Address</Label>
-                          <Input id="email" type="email" defaultValue={user?.email || ''} disabled className="mt-1 bg-muted/50 cursor-not-allowed border-input" />
+                          <Input id="email" type="email" defaultValue={user?.email || ''} disabled className="mt-1 bg-input-bg cursor-not-allowed border-input" />
                         </div>
                       </div>
                       <div className="space-y-4 pt-4 border-t">
@@ -532,8 +531,8 @@ export default function SettingsPageContent() {
 
                 <div className="space-y-2">
                     <Label>Or choose a style</Label>
-                    <ScrollArea className="h-64">
-                      <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-4 pr-4">
+                    <div className="h-64 pr-4 overflow-y-auto">
+                      <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-4">
                           {AVATAR_STYLES.map(style => {
                             const avatarUrl = `https://api.dicebear.com/8.x/${style}/svg?seed=${randomSeed}`;
                             return (
@@ -551,7 +550,7 @@ export default function SettingsPageContent() {
                             );
                           })}
                       </div>
-                    </ScrollArea>
+                    </div>
                 </div>
             </div>
             <DialogFooter>
