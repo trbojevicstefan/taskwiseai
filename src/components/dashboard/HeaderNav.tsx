@@ -13,26 +13,51 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { LogOut, Settings, UserCircle, Sun, Moon, HelpCircle, ClipboardPaste, Copy, Building, UserPlus, Command } from 'lucide-react';
+import { LogOut, Settings, UserCircle, Sun, Moon, HelpCircle, ClipboardPaste, Copy, Building, UserPlus, Command, RefreshCw } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { SidebarTrigger } from '@/components/ui/sidebar'; 
 import { useRouter } from 'next/navigation';
 import { usePasteAction } from '@/contexts/PasteActionContext';
 import { useUIState } from '@/contexts/UIStateContext';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { useToast } from '@/hooks/use-toast';
 
 export default function HeaderNav() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUserProfile } = useAuth();
   const { theme, setTheme } = useTheme();
   const router = useRouter();
   const { openPasteDialog } = usePasteAction();
   const { showCopyHint } = useUIState();
+  const { toast } = useToast();
 
 
   const getInitials = (name: string | null | undefined) => {
     if (!name) return 'U';
     return name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
   };
+  
+  const handleResetOnboarding = async () => {
+    if (!user) return;
+    try {
+        await updateUserProfile({ onboardingCompleted: false }, true); // Avoid global loader
+        toast({
+            title: "Onboarding Reset",
+            description: "The onboarding wizard will show next. Reloading page...",
+        });
+        // Give toast time to show before reload
+        setTimeout(() => {
+            window.location.reload();
+        }, 1500);
+    } catch (error) {
+        console.error("Failed to reset onboarding:", error);
+        toast({
+            title: "Error",
+            description: "Could not reset the onboarding process.",
+            variant: "destructive",
+        });
+    }
+  };
+
 
   return (
     <header className="sticky top-0 z-40 w-full bg-background rounded-tl-xl rounded-tr-xl">
@@ -68,6 +93,11 @@ export default function HeaderNav() {
                        <DropdownMenuItem>
                           <Copy className="mr-2 h-4 w-4" />
                           <span>Copy Selected (Ctrl+C)</span>
+                       </DropdownMenuItem>
+                       <DropdownMenuSeparator />
+                       <DropdownMenuItem onSelect={handleResetOnboarding}>
+                            <RefreshCw className="mr-2 h-4 w-4" />
+                            <span>Reset Onboarding Wizard</span>
                        </DropdownMenuItem>
                        <DropdownMenuSeparator />
                        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
