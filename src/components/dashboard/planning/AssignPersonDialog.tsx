@@ -20,6 +20,7 @@ interface AssignPersonDialogProps {
   onAssign: (person: Person) => void;
   onCreatePerson: (name: string) => Promise<string | undefined>;
   task: DisplayTask | null;
+  selectedTaskIds?: Set<string>;
 }
 
 const getInitials = (name: string) => name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
@@ -31,7 +32,8 @@ export default function AssignPersonDialog({
   isLoadingPeople,
   onAssign,
   onCreatePerson,
-  task
+  task,
+  selectedTaskIds
 }: AssignPersonDialogProps) {
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -71,15 +73,22 @@ export default function AssignPersonDialog({
       toast({ title: "No person selected", variant: "destructive" });
     }
   };
+  
+  const numSelectedTasks = selectedTaskIds?.size || 0;
+  const dialogTitle = numSelectedTasks > 0 
+    ? `Assign ${numSelectedTasks} Tasks`
+    : 'Assign Task to Person';
+  const dialogDescription = numSelectedTasks > 0
+    ? `Select a person to assign all ${numSelectedTasks} selected tasks (and their subtasks) to.`
+    : `Select a person to assign "${task?.title}" and all its subtasks to.`;
+
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Assign Task to Person</DialogTitle>
-          <DialogDescription>
-            Select a person to assign "{task?.title}" and all its subtasks to.
-          </DialogDescription>
+          <DialogTitle>{dialogTitle}</DialogTitle>
+          <DialogDescription>{dialogDescription}</DialogDescription>
         </DialogHeader>
         <div className="py-4 space-y-4">
             <Input 

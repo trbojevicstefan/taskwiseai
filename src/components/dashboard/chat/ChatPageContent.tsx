@@ -1,4 +1,3 @@
-
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -8,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -80,9 +79,10 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Logo } from '@/components/ui/logo';
-import { sanitizeTaskForFirestore, addPerson } from '@/lib/firebase/firestore';
+import { sanitizeTaskForFirestore, addPerson, onPeopleSnapshot, type Person } from '@/lib/firebase/firestore';
 import { exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF, formatTasksToText } from '@/lib/exportUtils';
 import type { StyleOption } from '@/types/paste-options';
+import AssignPersonDialog from '../planning/AssignPersonDialog';
 
 
 let selectedTaskIdsLexical: Set<string> = new Set();
@@ -417,6 +417,10 @@ export default function ChatPageContent() {
   const [isShareWizardOpen, setIsShareWizardOpen] = useState(false);
   const [taskToShare, setTaskToShare] = useState<ExtractedTaskSchema | null>(null);
 
+  const [isAssignPersonDialogOpen, setIsAssignPersonDialogOpen] = useState(false);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [isLoadingPeople, setIsLoadingPeople] = useState(true);
+
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const currentMessages = getActiveSession()?.messages || [];
   
@@ -426,6 +430,16 @@ export default function ChatPageContent() {
     }
   }, [currentMessages]);
 
+  useEffect(() => {
+    if (user?.uid) {
+      setIsLoadingPeople(true);
+      const unsubscribe = onPeopleSnapshot(user.uid, (loadedPeople) => {
+        setPeople(loadedPeople);
+        setIsLoadingPeople(false);
+      });
+      return () => unsubscribe();
+    }
+  }, [user]);
 
   const handleShowFullText = (text: string) => {
     setTextForViewer(text);
@@ -695,12 +709,14 @@ export default function ChatPageContent() {
         const { tasks, chatResponseText, people } = await extractTasksFromChat(extractInput);
         
         let peopleMap = new Map<string, Partial<AppUser>>();
-
         if (user && activeSessionId && generationStyle === 'meeting_transcript' && people && people.length > 0) {
-            for (const person of people) {
-                const personId = await addPerson(user.uid, person, activeSessionId);
-                peopleMap.set(person.name, { uid: personId, name: person.name, email: person.email });
-            }
+            const savedPeople = await Promise.all(
+                people.map(async (person) => {
+                    const personId = await addPerson(user.uid, person, activeSessionId!);
+                    return { ...person, id: personId };
+                })
+            );
+            savedPeople.forEach(p => peopleMap.set(p.name, { uid: p.id, name: p.name, email: p.email }));
             toast({ title: "People Identified", description: `${people.length} attendees have been saved to your People directory.` });
         }
 
@@ -1051,6 +1067,62 @@ export default function ChatPageContent() {
     setIsFullTextViewerOpen(true);
   };
 
+  const handleOpenAssignDialog = () => {
+    if (_selectedTaskIds.size === 0) {
+      toast({ title: "No tasks selected", description: "Please select tasks to assign.", variant: "destructive" });
+      return;
+    }
+    setIsAssignPersonDialogOpen(true);
+  };
+
+  const handleConfirmAssignPerson = (person: Person) => {
+    if (!user) return;
+    const assigneeInfo = { uid: person.id, name: person.name, email: person.email };
+
+    let idsToUpdate = new Set<string>();
+    _selectedTaskIds.forEach(id => {
+      const task = findTaskById(_suggestedTasksPanel, id);
+      if (task) {
+        getTaskAndAllDescendantIds(task).forEach(descId => idsToUpdate.add(descId));
+      }
+    });
+
+    const updateAssigneeRecursively = (nodes: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+      return nodes.map(node => {
+        let newNode = { ...node };
+        if (idsToUpdate.has(node.id)) {
+          newNode.assignee = assigneeInfo;
+        }
+        if (node.subtasks) {
+          newNode.subtasks = updateAssigneeRecursively(node.subtasks);
+        }
+        return newNode;
+      });
+    };
+
+    const newExtractedTasks = updateAssigneeRecursively(_suggestedTasksPanel);
+
+    _setSuggestedTasksPanel(newExtractedTasks);
+    if (activeSessionId) {
+      updateActiveSessionSuggestions(newExtractedTasks);
+    }
+    toast({ title: "Tasks Assigned", description: `${_selectedTaskIds.size} task branch(es) assigned to ${person.name}.` });
+    setIsAssignPersonDialogOpen(false);
+  };
+
+  const handleCreatePerson = async (name: string): Promise<string | undefined> => {
+    if (!user) return;
+    try {
+      const newPersonId = await addPerson(user.uid, { name }, activeSessionId || 'chat-manual-add');
+      toast({ title: "Person Added", description: `${name} has been added to your people directory.` });
+      return newPersonId;
+    } catch (e) {
+      toast({ title: "Error", description: "Could not create new person.", variant: "destructive" });
+    }
+    return undefined;
+  };
+
+
   const renderFolderMenuItems = (
       folderList: (Folder & { children: Folder[] })[],
       currentLevel = 0,
@@ -1307,33 +1379,32 @@ export default function ChatPageContent() {
                         {areAllUnaddedSuggestionsSelected ? "Deselect" : "Select"} All ({unaddedTasksInPanel})
                     </Label>
                 </div>
-                 <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={isProcessingAiAction || _selectedTaskIds.size === 0}
-                          className="h-8"
-                        >
-                          <FileDown className="mr-2 h-4 w-4" />
-                          Export
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent>
-                        <DropdownMenuItem onSelect={() => handleExport('md')}>Markdown (.md)</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => handleExport('csv')}>CSV (.csv)</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => handleExport('pdf')}>PDF (.pdf)</DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem disabled>
-                            <Copy className="mr-2 h-4 w-4" />
-                            <span>Copy (Ctrl+C)</span>
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                    <DetailLevelButton level="light" label="Light" />
-                    <DetailLevelButton level="medium" label="Medium"/>
-                    <DetailLevelButton level="detailed" label="Detailed" />
+                 <div className="flex items-center gap-1 text-xs">
+                    {_selectedTaskIds.size > 0 ? (
+                       <>
+                         <Button onClick={handleOpenAssignDialog} size="sm" variant="outline" disabled={isProcessingAiAction || isLoadingPeople}>
+                           <UserPlus size={14} className="mr-1"/> Assign
+                         </Button>
+                         <DropdownMenu>
+                           <DropdownMenuTrigger asChild>
+                             <Button variant="outline" size="sm" disabled={isProcessingAiAction} className="h-8">
+                               <FileDown className="mr-2 h-4 w-4" /> Export
+                             </Button>
+                           </DropdownMenuTrigger>
+                           <DropdownMenuContent>
+                             <DropdownMenuItem onSelect={() => handleExport('md')}>Markdown (.md)</DropdownMenuItem>
+                             <DropdownMenuItem onSelect={() => handleExport('csv')}>CSV (.csv)</DropdownMenuItem>
+                             <DropdownMenuItem onSelect={() => handleExport('pdf')}>PDF (.pdf)</DropdownMenuItem>
+                           </DropdownMenuContent>
+                         </DropdownMenu>
+                       </>
+                    ) : (
+                      <>
+                        <DetailLevelButton level="light" label="Light" />
+                        <DetailLevelButton level="medium" label="Medium"/>
+                        <DetailLevelButton level="detailed" label="Detailed" />
+                      </>
+                    )}
                  </div>
             </div>
             <ScrollArea className="flex-1 p-4 pt-0">
@@ -1456,8 +1527,16 @@ export default function ChatPageContent() {
         onClose={() => setIsShareWizardOpen(false)}
         task={taskToShare}
       />
+      <AssignPersonDialog
+        isOpen={isAssignPersonDialogOpen}
+        onClose={() => setIsAssignPersonDialogOpen(false)}
+        people={people}
+        isLoadingPeople={isLoadingPeople}
+        onAssign={handleConfirmAssignPerson}
+        onCreatePerson={handleCreatePerson}
+        task={null}
+        selectedTaskIds={_selectedTaskIds}
+      />
     </>
   );
 }
-
-  

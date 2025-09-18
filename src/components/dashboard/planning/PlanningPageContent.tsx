@@ -373,7 +373,7 @@ export default function PlanningPageContent() {
     setIsGeneratingInitialPlan(true);
     await createNewPlanningSession("", []); 
     // useEffect listening to activePlanningSessionId will clear component states
-    // and set editableTitle to "New Plan" or similar from the newly created session.
+    // and setEditableTitle to "New Plan" or similar from the newly created session.
     toast({title: "New Plan Started"});
     setIsGeneratingInitialPlan(false);
   };
@@ -839,47 +839,65 @@ export default function PlanningPageContent() {
     toast({ title: "Content Updated", description: "The attached content has been saved."});
   };
   
-  const handleOpenAssignPersonDialog = (task: DisplayTask) => {
-    setTaskToAssign(task);
+  const handleOpenAssignPersonDialog = (task: DisplayTask | null = null) => {
+    if (task) {
+      setTaskToAssign(task);
+    } else if (selectedTaskIds.size > 0) {
+      // For bulk assign, we don't need a single task, just the count for the dialog.
+      setTaskToAssign(null);
+    } else {
+        toast({ title: "No task selected", description: "Select a task or use the dropdown to assign.", variant: "destructive"});
+        return;
+    }
     setIsAssignPersonDialogOpen(true);
   };
 
   const handleConfirmAssignPerson = (person: Person) => {
-    if (!taskToAssign || !user) return;
-    
+    if (!user) return;
     const assigneeInfo = { uid: person.id, name: person.name, email: person.email };
 
-    const updateAssigneeRecursively = (nodes: DisplayTask[], targetTaskId: string): DisplayTask[] => {
+    let idsToUpdate: Set<string>;
+    let toastTitle: string;
+    let toastDescription: string;
+
+    if (taskToAssign) {
+        // Single task assignment from dropdown
+        idsToUpdate = getTaskAndAllDescendantIds(taskToAssign);
+        toastTitle = "Task Assigned";
+        toastDescription = `"${taskToAssign.title}" and its subtasks assigned to ${person.name}.`;
+    } else {
+        // Bulk assignment from toolbar
+        idsToUpdate = new Set();
+        selectedTaskIds.forEach(id => {
+            const task = findTaskByIdRecursive(extractedTasks, id);
+            if (task) {
+                getTaskAndAllDescendantIds(task).forEach(descId => idsToUpdate.add(descId));
+            }
+        });
+        toastTitle = "Tasks Assigned";
+        toastDescription = `${selectedTaskIds.size} task branch(es) assigned to ${person.name}.`;
+    }
+
+    const updateAssigneeRecursively = (nodes: DisplayTask[]): DisplayTask[] => {
       return nodes.map(node => {
-        if (node.id === targetTaskId) {
-           const descendants = getTaskAndAllDescendantIds(node);
-           const updateDescendants = (tasks: DisplayTask[]): DisplayTask[] => {
-               return tasks.map(t => {
-                   if (descendants.has(t.id)) {
-                       return {...t, assignee: assigneeInfo};
-                   }
-                   if (t.subtasks) {
-                       return {...t, subtasks: updateDescendants(t.subtasks)}
-                   }
-                   return t;
-               })
-           }
-           return {...updateDescendants([node])[0]};
+        const newNode = { ...node };
+        if (idsToUpdate.has(node.id)) {
+          newNode.assignee = assigneeInfo;
         }
         if (node.subtasks) {
-          return { ...node, subtasks: updateAssigneeRecursively(node.subtasks, targetTaskId) };
+          newNode.subtasks = updateAssigneeRecursively(node.subtasks);
         }
-        return node;
+        return newNode;
       });
     };
 
-    const newExtractedTasks = updateAssigneeRecursively(extractedTasks, taskToAssign.id);
+    const newExtractedTasks = updateAssigneeRecursively(extractedTasks);
 
     setExtractedTasks(newExtractedTasks);
     if(activePlanningSessionId) {
         updateActivePlanningSession({ extractedTasks: newExtractedTasks.map(sanitizeTaskForFirestoreUtil) });
     }
-    toast({ title: "Task Assigned", description: `"${taskToAssign.title}" and its subtasks assigned to ${person.name}.` });
+    toast({ title: toastTitle, description: toastDescription });
     setIsAssignPersonDialogOpen(false);
     setTaskToAssign(null);
   };
@@ -1137,27 +1155,15 @@ export default function PlanningPageContent() {
                   <div className="flex flex-wrap gap-2 items-center">
                     {selectedTaskIds.size > 0 && (
                         <>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={anyProcessing || selectedTaskIds.size === 0}
-                                className="h-8"
-                              >
-                                <FileDown className="mr-2 h-4 w-4" />
-                                Export ({selectedTaskIds.size})
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent>
-                              <DropdownMenuItem onSelect={() => handleExport('md')}>Markdown (.md)</DropdownMenuItem>
-                              <DropdownMenuItem onSelect={() => handleExport('csv')}>CSV (.csv)</DropdownMenuItem>
-                              <DropdownMenuItem onSelect={() => handleExport('pdf')}>PDF (.pdf)</DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                          <Button onClick={() => handleOpenAssignPersonDialog(null)} size="sm" variant="outline" disabled={anyProcessing || isLoadingPeople}>
+                            <UserPlus size={14} className="mr-1"/> Assign
+                          </Button>
+                          <Button onClick={handleOpenSetDueDateDialog} size="sm" variant="outline" disabled={anyProcessing}>
+                            <CalendarDays size={14} className="mr-1"/> Set Due Date
+                          </Button>
                           <AlertDialog>
                             <AlertDialogTrigger asChild>
-                              <Button size="sm" variant="outline" disabled={anyProcessing || selectedTaskIds.size === 0}>
+                              <Button size="sm" variant="outline" disabled={anyProcessing}>
                                   {isProcessingBatchBriefs ? <Loader2 className="mr-1 h-4 w-4 animate-spin"/> : <Sparkles size={14} className="mr-1"/>} 
                                   Briefs ({selectedTaskIds.size})
                               </Button>
@@ -1178,9 +1184,19 @@ export default function PlanningPageContent() {
                               </AlertDialogFooter>
                             </AlertDialogContent>
                           </AlertDialog>
-                          <Button onClick={handleOpenSetDueDateDialog} size="sm" variant="outline" disabled={anyProcessing || selectedTaskIds.size === 0}>
-                            <CalendarDays size={14} className="mr-1"/> Set Due Date
-                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="outline" size="sm" disabled={anyProcessing} className="h-8">
+                                <FileDown className="mr-2 h-4 w-4" />
+                                Export ({selectedTaskIds.size})
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent>
+                              <DropdownMenuItem onSelect={() => handleExport('md')}>Markdown (.md)</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => handleExport('csv')}>CSV (.csv)</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => handleExport('pdf')}>PDF (.pdf)</DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </>
                     )}
                   </div>
@@ -1296,6 +1312,7 @@ export default function PlanningPageContent() {
         onAssign={handleConfirmAssignPerson}
         onCreatePerson={handleCreatePerson}
         task={taskToAssign}
+        selectedTaskIds={selectedTaskIds}
       />
 
       <Dialog open={isFullTextViewerOpen} onOpenChange={setIsFullTextViewerOpen}>
