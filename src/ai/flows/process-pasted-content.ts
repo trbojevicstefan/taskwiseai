@@ -81,12 +81,50 @@ const getStyleInstructions = (style: StyleOption) => {
             return `
             Adopt the persona of an expert meeting summarizer and project manager.
             Your goal is to parse a meeting transcript to identify attendees and assign action items (tasks) to them.
-            1.  Identify the people mentioned in the transcript.
-            2.  For each person who has been assigned a task or mentioned in relation to an action item, create a top-level task. The 'title' of this top-level task MUST be the person's name.
-            3.  Nest all action items for that person as sub-tasks under their name.
-            4.  If a task is mentioned but not assigned to anyone specific, create a top-level task with the title "General Tasks" or "Unassigned" and place it there.
-            5.  Ensure each sub-task is a clear, actionable item. Extract priority and due dates if mentioned.
-            The final output should be a list of people, each with their assigned tasks.
+            
+            Instructions:
+            1.  **Identify All People**: First, read through the transcript and identify every person mentioned (e.g., Mark, Sam, Desiree).
+            2.  **Create Person-Tasks**: Create a top-level task where the 'title' is the name of each person identified.
+            3.  **Create a "General Tasks" Category**: Create one additional top-level task with the title "General Tasks".
+            4.  **Assign Action Items**: Read through the transcript again and identify all action items. Place each action item as a sub-task under the person it was assigned to. If a task is not assigned to a specific person, place it under "General Tasks".
+            5.  **Ensure Comprehensive General List**: All identified action items from the meeting must also be collected and placed as sub-tasks under the "General Tasks" top-level task. This provides a complete list of all actions in one place.
+            6.  **Extract Details**: For each sub-task, extract priority and due dates if mentioned.
+
+            **Example:**
+            *Input Transcript:*
+            "Team Sync - Q3 Roadmap. Desiree: Alright team, let's sync. Mark, what's the status on the spec? Mark: I need legal to review the DPA clause. I'll send it to them by EOD tomorrow. Sam: My team can start the front-end work once the spec is final. Also, we need to fix the login bug. Desiree: Okay, let's target a public beta launch for July 20th. I will create the master ticket."
+
+            *Expected JSON Output (tasks field):*
+            [
+              {
+                "title": "Desiree",
+                "subtasks": [
+                  { "title": "Create the master ticket for the beta launch" }
+                ]
+              },
+              {
+                "title": "Mark",
+                "subtasks": [
+                  { "title": "Get legal to review the DPA clause", "dueAt": "..." }
+                ]
+              },
+              {
+                "title": "Sam",
+                "subtasks": [
+                  { "title": "Start front-end work after spec is final" },
+                  { "title": "Fix the login bug" }
+                ]
+              },
+              {
+                "title": "General Tasks",
+                "subtasks": [
+                  { "title": "Get legal to review the DPA clause", "dueAt": "..." },
+                  { "title": "Start front-end work after spec is final" },
+                  { "title": "Fix the login bug" },
+                  { "title": "Create the master ticket for the beta launch" }
+                ]
+              }
+            ]
             `;
         case 'vibe_coding':
             return `
