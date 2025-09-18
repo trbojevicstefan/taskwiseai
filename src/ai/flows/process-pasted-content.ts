@@ -92,9 +92,9 @@ const getStyleInstructions = (style: StyleOption) => {
             Your goal is to parse a meeting transcript to identify attendees, extract their details, and assign action items (tasks) to them.
 
             Instructions:
-            1.  **Identify All People**: First, read through the transcript and identify every unique person mentioned by name (e.g., Mark, Sam, Desiree). For each person, create an object for the 'people' array with their 'name', and if available, their 'email' and 'title'. If no people are mentioned by name, return an empty 'people' array.
-            2.  **Create Person-Tasks**: Create a top-level task where the 'title' is the name of each person identified. These names MUST EXACTLY MATCH the names in the 'people' array. If no people are mentioned, you can create tasks under a single "General Tasks" topic.
-            3.  **Assign Action Items**: Read through the transcript again and identify all action items. Place each action item as a sub-task under the person it was assigned to.
+            1.  **Identify All People**: First, read through the transcript and identify every unique person mentioned by name (e.g., Mark, Sam, Desiree). For each person, create an object for the 'people' array with their 'name', and if available, their 'email' and 'title'. If no people are mentioned by name, you MUST return an empty 'people' array.
+            2.  **Create Person-Tasks**: Create a top-level task where the 'title' is the name of each person identified. These names MUST EXACTLY MATCH the names in the 'people' array.
+            3.  **Assign Action Items**: Read through the transcript again and identify all action items. Place each action item as a sub-task under the person it was assigned to. If an action item is mentioned but not assigned to a specific person, add it to the "General Tasks" list.
             4.  **Create a "General Tasks" Category**: Create one additional top-level task with the title "General Tasks".
             5.  **CRUCIAL FINAL STEP**: Go through all the individual action items you assigned to people and add a DUPLICATE of every single one under the "General Tasks" list. This provides a complete list of all actions in one place.
             6.  **Extract Details**: For each action item (sub-task), extract priority and due dates if mentioned.
@@ -132,10 +132,10 @@ const getStyleInstructions = (style: StyleOption) => {
               {
                 "title": "General Tasks",
                 "subtasks": [
+                  { "title": "Create the master ticket for the beta launch" },
                   { "title": "Get legal to review the DPA clause", "dueAt": "..." },
                   { "title": "Start front-end work after spec is final" },
-                  { "title": "Fix the login bug" },
-                  { "title": "Create the master ticket for the beta launch" }
+                  { "title": "Fix the login bug" }
                 ]
               }
             ]
@@ -197,7 +197,7 @@ const processPastedContentPrompt = ai.definePrompt({
     1.  Read the user's pasted content.
     2.  Analyze it based on the style instructions provided.
     3.  Generate a list of actionable tasks and sub-tasks.
-    4.  If the style is 'meeting_transcript', generate a list of identified people in the 'people' field. If it's not a meeting transcript, this field can be an empty array.
+    4.  If the style is 'meeting_transcript', generate a list of identified people in the 'people' field. If it's not a meeting transcript style, this field can be an empty array.
     5.  Create a concise and relevant 'titleSuggestion' for a new Chat, Plan, or Canvas session based on the content.
     6.  Ensure your entire output is a valid JSON object that adheres to the defined output schema.
     `,
@@ -237,3 +237,4 @@ const processPastedContentFlow = ai.defineFlow(
     }
 );
 
+  

@@ -1,3 +1,4 @@
+
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -690,23 +691,23 @@ export default function ChatPageContent() {
           existingTasks: sanitizedCurrentTasks.length > 0 ? sanitizedCurrentTasks : undefined,
         };
 
-        const result: ExtractTasksFromChatOutput = await extractTasksFromChat(extractInput);
+        const { tasks, chatResponseText, people } = await extractTasksFromChat(extractInput);
         
         const activeSessionForPeople = getActiveSession();
-        if (activeSessionForPeople && generationStyle === 'meeting_transcript' && result.people && result.people.length > 0) {
-            for (const person of result.people) {
+        if (activeSessionForPeople && generationStyle === 'meeting_transcript' && people && people.length > 0) {
+            for (const person of people) {
                 await addPerson(user.uid, person, activeSessionForPeople.id);
             }
-            toast({ title: "People Identified", description: `${result.people.length} attendees have been saved to your People directory.` });
+            toast({ title: "People Identified", description: `${people.length} attendees have been saved to your People directory.` });
         }
 
 
-        aiChatResponseText = result.chatResponseText;
+        aiChatResponseText = chatResponseText;
         if (!isRegeneration) {
           setLastMessageForTaskGeneration(fullMessageForAI);
         }
 
-        if (result.tasks) { // Always update with the full task list returned by the AI
+        if (tasks) { // Always update with the full task list returned by the AI
           const assignUniqueIds = (tasks: any[]): ExtractedTaskSchema[] =>
             tasks.map((task, index) => {
               const newId = uuidv4();
@@ -724,7 +725,7 @@ export default function ChatPageContent() {
                 aiAssistanceText: null,
               };
             });
-          extractedDisplayTasks = assignUniqueIds(result.tasks);
+          extractedDisplayTasks = assignUniqueIds(tasks);
           toast({ title: "AI Suggestions Updated", description: "New suggestions are available in the panel." });
         } else {
            toast({ title: "No Specific Tasks Found", description: "The AI processed your message. Check the chat for details." });
@@ -1090,7 +1091,7 @@ export default function ChatPageContent() {
 
 
   const DetailLevelButton = ({ level, label }: {level: 'light' | 'medium' | 'detailed', label: string}) => (
-    <TooltipProvider key={level}>
+    <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
@@ -1156,7 +1157,7 @@ export default function ChatPageContent() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
                         {renderFolderMenuItems(folderStructure)}
-                        {folders.length > 0 && <DropdownMenuSeparator/>}
+                        {folders.length > 0 && <DropdownMenuSeparator />}
                         <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}>
                             <FolderOpen className="mr-2 h-4 w-4" />
                              Move to Root
@@ -1449,3 +1450,5 @@ export default function ChatPageContent() {
     </>
   );
 }
+
+  

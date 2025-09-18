@@ -13,6 +13,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { PersonSchema } from './process-pasted-content'; // Re-use from the other flow
 
 const BaseTaskSchema = z.object({
   title: z.string().describe('The meaningful and descriptive title of the task, topic, or item. Avoid using generic placeholders. Ensure title is not empty.'),
@@ -42,6 +43,7 @@ export type ExtractTasksFromChatInput = z.infer<typeof ExtractTasksFromChatInput
 const ExtractTasksFromChatOutputSchema = z.object({
   chatResponseText: z.string().describe('A concise textual response for the chat interface, summarizing the action taken.'),
   tasks: z.array(TaskSchema).describe('The final list of tasks. If existingTasks were provided, this should be the modified list. If no existing tasks were provided, this is the newly extracted list.'),
+  people: z.array(PersonSchema).optional().describe("An array of unique people identified from the chat, if any. This is especially relevant for meeting transcripts."),
 });
 
 export type ExtractTasksFromChatOutput = z.infer<typeof ExtractTasksFromChatOutputSchema>;
@@ -100,21 +102,21 @@ Instructions for Sub-task Generation:
 5.  Formulate a concise \`chatResponseText\`. This text should confirm the breakdown and mention the number of sub-tasks created. Example: "Okay, I've broken down '{{contextTaskTitle}}' into [N] sub-tasks."
 
 {{else}}
-You are an expert project planner and concept visualizer AI. Your goal is to analyze a user's input and structure it as a hierarchical list of tasks.
-
-**Output Structure:**
-Your primary output should be a list of one or more root tasks representing the main topics of the user's input. These root nodes can contain nested sub-topics (subtasks), which can themselves contain further nested items. This creates a tree structure.
+You are an expert project planner and concept visualizer AI. Your goal is to analyze a user's input and structure it as a hierarchical list of tasks. If the input appears to be a meeting transcript, you MUST identify the people and assign tasks to them.
 
 **Instructions for Task Generation:**
-1.  **Identify Main Topics**: From the user's message, determine the central ideas or project titles. These will be the root tasks in your output array.
-2.  **Define Key Sub-Topics**: For each root task, break it down into its primary components or phases. These will be the direct children (subtasks) of that root node.
-3.  **Detail Granular Items**: For each sub-topic, break it down further into more detailed steps, actions, or concepts. These will be nested within their parent sub-topic.
-4.  **Extract Details**: For every node (topic, sub-topic, or item), extract:
-    *   \`title\`: A clear, descriptive, and meaningful title.
-    *   \`description\` (optional): A brief explanation.
-    *   \`priority\` (optional, default 'medium'): 'high', 'medium', or 'low'.
-    *   \`dueAt\` (optional): Any specified due dates.
-5.  **Task Output**: Populate the \`tasks\` array with the task objects containing the entire nested structure.
+1.  **Analyze Input Type**: First, determine if the input is a general topic or a meeting transcript (look for speaker cues like "Name:" or dialogue).
+2.  **For Meeting Transcripts**:
+    a. **Identify People**: Identify every unique person. For each person, create an object for the 'people' array with their 'name', 'email' (if available), and 'title' (if available).
+    b. **Group by Person**: Create a top-level task for each person identified. The task 'title' MUST be the person's name.
+    c. **Assign Action Items**: All action items assigned to a person go as sub-tasks under their name.
+    d. **General Tasks**: Create a top-level task named "General Tasks" and put a DUPLICATE of every single action item under it for a complete overview.
+3.  **For General Topics**:
+    a. **Identify Main Topics**: Determine the central ideas. These will be the root tasks.
+    b. **Define Sub-Topics**: Break down each root task into its primary components. These will be the sub-tasks.
+    c. **Detail Granular Items**: Break down sub-topics further.
+4.  **Extract Details for ALL tasks/subtasks**: Extract \`title\`, \`description\` (optional), \`priority\` (optional, default 'medium'), \`dueAt\` (optional).
+5.  **Task Output**: Populate the \`tasks\` array with the entire nested structure.
 6.  **Chat Response Text**: Formulate a concise \`chatResponseText\`. Example: "Okay, I've created a plan for '{{{message}}}'. You can see the breakdown in the Suggestions panel."
 
 Your output MUST be a valid JSON object adhering to the ExtractTasksFromChatOutputSchema.
@@ -188,7 +190,10 @@ const extractTasksFromChatFlow = ai.defineFlow(
 
     return { 
         chatResponseText: output?.chatResponseText || "I processed your request, but couldn't generate a specific summary.", 
-        tasks: filteredTasks 
+        tasks: filteredTasks,
+        people: output?.people || [],
     };
   }
 );
+
+  
