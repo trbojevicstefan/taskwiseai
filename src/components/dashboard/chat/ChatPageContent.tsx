@@ -27,6 +27,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog';
 import ShareWizard from '@/components/dashboard/chat/ShareWizard';
+import PeopleDiscoveryDialog from '@/components/dashboard/people/PeopleDiscoveryDialog';
 import {
   Dialog,
   DialogContent,
@@ -226,7 +227,7 @@ const TaskDisplayItem: React.FC<{
               onBreakDown={onBreakDown}
               onSimplify={onSimplify}
               onViewDetails={onViewDetails}
-              isProcessing={isProcessing}
+              isProcessing={isProcessingAiAction}
               level={level + 1}
               isSelected={currentSelectedIds.has(subtask.id)}
               isIndeterminate={getLocalTaskCheckboxState(subtask) === 'indeterminate'}
@@ -422,6 +423,9 @@ export default function ChatPageContent() {
   const [isAssignPersonDialogOpen, setIsAssignPersonDialogOpen] = useState(false);
   const [people, setPeople] = useState<Person[]>([]);
   const [isLoadingPeople, setIsLoadingPeople] = useState(true);
+
+  const [isDiscoveryDialogOpen, setIsDiscoveryDialogOpen] = useState(false);
+  const [discoveredPeople, setDiscoveredPeople] = useState<any[]>([]);
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const currentMessages = getActiveSession()?.messages || [];
@@ -675,6 +679,72 @@ export default function ChatPageContent() {
   const unaddedTasksInPanel = countUnaddedTasksRecursive(_suggestedTasksPanel);
   const areAllUnaddedSuggestionsSelected = unaddedTasksInPanel > 0 && _selectedTaskIds.size === unaddedTasksInPanel;
 
+  const handleDiscoveryDialogClose = async (peopleToCreate: any[]) => {
+    setIsDiscoveryDialogOpen(false);
+    if (!user || !activeSessionId) return;
+
+    if (peopleToCreate.length > 0) {
+      toast({
+        title: "Adding New People...",
+        description: `Saving ${peopleToCreate.length} new people to your directory.`,
+      });
+
+      const savedPeople = await Promise.all(
+        peopleToCreate.map(async (person) => {
+          const personId = await addPerson(user.uid, person, activeSessionId);
+          return { ...person, id: personId };
+        })
+      );
+
+      // We need to refetch people to have the latest list for assignment
+      const unsubscribe = onPeopleSnapshot(user.uid, (loadedPeople) => {
+        setPeople(loadedPeople);
+        // Now assign tasks with the updated people list
+        assignTasksToPeople(savedPeople, loadedPeople);
+      });
+      // Unsubscribe after one update
+      setTimeout(() => unsubscribe(), 5000);
+    }
+  };
+
+  const assignTasksToPeople = (
+    newlySavedPeople: Person[],
+    allPeople: Person[]
+  ) => {
+    const peopleMap = new Map<string, Person>();
+    allPeople.forEach((p) => peopleMap.set(p.name.toLowerCase(), p));
+    newlySavedPeople.forEach((p) => peopleMap.set(p.name.toLowerCase(), p));
+
+    const assignRecursively = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+      return tasks.map((task) => {
+        let newAssignee = task.assignee;
+        if (task.assigneeName) {
+          const person = peopleMap.get(task.assigneeName.toLowerCase());
+          if (person) {
+            newAssignee = {
+              uid: person.id,
+              name: person.name,
+              email: person.email,
+            };
+          }
+        }
+        return {
+          ...task,
+          assignee: newAssignee,
+          subtasks: task.subtasks ? assignRecursively(task.subtasks) : null,
+        };
+      });
+    };
+
+    const tasksWithAssignees = assignRecursively(_suggestedTasksPanel);
+    _setSuggestedTasksPanel(tasksWithAssignees);
+    updateActiveSessionSuggestions(tasksWithAssignees);
+    toast({
+      title: "Tasks Assigned",
+      description: "Tasks have been linked to the respective people.",
+    });
+  };
+
 
   const processTaskGeneration = async (promptText: string, contextText: string | null, detailLevel?: 'light' | 'medium' | 'detailed', isRegeneration: boolean = false) => {
       if (!user?.uid) {
@@ -710,41 +780,23 @@ export default function ChatPageContent() {
 
         const { tasks, chatResponseText, people: peopleFromAI } = await extractTasksFromChat(extractInput);
         
-        let peopleMap = new Map<string, Partial<AppUser>>();
-        if (user && activeSessionId && generationStyle === 'meeting_transcript' && peopleFromAI && peopleFromAI.length > 0) {
-            const savedPeople = await Promise.all(
-                peopleFromAI.map(async (person) => {
-                    const personId = await addPerson(user.uid, person, activeSessionId!);
-                    return { ...person, id: personId };
-                })
-            );
-            savedPeople.forEach(p => peopleMap.set(p.name, { uid: p.id, name: p.name, email: p.email }));
-            toast({ title: "People Identified", description: `${peopleFromAI.length} attendees have been saved to your People directory.` });
-        }
-
-
         aiChatResponseText = chatResponseText;
         if (!isRegeneration) {
           setLastMessageForTaskGeneration(fullMessageForAI);
         }
 
-        if (tasks) { // Always update with the full task list returned by the AI
-          const assignUniqueIds = (tasks: any[], parentAssignee?: Partial<AppUser>): ExtractedTaskSchema[] =>
+        if (tasks) { 
+          const assignUniqueIds = (tasks: any[]): ExtractedTaskSchema[] =>
             tasks.map((task, index) => {
               const newId = uuidv4();
-              // Determine the assignee for this task
-              let taskAssignee = parentAssignee;
-              if (task.assigneeName && peopleMap.has(task.assigneeName)) {
-                taskAssignee = peopleMap.get(task.assigneeName);
-              }
               return {
                 id: newId,
                 title: task.title,
                 description: task.description ?? null,
                 priority: task.priority || 'medium',
                 dueAt: task.dueAt ?? null,
-                assignee: taskAssignee,
-                subtasks: task.subtasks ? assignUniqueIds(task.subtasks, taskAssignee) : null,
+                assigneeName: task.assigneeName ?? null,
+                subtasks: task.subtasks ? assignUniqueIds(task.subtasks) : null,
                 addedToProjectId: task.addedToProjectId ?? null,
                 addedToProjectName: task.addedToProjectName ?? null,
                 firestoreTaskId: task.firestoreTaskId ?? null,
@@ -753,19 +805,24 @@ export default function ChatPageContent() {
               };
             });
           extractedDisplayTasks = assignUniqueIds(tasks);
-          toast({ title: "AI Suggestions Updated", description: "New suggestions are available in the panel." });
-        } else {
-           toast({ title: "No Specific Tasks Found", description: "The AI processed your message. Check the chat for details." });
         }
+        
         _setSuggestedTasksPanel(extractedDisplayTasks);
         updateActiveSessionSuggestions(extractedDisplayTasks);
         _setSelectedTaskIds(new Set());
+
+        if (generationStyle === 'meeting_transcript' && peopleFromAI && peopleFromAI.length > 0) {
+            setDiscoveredPeople(peopleFromAI);
+            setIsDiscoveryDialogOpen(true);
+        } else {
+           toast({ title: "AI Suggestions Updated", description: "New suggestions are available in the panel." });
+        }
+
 
       } catch (error) {
         console.error("Error extracting tasks:", error);
         aiChatResponseText = "Sorry, I encountered an error processing your request. Please try again.";
         toast({ title: "AI Error", description: "Could not process tasks.", variant: "destructive" });
-        // Don't clear suggestions on error, keep the old ones
       }
 
       if(activeSessionId) {
@@ -818,7 +875,6 @@ export default function ChatPageContent() {
       toast({ title: "Cannot Regenerate", description: "No previous message context found for task generation.", variant: "destructive"});
       return;
     }
-    // lastMessageForTaskGeneration contains the full prompt with attached content if any
     await processTaskGeneration(lastMessageForTaskGeneration, null, level, true);
   };
 
@@ -1093,7 +1149,7 @@ export default function ChatPageContent() {
     }
     const projectId = defaultProject.id;
     const projectName = defaultProject.name;
-    const assigneeInfo = { uid: person.id, name: person.name, email: person.email };
+    const assigneeInfo = { uid: person.id, name: person.name, email: person.email, photoURL: person.avatarUrl };
 
     // 2. Identify the full task trees for selected tasks
     let tasksToProcess: ExtractedTaskSchema[] = [];
@@ -1575,6 +1631,12 @@ export default function ChatPageContent() {
         onCreatePerson={handleCreatePerson}
         task={null}
         selectedTaskIds={_selectedTaskIds}
+      />
+       <PeopleDiscoveryDialog
+        isOpen={isDiscoveryDialogOpen}
+        onClose={handleDiscoveryDialogClose}
+        discoveredPeople={discoveredPeople}
+        existingPeople={people}
       />
     </>
   );

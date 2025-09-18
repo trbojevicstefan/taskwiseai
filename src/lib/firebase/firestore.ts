@@ -17,7 +17,7 @@ import {
   getDocs,
   type QueryConstraint,
   collectionGroup,
-  arrayUnion, // Import arrayUnion for client-side use
+  arrayUnion,
 } from "firebase/firestore";
 import { getFirebaseServices } from "./config"; // Firebase app and Firestore instance
 import type { AppUser } from "@/contexts/AuthContext";
@@ -303,7 +303,10 @@ export const deleteExploreSessionFromFirestore = (userId: string, sessionId: str
 // --- People ---
 const peoplePath = (userId: string) => `users/${userId}/people`;
 
-export const addPerson = async (userId: string, personData: Omit<Person, 'id' | 'userId' | 'createdAt' | 'lastSeenAt'>, sourceSessionId: string): Promise<string> => {
+export const updatePersonInFirestore = (userId: string, personId: string, data: Partial<Person>): Promise<void> =>
+  updateDocument(peoplePath(userId), personId, { ...data, lastSeenAt: serverTimestamp() });
+
+export const addPerson = async (userId: string, personData: Partial<Omit<Person, 'id' | 'userId' | 'createdAt' | 'lastSeenAt'>>, sourceSessionId: string): Promise<string> => {
     const { db } = getFirebaseServices();
     if (!db) throw new Error("Firestore not initialized.");
 
@@ -318,7 +321,6 @@ export const addPerson = async (userId: string, personData: Omit<Person, 'id' | 
         await updateDoc(existingPersonDoc.ref, {
             lastSeenAt: serverTimestamp(),
             sourceSessionIds: arrayUnion(sourceSessionId),
-            // Optionally update email/title if new info is provided
             ...(personData.email && { email: personData.email }),
             ...(personData.title && { title: personData.title }),
         });
@@ -345,9 +347,6 @@ export const onPeopleSnapshot = (userId: string, callback: (people: PersonWithTa
 
     return onSnapshot(peopleQuery, async (snapshot) => {
         const people = snapshot.docs.map(doc => ({ ...doc.data() as Person, id: doc.id }));
-        // In a real app with many tasks, this would be inefficient.
-        // A better approach would be to use a cloud function to maintain a `taskCount` on the person document.
-        // For this prototype, we'll do the count on the client.
         const tasksQuery = query(collection(db, taskPath(userId)));
         const tasksSnapshot = await getDocs(tasksQuery);
         const tasks = tasksSnapshot.docs.map(doc => doc.data() as Task);
@@ -367,7 +366,6 @@ export const getPersonDetails = async (userId: string, personId: string): Promis
     const person = await getDocument<Person>(peoplePath(userId), personId);
     if (!person) return null;
     
-    // Again, simulating the task count for the detail view.
     const { db } = getFirebaseServices();
     if (!db) return { ...person, taskCount: 0 };
     const tasksQuery = query(collection(db, taskPath(userId)), where("assignee.uid", "==", personId));
@@ -384,7 +382,7 @@ export const getTasksForPerson = async (userId: string, personId: string): Promi
         where("assignee.uid", "==", personId),
         orderBy("createdAt", "desc")
     );
-    return getCollection<Task>("", [tasksQuery] as any); // Bit of a hack to reuse getCollection
+    return getCollection<Task>("", [tasksQuery] as any);
 };
 
 export const onTasksForPersonSnapshot = (userId: string, personId: string, callback: (tasks: Task[]) => void): (() => void) => {
@@ -423,7 +421,7 @@ export interface ClientSideGoogleTokenInfo {
 }
 export interface TrelloTokenInfo {
     accessToken: string;
-    tokenSecret: string; // Keep this server-side only if possible
+    tokenSecret: string;
     lastUpdated: Timestamp;
 }
 
@@ -521,6 +519,8 @@ export function sanitizeTaskForFirestore(task: any): ExtractedTaskSchema {
       description: task.description === undefined ? null : task.description,
       priority: task.priority || 'medium',
       dueAt: task.dueAt === undefined ? null : task.dueAt,
+      assignee: task.assignee === undefined ? null : task.assignee,
+      assigneeName: task.assigneeName === undefined ? null : task.assigneeName,
       researchBrief: task.researchBrief === undefined ? null : task.researchBrief,
       aiAssistanceText: task.aiAssistanceText === undefined ? null : task.aiAssistanceText,
       subtasks: sanitizedSubtasks,
