@@ -19,6 +19,8 @@ import { Badge } from '@/components/ui/badge';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
+import QuickShare from '@/components/dashboard/chat/QuickShare';
+import type { ExtractedTaskSchema } from '@/types/chat';
 
 
 interface PersonDetailPageContentProps {
@@ -297,12 +299,18 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
                                         <p className="font-semibold">{task.title}</p>
                                         {task.description && <p className="text-sm text-muted-foreground mt-1">{task.description}</p>}
                                         </div>
-                                        <div className="text-right text-sm flex-shrink-0 ml-4">
-                                        <Badge variant={
-                                            task.status === 'done' ? 'default' : 
-                                            task.status === 'inprogress' ? 'secondary' : 'outline'
-                                        } className={cn("capitalize", task.status === 'done' && 'bg-green-600')}>{task.status}</Badge>
-                                        <p className="text-xs text-muted-foreground mt-1">{task.dueAt ? format(new Date(task.dueAt as string), 'MMM d, yyyy') : 'No due date'}</p>
+                                        <div className="text-right text-sm flex-shrink-0 ml-4 flex items-center gap-2">
+                                            <div>
+                                                <Badge variant={
+                                                    task.status === 'done' ? 'default' : 
+                                                    task.status === 'inprogress' ? 'secondary' : 'outline'
+                                                } className={cn("capitalize", task.status === 'done' && 'bg-green-600')}>{task.status}</Badge>
+                                                <p className="text-xs text-muted-foreground mt-1">{task.dueAt ? format(new Date(task.dueAt as string), 'MMM d, yyyy') : 'No due date'}</p>
+                                            </div>
+                                            <QuickShare 
+                                                task={task as unknown as ExtractedTaskSchema}
+                                                onShare={(destination, sharedTask) => toast({ title: `Sharing task "${sharedTask.title}" to ${destination}...`})}
+                                            />
                                         </div>
                                     </div>
                                     </div>
