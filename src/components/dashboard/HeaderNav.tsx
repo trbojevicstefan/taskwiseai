@@ -1,4 +1,3 @@
-
 // src/components/dashboard/HeaderNav.tsx
 "use client";
 
@@ -60,12 +59,10 @@ export default function HeaderNav() {
 
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-background rounded-tl-xl rounded-tr-xl">
-      <div className="container flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 w-full bg-background/50 backdrop-blur-sm">
+      <div className="container flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8 border-b">
         <div className="flex items-center">
-          <div className="hidden md:flex items-center mr-2">
-            <SidebarTrigger />
-          </div>
+            <SidebarTrigger className="md:hidden" />
         </div>
 
         <div className="flex items-center gap-2 sm:gap-4">
@@ -130,9 +127,8 @@ export default function HeaderNav() {
                 <Button variant="ghost" className="relative h-9 w-9 rounded-full">
                   <Avatar className="h-9 w-9">
                     <AvatarImage 
-                      src={user.photoURL || `https://placehold.co/40x40.png?text=${getInitials(user.displayName)}`} 
+                      src={user.photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${user.displayName || 'User'}`} 
                       alt={user.displayName || 'User Avatar'}
-                      data-ai-hint="profile picture"
                     />
                     <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
                   </Avatar>

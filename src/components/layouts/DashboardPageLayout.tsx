@@ -57,13 +57,8 @@ export default function DashboardPageLayout({ children }: { children: ReactNode 
     <DashboardContentWrapper>
       <SidebarProvider defaultOpen={true}>
         <Sidebar variant="inset" collapsible="icon" side="left">
-          <SidebarHeader className="p-4">
-            <div className="flex items-center justify-between">
-               <Logo size="md" />
-               <div className="md:hidden">
-                  <SidebarTrigger/>
-               </div>
-            </div>
+          <SidebarHeader className="p-4 flex items-center group-data-[collapsible=icon]:justify-center">
+            <Logo size="md" />
           </SidebarHeader>
           <SidebarContent>
             <SidebarNav />
@@ -73,12 +68,15 @@ export default function DashboardPageLayout({ children }: { children: ReactNode 
         </Sidebar>
         
         <SidebarInset>
-          <div className="flex flex-col h-screen z-0">
-            <HeaderNav />
-            <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 overflow-y-auto"> 
-              {children}
-            </main>
-          </div>
+            <div className="relative flex flex-col h-screen z-0">
+                <div className="absolute top-3 left-3 z-50">
+                    <SidebarTrigger className="hidden md:flex" />
+                </div>
+                <HeaderNav />
+                <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 overflow-y-auto"> 
+                  {children}
+                </main>
+            </div>
         </SidebarInset>
       </SidebarProvider>
     </DashboardContentWrapper>
