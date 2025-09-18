@@ -1,3 +1,4 @@
+
 // src/contexts/TaskContext.tsx
 "use client";
 
@@ -10,10 +11,10 @@ import {
   onUserTasksSnapshot,
   updateTaskInFirestore,
   deleteTaskRecursiveFromFirestore,
-  addProject,
+  addProject as addProjectToFirestore, // Correctly import and alias if needed
   onUserProjectsSnapshot,
-  updateProject,
-  deleteProject,
+  updateProject as updateProjectInFirestore,
+  deleteProject as deleteProjectFromFirestore,
 } from '@/lib/firebase/firestore';
 import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
 
