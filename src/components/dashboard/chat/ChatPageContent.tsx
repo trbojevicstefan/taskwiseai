@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -34,6 +34,12 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import {
   ResizablePanelGroup,
@@ -104,7 +110,7 @@ const TaskDisplayItem: React.FC<{
   onBreakDown: (task: ExtractedTaskSchema) => void;
   onSimplify: (task: ExtractedTaskSchema) => void;
   onViewDetails: (task: ExtractedTaskSchema) => void;
-  onShare: (task: ExtractedTaskSchema) => void; // New prop for sharing
+  onShare: (task: ExtractedTaskSchema) => void;
   isProcessing: boolean;
   level?: number;
   isSelected: boolean;
@@ -152,7 +158,7 @@ const TaskDisplayItem: React.FC<{
 
   return (
     <div className={cn("py-1", level > 0 && "ml-4 pl-3 border-l border-yellow-500/20")}>
-      <div className="flex items-center justify-between group p-1 rounded-md hover:bg-yellow-500/20 transition-colors">
+      <div className="flex items-center justify-between group p-1 rounded-md hover:bg-yellow-500/10 transition-colors">
         <div className="flex items-center flex-1 min-w-0">
           <Checkbox
             id={`task-select-${task.id}`}
@@ -168,23 +174,11 @@ const TaskDisplayItem: React.FC<{
               {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             </Button>
           )}
-          {!hasSubtasks && <div className="w-6 h-6 mr-1 shrink-0" />} {/* Placeholder for alignment */}
+          {!hasSubtasks && <div className="w-7 h-6 mr-1 shrink-0" />} {/* Placeholder for alignment */}
           <span className={cn("text-sm truncate cursor-pointer hover:underline", level === 0 ? "font-semibold text-card-foreground" : "font-normal text-muted-foreground", task.addedToProjectId && "line-through text-muted-foreground/70")} onClick={() => onViewDetails(task)}>{task.title}</span>
-          <Badge
-            variant={task.priority === 'high' ? 'destructive' : task.priority === 'medium' ? 'secondary' : 'outline'}
-            className={cn("ml-2 capitalize text-xs px-1.5 py-0.5 shrink-0", task.addedToProjectId && "opacity-50")}
-          >
-            {task.priority}
-          </Badge>
         </div>
         <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center">
-             {level === 0 && (
-                 <Button variant="ghost" size="sm" className="h-7" onClick={() => onShare(task)}>
-                    <Share2 className="mr-2 h-4 w-4"/> Share
-                 </Button>
-             )}
-             {level === 0 && (
-                <DropdownMenu>
+             <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon" className="h-7 w-7 ml-1" disabled={isProcessing}>
                        <MoreVertical size={16} />
@@ -211,7 +205,6 @@ const TaskDisplayItem: React.FC<{
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-             )}
         </div>
       </div>
       {task.description && <p className={cn("text-xs text-muted-foreground mt-0.5 pl-12 pr-1 cursor-pointer hover:underline", task.addedToProjectId && "line-through text-muted-foreground/70")} onClick={() => onViewDetails(task)}>{task.description}</p>}
@@ -1286,38 +1279,65 @@ export default function ChatPageContent() {
                     <DetailLevelButton level="medium" />
                  </div>
             </div>
-            <div className="flex-1 p-4 pt-0 overflow-y-auto">
+            <ScrollArea className="flex-1 p-4 pt-0">
               {_suggestedTasksPanel.length > 0 ? (
-                <ul className="space-y-1">
+                <div className="space-y-4">
                   {_suggestedTasksPanel.map((task) => (
-                    <li key={task.id} className={cn(
-                      "p-2 rounded-lg transition-colors border border-transparent",
-                      !task.addedToProjectId && "border-yellow-500/60 bg-yellow-500/10"
+                    <Card key={task.id} className={cn(
+                      "transition-colors border-yellow-500/60 bg-yellow-500/10"
                     )}>
-                      <TaskDisplayItem
-                        task={task}
-                        onDismissSuggestion={dismissSuggestion}
-                        onBreakDown={handleBreakDownTask}
-                        onSimplify={handleSimplifyTask}
-                        onViewDetails={handleViewDetails}
-                        onShare={handleShareTask}
-                        isProcessing={isProcessingAiAction}
-                        level={0}
-                        isSelected={_selectedTaskIds.has(task.id)}
-                        isIndeterminate={getTaskCheckboxState(task, _selectedTaskIds, _suggestedTasksPanel) === 'indeterminate'}
-                        onToggleSelection={handleToggleSelection}
-                        currentSelectedIds={_selectedTaskIds}
-                        allDisplayTasks={_suggestedTasksPanel}
-                      />
-                    </li>
+                      <CardHeader className="p-3 border-b">
+                          <div className="flex items-center justify-between">
+                              <CardTitle className="flex items-center text-md gap-2">
+                                 <UserIcon className="h-5 w-5 text-muted-foreground" />
+                                 <span className="truncate">{task.title}</span>
+                                  <Badge
+                                    variant={task.priority === 'high' ? 'destructive' : task.priority === 'medium' ? 'secondary' : 'outline'}
+                                    className="ml-2 capitalize text-xs px-1.5 py-0.5 shrink-0"
+                                >
+                                    {task.priority}
+                                </Badge>
+                              </CardTitle>
+                              <div className="flex items-center">
+                                 <Button variant="ghost" size="sm" className="h-7" onClick={() => handleShareTask(task)}>
+                                    <Share2 className="mr-2 h-4 w-4"/> Share
+                                 </Button>
+                              </div>
+                          </div>
+                      </CardHeader>
+                      <CardContent className="p-3 text-sm">
+                        {task.subtasks && task.subtasks.length > 0 ? (
+                            task.subtasks.map(subtask => (
+                                <TaskDisplayItem
+                                    key={subtask.id}
+                                    task={subtask}
+                                    onDismissSuggestion={dismissSuggestion}
+                                    onBreakDown={handleBreakDownTask}
+                                    onSimplify={handleSimplifyTask}
+                                    onViewDetails={handleViewDetails}
+                                    onShare={handleShareTask}
+                                    isProcessing={isProcessingAiAction}
+                                    level={1}
+                                    isSelected={_selectedTaskIds.has(subtask.id)}
+                                    isIndeterminate={getTaskCheckboxState(subtask, _selectedTaskIds, _suggestedTasksPanel) === 'indeterminate'}
+                                    onToggleSelection={handleToggleSelection}
+                                    currentSelectedIds={_selectedTaskIds}
+                                    allDisplayTasks={_suggestedTasksPanel}
+                                />
+                            ))
+                        ) : (
+                            <p className="text-muted-foreground text-xs px-4 py-2">No specific action items found for this topic.</p>
+                        )}
+                      </CardContent>
+                    </Card>
                   ))}
-                </ul>
+                </div>
               ) : (
                 <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
                   <Sparkles size={40} className="mb-3 opacity-50" /><p className="text-sm">No active AI suggestions.</p><p className="text-xs">Tasks suggested by AI will appear here.</p>
                 </div>
               )}
-            </div>
+            </ScrollArea>
           </ResizablePanel>
         </ResizablePanelGroup>
       </div>
