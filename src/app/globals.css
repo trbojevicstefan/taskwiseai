@@ -71,31 +71,31 @@
   }
 
   .dark {
-    --background: 240 5% 7%; /* Deeper dark for new homepage */
-    --foreground: 240 5% 95%;     /* #f2f2f7 */
+    --background: 240 5% 7%;      /* Almost black */
+    --foreground: 240 5% 95%;    /* Off-white */
 
-    --card: 240 5% 17%;           /* #2c2c2e */
-    --card-foreground: 240 5% 95%; /* #f2f2f7 */
+    --card: 240 5% 17%;           /* Dark grey card */
+    --card-foreground: 240 5% 95%; 
 
     --popover: 240 5% 11%;
     --popover-foreground: 240 5% 95%;
 
-    --primary: 240 5% 95%;         /* Primary actions are white/light grey text */
+    --primary: 240 5% 95%;        /* Primary actions are off-white */
     --primary-foreground: 240 5% 11%; /* Text on primary buttons is dark */
 
-    --secondary: 240 5% 24%;       /* #3a3a3c */
+    --secondary: 240 5% 24%;      
     --secondary-foreground: 240 5% 95%;
 
-    --muted: 240 5% 24%;           /* #3a3a3c */
-    --muted-foreground: 240 4% 56%;  /* #8e8e93 */
+    --muted: 240 5% 24%;
+    --muted-foreground: 240 4% 65%;  /* Lighter grey for descriptions */
 
     --accent: 240 5% 24%;          /* Hover states */
     --accent-foreground: 240 5% 95%;
 
-    --destructive: 3 87% 61%;      /* #f85149 */
+    --destructive: 3 87% 61%;      
     --destructive-foreground: 240 5% 95%;
 
-    --border: 240 4% 25%;         /* #38383a */
+    --border: 240 4% 25%;         /* Subtle borders */
     --input: 240 4% 25%;           /* Border color for inputs */
     --input-bg: 240 5% 14%;
     --ring: 240 4% 65%;            /* Fallback focus rings */
@@ -440,3 +440,5 @@
     @apply bg-gradient-to-br from-purple-600 to-indigo-700;
   }
 }
+
+    

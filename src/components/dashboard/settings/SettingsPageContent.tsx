@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon, Link as LinkIcon, Settings as SettingsIcon, ZoomIn, Bot, Slack, FileText, MessageSquare, User } from 'lucide-react';
+import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon, Link as LinkIcon, Settings as SettingsIcon, ZoomIn, Bot, Slack, FileText, MessageSquare, User, Info as InfoIcon } from 'lucide-react';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
@@ -19,7 +19,7 @@ import { useUIState, type UIScale } from '@/contexts/UIStateContext';
 import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/ui/logo';
-
+import Image from 'next/image';
 
 const AVATAR_STYLES = [
   'adventurer', 'adventurer-neutral', 'avataaars', 'big-ears', 'big-smile', 
@@ -35,6 +35,54 @@ const scaleLabels: { [key in UIScale]: string } = {
   'very-large': 'Very Large',
 };
 const scaleValues: UIScale[] = ['small', 'medium', 'large', 'very-large'];
+
+const IntegrationCard: React.FC<{
+  icon: string | React.ElementType;
+  title: string;
+  description: string;
+  isConnected: boolean;
+  isLoading: boolean;
+  onConnect: () => void;
+  onDisconnect: () => void;
+}> = ({ icon: Icon, title, description, isConnected, isLoading, onConnect, onDisconnect }) => {
+  
+    const renderIcon = () => {
+        if (typeof Icon === 'string') {
+            return <Image src={Icon} alt={`${title} logo`} width={32} height={32} className="rounded-md" />;
+        }
+        return <Icon className="h-8 w-8" />;
+    };
+
+    return (
+    <div className="flex items-center justify-between p-4 rounded-lg bg-card border border-border/50 hover:border-primary/50 transition-colors">
+      <div className="flex items-center gap-4">
+        <div className="p-2 bg-background rounded-lg">
+          {renderIcon()}
+        </div>
+        <div>
+          <h4 className="font-semibold text-foreground">{title}</h4>
+          <p className="text-sm text-muted-foreground">{description}</p>
+        </div>
+      </div>
+      {isLoading ? (
+        <Button variant="outline" size="sm" disabled>
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          Checking...
+        </Button>
+      ) : isConnected ? (
+        <Button variant="secondary" size="sm" onClick={onDisconnect}>
+          <PowerOff className="mr-2 h-4 w-4 text-red-500" />
+          Disconnect
+        </Button>
+      ) : (
+        <Button variant="outline" size="sm" onClick={onConnect}>
+          <Power className="mr-2 h-4 w-4 text-green-500" />
+          Connect
+        </Button>
+      )}
+    </div>
+  );
+};
 
 
 export default function SettingsPageContent() {
@@ -53,9 +101,7 @@ export default function SettingsPageContent() {
   const { toast } = useToast();
 
   const [displayName, setDisplayName] = useState('');
-  const [workspaceName, setWorkspaceName] = useState('');
   const [isSaving, setIsSaving] = useState(false);
-  const [isSavingWorkspace, setIsSavingWorkspace] = useState(false);
   const [firefliesToken, setFirefliesToken] = useState<string | null>(null);
   const [isGeneratingToken, setIsGeneratingToken] = useState(false);
   const [hasCopied, setHasCopied] = useState(false);
@@ -66,24 +112,11 @@ export default function SettingsPageContent() {
   const randomSeed = useMemo(() => user?.uid || Math.random().toString(36).substring(7), [user]);
   const webhookUrlInputRef = useRef<HTMLInputElement>(null);
 
-  // New state for integration IDs
-  const [slackId, setSlackId] = useState('');
-  const [firefliesId, setFirefliesId] = useState('');
-  const [phantomBusterId, setPhantomBusterId] = useState('');
-  const [aliases, setAliases] = useState('');
-
-
   useEffect(() => {
     if (user) {
       setDisplayName(user.displayName || '');
-      setWorkspaceName(user.workspace?.name || `${user.displayName}'s Workspace`);
       setFirefliesToken(user.firefliesWebhookToken || null);
       setSelectedAvatarUrl(user.photoURL || '');
-      // Set new ID states
-      setSlackId(user.slackId || '');
-      setFirefliesId(user.firefliesId || '');
-      setPhantomBusterId(user.phantomBusterId || '');
-      setAliases((user.aliases || []).join(', '));
     }
   }, [user]);
 
@@ -95,15 +128,8 @@ export default function SettingsPageContent() {
     
     setIsSaving(true);
     try {
-      const aliasesArray = aliases.split(',').map(a => a.trim()).filter(Boolean);
-      await updateUserProfile({ 
-        displayName: displayName.trim(),
-        slackId: slackId.trim(),
-        firefliesId: firefliesId.trim(),
-        phantomBusterId: phantomBusterId.trim(),
-        aliases: aliasesArray
-      });
-      toast({ title: 'Profile Updated', description: 'Your personal information and integration IDs have been saved.' });
+      await updateUserProfile({ displayName: displayName.trim() });
+      toast({ title: 'Profile Updated', description: 'Your personal information has been saved.' });
     } catch (error) {
       console.error("Failed to save profile:", error);
       toast({ title: 'Error', description: 'Could not save your profile changes.', variant: 'destructive' });
@@ -112,27 +138,6 @@ export default function SettingsPageContent() {
     }
   };
   
-  const handleWorkspaceSave = async () => {
-    if (!workspaceName.trim()) {
-        toast({ title: 'Invalid Workspace Name', description: 'Workspace name cannot be empty.', variant: 'destructive' });
-        return;
-    }
-    if (workspaceName === user?.workspace?.name) {
-        toast({ title: 'No Changes', description: 'The workspace name is already up to date.'});
-        return;
-    }
-    setIsSavingWorkspace(true);
-    try {
-        await updateUserProfile({ workspace: { name: workspaceName.trim() } });
-        toast({ title: 'Workspace Updated', description: 'Your workspace name has been saved.' });
-    } catch (error) {
-        console.error("Failed to save workspace:", error);
-        toast({ title: 'Error', description: 'Could not save your workspace changes.', variant: 'destructive' });
-    } finally {
-        setIsSavingWorkspace(false);
-    }
-  };
-
   const handleGenerateWebhook = async () => {
     setIsGeneratingToken(true);
     if (!firebaseUser) {
@@ -222,273 +227,106 @@ export default function SettingsPageContent() {
 
   return (
     <>
-      <div className="space-y-8 max-w-4xl mx-auto">
+      <div className="space-y-8 max-w-5xl mx-auto">
         
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-          <div className="lg:col-span-2 space-y-8">
-              {/* Profile Card */}
-              <Card className="shadow-lg rounded-xl">
-                 <CardHeader>
-                    <div className="flex items-center gap-3">
-                      <User className="h-6 w-6 text-foreground drop-shadow-[0_2px_4px_rgba(59,130,246,0.5)]" />
-                      <CardTitle className="font-headline text-xl">My Profile</CardTitle>
-                    </div>
-                    <CardDescription>Update your personal information and integration IDs to improve AI accuracy.</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-6">
-                     <div className="flex items-center space-x-4">
-                        <Avatar className="h-16 w-16">
-                          <AvatarImage src={user?.photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${user?.displayName || user?.email}`} alt={user?.displayName || "User Avatar"} data-ai-hint="profile user"/>
-                          <AvatarFallback className="text-xl">{getInitials(user?.displayName)}</AvatarFallback>
-                        </Avatar>
+        <Card>
+            <CardHeader>
+                <div className="flex items-center gap-3">
+                    <Logo size="md" />
+                    <CardTitle className="text-2xl font-bold font-headline">Settings</CardTitle>
+                </div>
+                <CardDescription>Manage your profile, integrations, and application settings.</CardDescription>
+            </CardHeader>
+        </Card>
+
+        {/* Profile Card */}
+        <Card>
+            <CardHeader>
+                <CardTitle className="flex items-center gap-3 font-headline text-xl">
+                    <User className="text-blue-400 drop-shadow-[0_2px_4px_rgba(59,130,246,0.5)]" />
+                    My Profile
+                </CardTitle>
+                <CardDescription>Update your personal information.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                <div className="flex items-center space-x-6">
+                    <Avatar className="h-20 w-20">
+                      <AvatarImage src={user?.photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${user?.displayName || user?.email}`} alt={user?.displayName || "User Avatar"} data-ai-hint="profile user"/>
+                      <AvatarFallback className="text-2xl">{getInitials(user?.displayName)}</AvatarFallback>
+                    </Avatar>
+                    <div className="space-y-2">
                         <Button variant="outline" size="sm" onClick={() => setIsAvatarDialogOpen(true)}>Change Avatar</Button>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                          <Label htmlFor="displayName">Display Name</Label>
-                          <Input id="displayName" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="mt-1" disabled={isSaving || authLoading} />
-                        </div>
-                        <div>
-                          <Label htmlFor="email">Email Address</Label>
-                          <Input id="email" type="email" defaultValue={user?.email || ''} disabled className="mt-1 bg-input-bg cursor-not-allowed border-input" />
-                        </div>
-                      </div>
-                      <div className="space-y-4 pt-4 border-t">
-                        <h4 className="font-medium">Integration IDs</h4>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="space-y-1">
-                                <Label htmlFor="slackId" className="flex items-center gap-2 text-muted-foreground"><Slack size={14}/> Slack Member ID</Label>
-                                <Input id="slackId" value={slackId} onChange={(e) => setSlackId(e.target.value)} placeholder="e.g. U02ABC123" disabled={isSaving} />
-                            </div>
-                             <div className="space-y-1">
-                                <Label htmlFor="firefliesId" className="flex items-center gap-2 text-muted-foreground"><Bot size={14}/> Fireflies.ai Nickname</Label>
-                                <Input id="firefliesId" value={firefliesId} onChange={(e) => setFirefliesId(e.target.value)} placeholder="e.g. 'Stefan'" disabled={isSaving} />
-                            </div>
-                             <div className="space-y-1">
-                                <Label htmlFor="phantomBusterId" className="flex items-center gap-2 text-muted-foreground"><FileText size={14}/> PhantomBuster ID</Label>
-                                <Input id="phantomBusterId" value={phantomBusterId} onChange={(e) => setPhantomBusterId(e.target.value)} placeholder="e.g. 123456789" disabled={isSaving} />
-                            </div>
-                             <div className="space-y-1">
-                                <Label htmlFor="aliases" className="flex items-center gap-2 text-muted-foreground"><MessageSquare size={14}/> Other Aliases</Label>
-                                <Input id="aliases" value={aliases} onChange={(e) => setAliases(e.target.value)} placeholder="e.g. Stef, Steve (comma-separated)" disabled={isSaving} />
-                            </div>
-                        </div>
-                      </div>
-                  </CardContent>
-                  <CardFooter>
-                      <Button onClick={handleProfileSave} disabled={isSaving || authLoading} className="bg-primary text-primary-foreground hover:bg-primary/90">
-                        {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4"/>}
-                        Save Profile
-                      </Button>
-                  </CardFooter>
-              </Card>
-
-              {/* Appearance Settings */}
-              <Card className="shadow-lg rounded-xl">
-                  <CardHeader>
-                      <div className="flex items-center gap-3">
-                          <SettingsIcon className="h-6 w-6 text-foreground drop-shadow-[0_2px_4px_rgba(234,179,8,0.5)]" />
-                          <CardTitle className="font-headline text-xl">Appearance</CardTitle>
-                      </div>
-                    <CardDescription>Customize the look and feel of the application.</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-6 pt-2">
-                      <div>
-                          <Label htmlFor="ui-scale-slider" className="font-medium">UI Scale: <span className="text-primary font-semibold">{scaleLabels[uiScale]}</span></Label>
-                          <div className="flex items-center gap-4 mt-2">
-                            <ZoomIn size={16} className="text-muted-foreground" />
-                            <Slider
-                                id="ui-scale-slider"
-                                min={0}
-                                max={scaleValues.length - 1}
-                                step={1}
-                                value={[scaleValues.indexOf(uiScale)]}
-                                onValueChange={(value) => setUiScale(scaleValues[value[0]])}
-                                className="w-full"
-                            />
-                            <ZoomIn size={24} className="text-muted-foreground" />
-                          </div>
-                      </div>
-                  </CardContent>
-              </Card>
-          </div>
-
-          <div className="lg:col-span-1 space-y-8">
-              {/* Workspace Settings */}
-              <Card className="shadow-lg rounded-xl">
-                  <CardHeader>
-                      <div className="flex items-center gap-3">
-                          <Building className="h-6 w-6 text-foreground drop-shadow-[0_2px_4px_rgba(168,85,247,0.5)]" />
-                          <CardTitle className="font-headline text-xl">Workspace</CardTitle>
-                      </div>
-                    <CardDescription>Manage your workspace settings.</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                      <div>
-                          <Label htmlFor="workspaceName">Workspace Name</Label>
-                          <Input 
-                              id="workspaceName" 
-                              value={workspaceName}
-                              onChange={(e) => setWorkspaceName(e.target.value)}
-                              className="mt-1" 
-                              disabled={isSavingWorkspace}
-                          />
-                      </div>
-                       <Button onClick={handleWorkspaceSave} disabled={isSavingWorkspace || workspaceName === user?.workspace?.name} className="w-full">
-                          {isSavingWorkspace ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4"/>}
-                          Save Workspace
-                      </Button>
-                  </CardContent>
-              </Card>
-              
-               {/* Team Settings */}
-               <Card className="shadow-lg rounded-xl">
-                  <CardHeader>
-                      <div className="flex items-center gap-3">
-                          <Users className="h-6 w-6 text-foreground drop-shadow-[0_2px_4px_rgba(34,197,94,0.5)]" />
-                          <CardTitle className="font-headline text-xl">Team Members</CardTitle>
-                      </div>
-                    <CardDescription>Invite and manage your team.</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-6">
-                      <div className="space-y-4">
-                          <h4 className="font-medium">Invite a new member</h4>
-                          <div className="flex items-center gap-2">
-                              <Input type="email" placeholder="teammate@example.com" />
-                               <Button>
-                                  <Send className="mr-2 h-4 w-4" />
-                                  Send Invite
-                              </Button>
-                          </div>
-                      </div>
-                      <div className="space-y-3">
-                          <h4 className="font-medium">Current Members</h4>
-                          <div className="flex items-center justify-between p-3 rounded-md border bg-input-bg">
-                              <div className="flex items-center gap-3">
-                                 <Avatar className="h-8 w-8">
-                                   <AvatarImage src={user?.photoURL || ''} alt={user?.displayName || "User"} data-ai-hint="profile user"/>
-                                   <AvatarFallback>{getInitials(user?.displayName)}</AvatarFallback>
-                                 </Avatar>
-                                 <div>
-                                     <p className="font-semibold text-sm">{user?.displayName}</p>
-                                     <p className="text-xs text-muted-foreground">{user?.email}</p>
-                                 </div>
-                              </div>
-                              <span className="text-xs font-medium text-muted-foreground bg-secondary px-2 py-1 rounded-md">Owner</span>
-                          </div>
-                      </div>
-                  </CardContent>
-              </Card>
-          </div>
-        </div>
-
+                        <p className="text-xs text-muted-foreground">Update your profile picture.</p>
+                    </div>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                      <Label htmlFor="displayName">Display Name</Label>
+                      <Input id="displayName" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="mt-1" disabled={isSaving || authLoading} />
+                    </div>
+                    <div>
+                      <Label htmlFor="email">Email Address</Label>
+                      <Input id="email" type="email" defaultValue={user?.email || ''} disabled className="mt-1 bg-input-bg cursor-not-allowed" />
+                    </div>
+                </div>
+            </CardContent>
+            <CardFooter>
+                <Button onClick={handleProfileSave} disabled={isSaving || authLoading}>
+                    {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4"/>}
+                    Save Profile
+                </Button>
+            </CardFooter>
+        </Card>
 
         {/* Integrations Settings */}
-         <Card className="shadow-lg rounded-xl">
+        <Card>
           <CardHeader>
-             <div className="flex items-center gap-3">
-                <LinkIcon className="h-6 w-6 text-muted-foreground" />
-                <CardTitle className="font-headline text-xl">Incoming Webhook & Integrations</CardTitle>
-            </div>
-            <CardDescription>Connect TaskWiseAI with other services.</CardDescription>
+            <CardTitle className="flex items-center gap-3 font-headline text-xl">
+                <LinkIcon className="text-purple-400 drop-shadow-[0_2px_4px_rgba(168,85,247,0.5)]" />
+                Integrations
+            </CardTitle>
+            <CardDescription>Connect TaskWiseAI with your favorite services.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Generic Webhook */}
-             <div className="space-y-3 p-4 border rounded-md">
-              <h3 className="font-semibold text-md">General Purpose Webhook</h3>
-              <p className="text-sm text-muted-foreground">
-                  Use this URL in any service that supports webhooks (like Zapier, IFTTT, or custom scripts) to send text to TaskWiseAI. The request must be a POST with a JSON body containing a "text" field.
-              </p>
-              {firefliesToken ? (
-                  <div className='space-y-3'>
-                      <div className="flex items-center gap-2">
-                          <Input ref={webhookUrlInputRef} id="webhookUrl" value={webhookUrl} readOnly className="bg-input-bg" />
-                          <Button variant="outline" size="icon" onClick={handleSelectAndCopy}>
-                             {hasCopied ? <Check className="h-4 w-4 text-green-500"/> : <Copy className="h-4 w-4" />}
-                          </Button>
-                      </div>
-                       <Button onClick={handleGenerateWebhook} variant="secondary" size="sm" disabled={isGeneratingToken}>
-                          {isGeneratingToken ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-                          Regenerate URL
-                      </Button>
-                  </div>
-              ) : (
-                  <Button onClick={handleGenerateWebhook} disabled={isGeneratingToken}>
-                      {isGeneratingToken ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Power className="mr-2 h-4 w-4" />}
-                      Generate Webhook URL
-                  </Button>
-              )}
-             </div>
-            
-            {/* Google Tasks Integration */}
-            <div className="space-y-3 p-4 border rounded-md">
-              <h3 className="font-semibold text-md">Google Tasks</h3>
-              {isLoadingGoogleConnection ? (
-                <div className="flex items-center text-muted-foreground">
-                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                  <span>Checking Google Tasks connection...</span>
-                </div>
-              ) : isGoogleTasksConnected ? (
-                <div className="space-y-2">
-                  <p className="text-sm text-green-600 font-medium">Successfully connected to Google Tasks.</p>
-                  <Button onClick={disconnectGoogleTasks} variant="outline" disabled={isLoadingGoogleConnection}>
-                     {isLoadingGoogleConnection ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PowerOff className="mr-2 h-4 w-4" />}
-                    Disconnect Google Tasks
-                  </Button>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <p className="text-sm text-muted-foreground">
-                    Connect your Google Account to allow TaskWiseAI to create and manage tasks in your Google Tasks.
-                  </p>
-                  <Button onClick={connectGoogleTasks} disabled={isLoadingGoogleConnection}>
-                    {isLoadingGoogleConnection ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Power className="mr-2 h-4 w-4" />}
-                    Connect with Google
-                  </Button>
-                </div>
-              )}
-            </div>
-            {/* Trello Integration */}
-            <div className="space-y-3 p-4 border rounded-md">
-              <h3 className="font-semibold text-md">Trello</h3>
-               {isLoadingTrelloConnection ? (
-                <div className="flex items-center text-muted-foreground">
-                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                  <span>Checking Trello connection...</span>
-                </div>
-              ) : isTrelloConnected ? (
-                <div className="space-y-2">
-                  <p className="text-sm text-green-600 font-medium">Successfully connected to Trello.</p>
-                   <Button onClick={disconnectTrello} variant="outline" disabled={isLoadingTrelloConnection}>
-                     {isLoadingTrelloConnection ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PowerOff className="mr-2 h-4 w-4" />}
-                     Disconnect Trello
-                   </Button>
-                </div>
-              ) : (
-                 <div className="space-y-2">
-                   <p className="text-sm text-muted-foreground">
-                     Connect your Trello Account to allow TaskWiseAI to create cards on your boards.
-                   </p>
-                   <Button onClick={connectTrello} disabled={isLoadingTrelloConnection}>
-                     {isLoadingTrelloConnection ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Power className="mr-2 h-4 w-4" />}
-                     Connect with Trello
-                   </Button>
-                 </div>
-              )}
-            </div>
+          <CardContent className="space-y-4">
+                <IntegrationCard 
+                    icon="/integrations/slack.svg"
+                    title="Slack"
+                    description="Automatically send highlights to Slack in real-time."
+                    isConnected={false}
+                    isLoading={false}
+                    onConnect={() => {}}
+                    onDisconnect={() => {}}
+                />
+                <IntegrationCard 
+                    icon="/integrations/salesforce.svg"
+                    title="Salesforce"
+                    description="Sync call summaries & highlights to matching Contacts & Accounts."
+                    isConnected={false}
+                    isLoading={false}
+                    onConnect={() => {}}
+                    onDisconnect={() => {}}
+                />
+                <IntegrationCard 
+                    icon="/integrations/hubspot.svg"
+                    title="HubSpot"
+                    description="Sync call summaries & highlights to matching Contacts & Accounts."
+                    isConnected={false}
+                    isLoading={false}
+                    onConnect={() => {}}
+                    onDisconnect={() => {}}
+                />
           </CardContent>
-           <CardFooter className="p-6 pt-0">
-               <p className="text-xs text-muted-foreground">
-                  By connecting, you allow TaskWiseAI to access and modify your connected services according to the permissions granted during the OAuth flow.
-                  Connection tokens are stored securely in your user profile in our database.
-               </p>
+          <CardFooter className="flex items-center justify-center gap-6 text-muted-foreground">
+              <Image src="/integrations/salesforce.svg" alt="Salesforce" width={24} height={24} />
+              <Image src="/integrations/hubspot.svg" alt="Hubspot" width={24} height={24} />
+              <Image src="/integrations/zapier.svg" alt="Zapier" width={80} height={24} />
           </CardFooter>
         </Card>
-        
+
         {/* Account Settings */}
-        <Card className="shadow-lg rounded-xl border-destructive">
+        <Card className="border-destructive">
           <CardHeader>
-            <CardTitle className="font-headline text-xl text-destructive">Account</CardTitle>
+            <CardTitle className="font-headline text-xl text-destructive">Account Actions</CardTitle>
             <CardDescription>Manage your account settings.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -569,3 +407,5 @@ export default function SettingsPageContent() {
     </>
   );
 }
+
+    
