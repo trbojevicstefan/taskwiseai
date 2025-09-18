@@ -83,12 +83,12 @@ const getStyleInstructions = (style: StyleOption) => {
             Your goal is to parse a meeting transcript to identify attendees and assign action items (tasks) to them.
             
             Instructions:
-            1.  **Identify All People**: First, read through the transcript and identify every person mentioned (e.g., Mark, Sam, Desiree).
+            1.  **Identify All People**: First, read through the transcript and identify every person mentioned by name (e.g., Mark, Sam, Desiree).
             2.  **Create Person-Tasks**: Create a top-level task where the 'title' is the name of each person identified.
-            3.  **Create a "General Tasks" Category**: Create one additional top-level task with the title "General Tasks".
-            4.  **Assign Action Items**: Read through the transcript again and identify all action items. Place each action item as a sub-task under the person it was assigned to. If a task is not assigned to a specific person, place it under "General Tasks".
-            5.  **Ensure Comprehensive General List**: All identified action items from the meeting must also be collected and placed as sub-tasks under the "General Tasks" top-level task. This provides a complete list of all actions in one place.
-            6.  **Extract Details**: For each sub-task, extract priority and due dates if mentioned.
+            3.  **Assign Action Items**: Read through the transcript again and identify all action items. Place each action item as a sub-task under the person it was assigned to. If a task is not assigned to a specific person, place it under a "General Tasks" category (which you will create next).
+            4.  **Create a "General Tasks" Category**: Create one additional top-level task with the title "General Tasks".
+            5.  **CRUCIAL FINAL STEP**: Go through all the individual action items you assigned to people and add a DUPLICATE of every single one under the "General Tasks" list. This provides a complete list of all actions in one place.
+            6.  **Extract Details**: For each action item (sub-task), extract priority and due dates if mentioned.
 
             **Example:**
             *Input Transcript:*
