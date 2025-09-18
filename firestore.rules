@@ -1,4 +1,3 @@
-
 rules_version = '2';
 
 service cloud.firestore {
@@ -25,6 +24,12 @@ service cloud.firestore {
 
       // Folders subcollection
       match /folders/{folderId} {
+        allow list, create: if isOwner();
+        allow read, update, delete: if isOwner();
+      }
+      
+      // People subcollection
+      match /people/{personId} {
         allow list, create: if isOwner();
         allow read, update, delete: if isOwner();
       }
