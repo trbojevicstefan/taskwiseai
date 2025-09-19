@@ -80,6 +80,8 @@ import { sanitizeTaskForFirestore, addPerson, onPeopleSnapshot, type Person } fr
 import { exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF, formatTasksToText } from '@/lib/exportUtils';
 import type { StyleOption } from '@/types/paste-options';
 import AssignPersonDialog from '../planning/AssignPersonDialog';
+import HeaderNav from '../HeaderNav';
+import { SidebarTrigger } from '@/components/ui/sidebar';
 
 
 const findTaskById = (tasks: ExtractedTaskSchema[], taskId: string): ExtractedTaskSchema | null => {
@@ -196,8 +198,8 @@ const TaskDisplayItem: React.FC<{
               isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
               onToggleSelection={onToggleSelection}
               getCheckboxState={getCheckboxState}
-              currentSelectedIds={currentSelectedIds}
-              allDisplayTasks={allDisplayTasks}
+              currentSelectedIds={selectedTaskIds}
+              allDisplayTasks={suggestedTasksPanel}
             />
           ))}
         </div>
@@ -542,23 +544,23 @@ export default function ChatPageContent() {
 
   const handleSelectAllSuggestions = (checked: boolean) => {
     if (checked) {
-      const allUnaddedTaskIds = new Set<string>();
-      const collectUnaddedIds = (tasks: ExtractedTaskSchema[]) => {
-        for (const task of tasks) {
-          if (!task.addedToProjectId) {
-            allUnaddedTaskIds.add(task.id);
-          }
-          if (task.subtasks) {
-            collectUnaddedIds(task.subtasks);
-          }
-        }
-      };
-      collectUnaddedIds(suggestedTasksPanel);
-      setSelectedTaskIds(allUnaddedTaskIds);
+        const allUnaddedTaskIds = new Set<string>();
+        const collectUnaddedIds = (tasks: ExtractedTaskSchema[]) => {
+            for (const task of tasks) {
+                if (!task.addedToProjectId) {
+                    allUnaddedTaskIds.add(task.id);
+                }
+                if (task.subtasks) {
+                    collectUnaddedIds(task.subtasks);
+                }
+            }
+        };
+        collectUnaddedIds(suggestedTasksPanel);
+        setSelectedTaskIds(allUnaddedTaskIds);
     } else {
-      setSelectedTaskIds(new Set());
+        setSelectedTaskIds(new Set());
     }
-  };
+};
   
     // Keyboard shortcut for copying selected tasks
     useEffect(() => {
@@ -1264,9 +1266,10 @@ export default function ChatPageContent() {
   return (
     <>
       <div className="flex flex-col h-full">
-        <div className="p-4 border-b border-border">
+        <div className="p-4 border-b border-border flex-shrink-0">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div className="flex items-center gap-2 flex-grow min-w-0">
+                  <SidebarTrigger className="hidden md:flex" />
                   <MessageSquareIcon className="mr-0 h-6 w-6 text-primary flex-shrink-0" />
                   {isEditingTitle && activeSessionId ? (
                       <Input
@@ -1320,6 +1323,7 @@ export default function ChatPageContent() {
                   )}
               </div>
               <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
+                  <HeaderNav />
                   <Button onClick={handleNewChat} variant="outline" size="sm" disabled={isSendingMessage || isProcessingAiAction}>
                       <PlusCircle className="mr-2 h-4 w-4"/> New Chat
                   </Button>
@@ -1495,7 +1499,7 @@ export default function ChatPageContent() {
                   {suggestedTasksPanel.length > 0 ? (
                     <div className="space-y-4">
                       {suggestedTasksPanel.map(task => (
-                          <Card key={task.id} className="shadow-lg border">
+                           <Card key={task.id} className="shadow-lg border">
                             <CardHeader className="p-3 border-b">
                                 <div className="flex items-center justify-between">
                                     <CardTitle className="flex items-center text-md gap-2">

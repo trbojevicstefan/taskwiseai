@@ -12,7 +12,9 @@ export const metadata: Metadata = {
 export default function PlanningPage() {
   return (
     <DashboardPageLayout>
-      <PlanningPageContent />
+      <div className="p-4 sm:p-6 lg:p-8 h-full">
+        <PlanningPageContent />
+      </div>
     </DashboardPageLayout>
   );
 }

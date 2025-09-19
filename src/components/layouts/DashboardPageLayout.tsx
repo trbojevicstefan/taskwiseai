@@ -6,7 +6,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import React, { useEffect } from 'react';
 import SidebarNav from '@/components/dashboard/SidebarNav';
-import HeaderNav from '@/components/dashboard/HeaderNav';
 import { Logo } from '@/components/ui/logo';
 import {
   SidebarProvider,
@@ -14,8 +13,6 @@ import {
   SidebarHeader,
   SidebarContent,
   SidebarFooter,
-  SidebarTrigger,
-  SidebarInset,
 } from '@/components/ui/sidebar'; 
 import AnimatedTaskHero from '@/components/landing/AnimatedTaskHero';
 import OnboardingWizard from '@/components/auth/OnboardingWizard';
@@ -56,25 +53,22 @@ export default function DashboardPageLayout({ children }: { children: ReactNode 
   return (
     <DashboardContentWrapper>
       <SidebarProvider defaultOpen={true}>
-        <Sidebar variant="inset" collapsible="icon" side="left">
-          <SidebarHeader className="p-4 flex items-center group-data-[collapsible=icon]:justify-center">
-            <Logo size="md" />
-          </SidebarHeader>
-          <SidebarContent>
-            <SidebarNav />
-          </SidebarContent>
-          <SidebarFooter className="p-2 border-t border-sidebar-border">
-          </SidebarFooter>
-        </Sidebar>
-        
-        <SidebarInset>
-            <div className="relative flex flex-col h-screen z-0">
-                <HeaderNav />
-                <main className="flex-1 overflow-y-auto bg-muted/20 p-4 sm:p-6 lg:p-8"> 
-                  {children}
-                </main>
-            </div>
-        </SidebarInset>
+        <div className="flex h-screen bg-muted/20">
+            <Sidebar variant="sidebar" collapsible="icon" side="left">
+                <SidebarHeader className="p-4 flex items-center group-data-[collapsible=icon]:justify-center">
+                  <Logo size="md" />
+                </SidebarHeader>
+                <SidebarContent>
+                  <SidebarNav />
+                </SidebarContent>
+                <SidebarFooter className="p-2 border-t border-sidebar-border">
+                </SidebarFooter>
+            </Sidebar>
+            
+            <main className="flex-1 overflow-y-auto"> 
+              {children}
+            </main>
+        </div>
       </SidebarProvider>
     </DashboardContentWrapper>
   );

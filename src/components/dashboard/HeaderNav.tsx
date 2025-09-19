@@ -59,112 +59,111 @@ export default function HeaderNav() {
 
 
   return (
-    <header className="absolute top-0 right-0 z-40 w-full flex justify-end p-2">
-        <div className="flex items-center gap-2 sm:gap-4">
-          <TooltipProvider>
-            <Tooltip open={showCopyHint}>
-              <TooltipTrigger asChild>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Help"
-                      className="h-9 w-9"
-                    >
-                      <HelpCircle className="h-5 w-5" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent className="w-64" align="end">
-                      <DropdownMenuLabel>Quick Help & Tips</DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                       <DropdownMenuItem onSelect={() => openPasteDialog('')}>
-                          <ClipboardPaste className="mr-2 h-4 w-4" />
-                          <span>Paste Content (Ctrl+V)</span>
-                       </DropdownMenuItem>
-                       <DropdownMenuItem>
-                          <Copy className="mr-2 h-4 w-4" />
-                          <span>Copy Selected (Ctrl+C)</span>
-                       </DropdownMenuItem>
-                       <DropdownMenuSeparator />
-                       <DropdownMenuItem onSelect={handleResetOnboarding}>
-                            <RefreshCw className="mr-2 h-4 w-4" />
-                            <span>Reset Onboarding Wizard</span>
-                       </DropdownMenuItem>
-                       <DropdownMenuSeparator />
-                       <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                          You can paste content from anywhere in the app to get started. Select tasks in Chat or Planning to copy them.
-                       </DropdownMenuLabel>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" align="center" className="flex items-center gap-2 bg-primary text-primary-foreground">
-                 <Command size={14} />
-                 <p>+ C to copy selected</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-            aria-label="Toggle theme"
-            className="h-9 w-9"
-          >
-            <Sun className="h-5 w-5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-            <Moon className="absolute h-5 w-5 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-          </Button>
-
-          {user && (
+    <div className="flex items-center gap-2 sm:gap-4">
+        <SidebarTrigger className="md:hidden"/>
+        <TooltipProvider>
+        <Tooltip open={showCopyHint}>
+            <TooltipTrigger asChild>
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-9 w-9 rounded-full">
-                  <Avatar className="h-9 w-9">
-                    <AvatarImage 
-                      src={user.photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${user.displayName || 'User'}`} 
-                      alt={user.displayName || 'User Avatar'}
-                    />
-                    <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
-                  </Avatar>
+                <DropdownMenuTrigger asChild>
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Help"
+                    className="h-9 w-9"
+                >
+                    <HelpCircle className="h-5 w-5" />
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-56" align="end" forceMount>
-                <DropdownMenuLabel className="font-normal">
-                  <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">{user.displayName || 'User'}</p>
-                    <p className="text-xs leading-none text-muted-foreground">
-                      {user.email}
-                    </p>
-                  </div>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                 <DropdownMenuItem onClick={() => router.push('/settings')}>
-                  <UserPlus className="mr-2 h-4 w-4" />
-                  <span>Add teammates</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push('/settings')}>
-                  <Building className="mr-2 h-4 w-4" />
-                  <span>Workspace settings</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => router.push('/settings')}>
-                  <Settings className="mr-2 h-4 w-4" />
-                  <span>Settings</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push('/settings')}>
-                  <UserCircle className="mr-2 h-4 w-4" />
-                  <span>Profile</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={logout}>
-                  <LogOut className="mr-2 h-4 w-4" />
-                  <span>Log out</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-64" align="end">
+                    <DropdownMenuLabel>Quick Help & Tips</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => openPasteDialog('')}>
+                        <ClipboardPaste className="mr-2 h-4 w-4" />
+                        <span>Paste Content (Ctrl+V)</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem>
+                        <Copy className="mr-2 h-4 w-4" />
+                        <span>Copy Selected (Ctrl+C)</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={handleResetOnboarding}>
+                        <RefreshCw className="mr-2 h-4 w-4" />
+                        <span>Reset Onboarding Wizard</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                        You can paste content from anywhere in the app to get started. Select tasks in Chat or Planning to copy them.
+                    </DropdownMenuLabel>
+                </DropdownMenuContent>
             </DropdownMenu>
-          )}
-        </div>
-    </header>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" align="center" className="flex items-center gap-2 bg-primary text-primary-foreground">
+                <Command size={14} />
+                <p>+ C to copy selected</p>
+            </TooltipContent>
+        </Tooltip>
+        </TooltipProvider>
+
+        <Button
+        variant="ghost"
+        size="icon"
+        onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+        aria-label="Toggle theme"
+        className="h-9 w-9"
+        >
+        <Sun className="h-5 w-5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+        <Moon className="absolute h-5 w-5 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+        </Button>
+
+        {user && (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+            <Button variant="ghost" className="relative h-9 w-9 rounded-full">
+                <Avatar className="h-9 w-9">
+                <AvatarImage 
+                    src={user.photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${user.displayName || 'User'}`} 
+                    alt={user.displayName || 'User Avatar'}
+                />
+                <AvatarFallback>{getInitials(user.displayName)}</AvatarFallback>
+                </Avatar>
+            </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-56" align="end" forceMount>
+            <DropdownMenuLabel className="font-normal">
+                <div className="flex flex-col space-y-1">
+                <p className="text-sm font-medium leading-none">{user.displayName || 'User'}</p>
+                <p className="text-xs leading-none text-muted-foreground">
+                    {user.email}
+                </p>
+                </div>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => router.push('/settings')}>
+                <UserPlus className="mr-2 h-4 w-4" />
+                <span>Add teammates</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => router.push('/settings')}>
+                <Building className="mr-2 h-4 w-4" />
+                <span>Workspace settings</span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => router.push('/settings')}>
+                <Settings className="mr-2 h-4 w-4" />
+                <span>Settings</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => router.push('/settings')}>
+                <UserCircle className="mr-2 h-4 w-4" />
+                <span>Profile</span>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={logout}>
+                <LogOut className="mr-2 h-4 w-4" />
+                <span>Log out</span>
+            </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+        )}
+    </div>
   );
 }

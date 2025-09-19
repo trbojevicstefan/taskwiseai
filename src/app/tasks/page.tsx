@@ -11,7 +11,9 @@ export const metadata: Metadata = {
 export default function TasksPage() {
   return (
     <DashboardPageLayout>
-      <TaskBoardPageContent />
+       <div className="p-4 sm:p-6 lg:p-8 h-full">
+            <TaskBoardPageContent />
+       </div>
     </DashboardPageLayout>
   );
 }

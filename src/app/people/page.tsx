@@ -11,7 +11,9 @@ export const metadata: Metadata = {
 export default function PeoplePage() {
   return (
     <DashboardPageLayout>
-      <PeoplePageContent />
+        <div className="p-4 sm:p-6 lg:p-8 h-full">
+            <PeoplePageContent />
+        </div>
     </DashboardPageLayout>
   );
 }
