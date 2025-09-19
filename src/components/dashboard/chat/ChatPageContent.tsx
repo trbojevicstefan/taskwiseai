@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, LayoutPanelRight } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, LayoutPanelLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -497,33 +497,32 @@ export default function ChatPageContent() {
   }, [_selectedTaskIds, _suggestedTasksPanel]);
 
 
-  const handleToggleSelection = useCallback((taskId: string) => {
+  const handleToggleSelection = useCallback((taskId: string, isSelectedNow: boolean) => {
     _setSelectedTaskIds(prevSelectedIds => {
       const newSelectedIds = new Set(prevSelectedIds);
-      const task = findTaskById(_suggestedTasksPanel, taskId);
-      if (!task) return prevSelectedIds;
-
-      const currentState = getCheckboxState(task);
-      const shouldSelect = currentState !== 'checked';
-      
-      const allDescendantIds = getTaskAndAllDescendantIds(task);
-      
-      allDescendantIds.forEach(id => {
-        const descendantTask = findTaskById(_suggestedTasksPanel, id);
-        if (descendantTask && !descendantTask.addedToProjectId) {
-          if (shouldSelect) {
-            newSelectedIds.add(id);
-          } else {
-            newSelectedIds.delete(id);
-          }
+      const taskToToggle = findTaskById(_suggestedTasksPanel, taskId);
+      if (!taskToToggle) return newSelectedIds;
+  
+      // Get all descendant IDs, including the task itself
+      const idsToUpdate = getTaskAndAllDescendantIds(taskToToggle);
+  
+      // Apply the new selection state to the task and all its descendants
+      idsToUpdate.forEach(id => {
+        if (isSelectedNow) {
+          newSelectedIds.add(id);
+        } else {
+          newSelectedIds.delete(id);
         }
       });
-      
+  
+      // Update ancestor states
       const ancestors = getAncestors(taskId, _suggestedTasksPanel);
       ancestors.forEach(ancestorId => {
         const ancestorTask = findTaskById(_suggestedTasksPanel, ancestorId);
-        if (ancestorTask && ancestorTask.subtasks) {
-          const allChildrenSelected = ancestorTask.subtasks.every(sub => getCheckboxState(sub) === 'checked');
+        if (ancestorTask?.subtasks) {
+          const allChildrenSelected = ancestorTask.subtasks.every(
+            sub => getCheckboxState(sub) === 'checked'
+          );
           if (allChildrenSelected) {
             newSelectedIds.add(ancestorId);
           } else {
@@ -531,7 +530,7 @@ export default function ChatPageContent() {
           }
         }
       });
-      
+  
       return newSelectedIds;
     });
   }, [_suggestedTasksPanel, getCheckboxState]);
@@ -1329,7 +1328,7 @@ export default function ChatPageContent() {
                       <PlusCircle className="mr-2 h-4 w-4"/> New Chat
                   </Button>
                   <Button onClick={() => setIsSuggestionsPanelOpen(!isSuggestionsPanelOpen)} variant="outline" size="sm" disabled={!_suggestedTasksPanel.length}>
-                    <LayoutPanelRight className="mr-2 h-4 w-4"/>
+                    <LayoutPanelLeft className="mr-2 h-4 w-4"/>
                     Suggestions
                     {_suggestedTasksPanel.length > 0 && (
                       <span className="ml-2 bg-primary text-primary-foreground text-xs font-bold px-2 py-0.5 rounded-full">
@@ -1507,7 +1506,7 @@ export default function ChatPageContent() {
                                       <Checkbox
                                         id={`task-group-select-${task.id}`}
                                         checked={getCheckboxState(task) === 'checked' ? true : getCheckboxState(task) === 'indeterminate' ? 'indeterminate' : false}
-                                        onCheckedChange={(checked) => handleToggleSelection(task.id)}
+                                        onCheckedChange={(checked) => handleToggleSelection(task.id, checked as boolean)}
                                         className="mr-2 shrink-0 border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:bg-primary/50"
                                         aria-label={`Select task group ${task.title}`}
                                         disabled={isProcessingAiAction}
