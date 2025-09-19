@@ -501,14 +501,11 @@ export default function ChatPageContent() {
         const task = findTaskById(_suggestedTasksPanel, taskId);
         if (!task) return prevSelectedIds;
 
-        // Determine if we are selecting or deselecting
         const currentState = getCheckboxState(task);
         const shouldSelect = currentState !== 'checked';
         
-        // Get all descendant IDs
         const allDescendantIds = getTaskAndAllDescendantIds(task);
         
-        // Apply selection/deselection to all descendants that are not already added to a project
         allDescendantIds.forEach(id => {
             const descendantTask = findTaskById(_suggestedTasksPanel, id);
             if (descendantTask && !descendantTask.addedToProjectId) {
@@ -520,7 +517,6 @@ export default function ChatPageContent() {
             }
         });
         
-        // Update ancestors based on the new state of children
         const ancestors = getAncestors(taskId, _suggestedTasksPanel);
         ancestors.forEach(ancestorId => {
             const ancestorTask = findTaskById(_suggestedTasksPanel, ancestorId);
@@ -1492,8 +1488,8 @@ export default function ChatPageContent() {
               {_suggestedTasksPanel.length > 0 ? (
                 <div className="space-y-4">
                   {_suggestedTasksPanel.map((task) => (
-                    <div key={task.id} className="text-center">
-                        <Card className="inline-block max-w-full text-left bg-card shadow-sm border">
+                    <div key={task.id} className="text-left">
+                        <Card className="max-w-full text-left bg-card shadow-lg border">
                         <CardHeader className="p-3 border-b">
                             <div className="flex items-center justify-between">
                                 <CardTitle className="flex items-center text-md gap-2">
