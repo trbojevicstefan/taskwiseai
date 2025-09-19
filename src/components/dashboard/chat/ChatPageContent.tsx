@@ -1,4 +1,3 @@
-
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -118,9 +117,8 @@ const TaskDisplayItem: React.FC<{
   isSelected: boolean;
   isIndeterminate: boolean;
   onToggleSelection: (taskId: string, isSelected: boolean) => void;
-  currentSelectedIds: Set<string>;
-  allDisplayTasks: ExtractedTaskSchema[];
   getCheckboxState: (task: ExtractedTaskSchema) => 'checked' | 'unchecked' | 'indeterminate';
+  currentSelectedIds: Set<string>;
 }> = ({ task, onDismissSuggestion, onBreakDown, onSimplify, onViewDetails, isProcessing, level = 0, isSelected, isIndeterminate, onToggleSelection, getCheckboxState, currentSelectedIds }) => {
   const [isExpanded, setIsExpanded] = useState(true);
   const hasSubtasks = task.subtasks && task.subtasks.length > 0;
@@ -194,12 +192,11 @@ const TaskDisplayItem: React.FC<{
               onViewDetails={onViewDetails}
               isProcessing={isProcessing}
               level={level + 1}
-              isSelected={getCheckboxState(subtask) === 'checked'}
+              isSelected={selectedTaskIds.has(subtask.id)}
               isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
               onToggleSelection={onToggleSelection}
               getCheckboxState={getCheckboxState}
-              currentSelectedIds={currentSelectedIds}
-              allDisplayTasks={[]}
+              currentSelectedIds={selectedTaskIds}
             />
           ))}
         </div>
@@ -1338,7 +1335,7 @@ export default function ChatPageContent() {
 
         <div className="flex-1 flex overflow-hidden">
           <div className="flex-1 flex flex-col min-h-0 bg-transparent">
-            <ScrollArea className="h-full flex-1" ref={scrollAreaRef}>
+            <ScrollArea className="flex-1" ref={scrollAreaRef}>
                 <div className="p-4 space-y-6">
                   {currentMessages.length === 0 && (
                     <Alert className="max-w-2xl mx-auto my-10 border-dashed">
@@ -1526,7 +1523,6 @@ export default function ChatPageContent() {
                                             onToggleSelection={handleToggleSelection}
                                             getCheckboxState={getCheckboxState}
                                             currentSelectedIds={selectedTaskIds}
-                                            allDisplayTasks={suggestedTasksPanel}
                                         />
                                     ))
                                 ) : (
@@ -1593,4 +1589,3 @@ export default function ChatPageContent() {
     </>
   );
 }
-
