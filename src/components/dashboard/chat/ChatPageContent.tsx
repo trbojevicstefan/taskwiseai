@@ -398,8 +398,12 @@ export default function ChatPageContent() {
   };
   
   const handleAnimationComplete = useCallback((messageId: string) => {
-    setAnimatedMessages(prev => new Set(prev).add(messageId));
-  }, [onAnimationComplete, message.id]);
+    setAnimatedMessages(prev => {
+        const newSet = new Set(prev);
+        newSet.add(messageId);
+        return newSet;
+    });
+  }, []);
 
   useEffect(() => {
     const activeSession = getActiveSession();
