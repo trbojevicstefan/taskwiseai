@@ -121,7 +121,7 @@ const TaskDisplayItem: React.FC<{
   currentSelectedIds: Set<string>;
   allDisplayTasks: ExtractedTaskSchema[];
   getCheckboxState: (task: ExtractedTaskSchema) => 'checked' | 'unchecked' | 'indeterminate';
-}> = ({ task, onDismissSuggestion, onBreakDown, onSimplify, onViewDetails, isProcessing, level = 0, isSelected, isIndeterminate, onToggleSelection, getCheckboxState }) => {
+}> = ({ task, onDismissSuggestion, onBreakDown, onSimplify, onViewDetails, isProcessing, level = 0, isSelected, isIndeterminate, onToggleSelection, getCheckboxState, currentSelectedIds }) => {
   const [isExpanded, setIsExpanded] = useState(true);
   const hasSubtasks = task.subtasks && task.subtasks.length > 0;
 
@@ -198,8 +198,8 @@ const TaskDisplayItem: React.FC<{
               isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
               onToggleSelection={onToggleSelection}
               getCheckboxState={getCheckboxState}
-              currentSelectedIds={selectedTaskIds}
-              allDisplayTasks={suggestedTasksPanel}
+              currentSelectedIds={currentSelectedIds}
+              allDisplayTasks={[]}
             />
           ))}
         </div>
@@ -1495,7 +1495,7 @@ export default function ChatPageContent() {
                   {suggestedTasksPanel.length > 0 ? (
                     <div className="space-y-2">
                       {suggestedTasksPanel.map(task => (
-                           <div key={task.id} className="text-center">
+                           <div key={task.id} className="text-left">
                              <Card className="shadow-lg border text-left max-w-full">
                               <CardHeader className="p-3 border-b">
                                   <div className="flex items-center justify-between">
@@ -1593,3 +1593,4 @@ export default function ChatPageContent() {
     </>
   );
 }
+
