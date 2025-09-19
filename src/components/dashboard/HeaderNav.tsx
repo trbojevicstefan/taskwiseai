@@ -59,12 +59,7 @@ export default function HeaderNav() {
 
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-background/50 backdrop-blur-sm">
-      <div className="container flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8 border-b">
-        <div className="flex items-center">
-            <SidebarTrigger className="md:hidden" />
-        </div>
-
+    <header className="absolute top-0 right-0 z-40 w-full flex justify-end p-2">
         <div className="flex items-center gap-2 sm:gap-4">
           <TooltipProvider>
             <Tooltip open={showCopyHint}>
@@ -170,7 +165,6 @@ export default function HeaderNav() {
             </DropdownMenu>
           )}
         </div>
-      </div>
     </header>
   );
 }
