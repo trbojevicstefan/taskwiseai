@@ -512,7 +512,7 @@ export default function ExplorePageContent() {
 
   return (
     <>
-      <div className="flex flex-col h-full" ref={containerRef}>
+      <div className="flex flex-col h-full bg-background" ref={containerRef}>
         <DashboardHeader pageIcon={Brain} pageTitle={headerTitle}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={!activeExploreSessionId}><FolderIcon className="mr-2 h-4 w-4" /> Move to...</Button></DropdownMenuTrigger>
@@ -528,33 +528,37 @@ export default function ExplorePageContent() {
             <Button onClick={handleNewExplore} variant="outline" size="sm" disabled={anyProcessing}><PlusCircle className="mr-2 h-4 w-4" /> New</Button>
             {(activeExploreSessionId && exploredRootTask && !isInputAreaVisible) && (<Button onClick={() => setIsInputAreaVisible(true)} variant="outline" size="sm" disabled={anyProcessing}><Edit2 className="mr-2 h-4 w-4" /> Edit Input</Button>)}
         </DashboardHeader>
-        <div className="flex-grow flex flex-col p-4 space-y-4 overflow-hidden">
-          {isInputAreaVisible && (
-            <div className="space-y-3">
-              <Alert className="border-primary/30 bg-primary/5"><Info className="h-4 w-4" /><AlertTitle>Start Exploring</AlertTitle><AlertDescription>Provide a topic, project idea, or question, and the AI will generate a visual mind map to help you explore its components. Use <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono text-xs">Ctrl+V</kbd> to paste from anywhere.</AlertDescription></Alert>
-              {pastedContent && (
-                <div className="relative rounded-md border bg-muted/50 p-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2"><ClipboardPaste className="h-5 w-5 text-muted-foreground" /><div className="font-semibold">Pasted Content</div><Badge variant="secondary">{pastedContent.length.toLocaleString()} chars</Badge></div>
-                    <div className="flex items-center gap-1">
-                      <Button size="xs" variant="ghost" className="h-7" onClick={() => { setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(true); }}>Edit</Button>
-                      <Button size="xs" variant="ghost" className="h-7" onClick={() => { setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(false); }}>View</Button>
-                      <Button size="xs" variant="ghost" className="h-7 text-destructive hover:text-destructive" onClick={() => setPastedContent('')}><ClearIcon className="mr-1.5 h-3 w-3" />Clear</Button>
+        
+        <div className="flex-grow p-0 relative overflow-hidden">
+            {isInputAreaVisible && (
+              <div className="absolute top-4 left-4 z-20 w-full max-w-lg space-y-3">
+                  <Alert className="border-primary/30 bg-primary/5 shadow-lg">
+                      <Info className="h-4 w-4" />
+                      <AlertTitle>Start Exploring</AlertTitle>
+                      <AlertDescription>Provide a topic, project idea, or question, and the AI will generate a visual mind map to help you explore its components. Use <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono text-xs">Ctrl+V</kbd> to paste from anywhere.</AlertDescription>
+                  </Alert>
+                  {pastedContent && (
+                    <div className="relative rounded-md border bg-card p-3 shadow-lg">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2"><ClipboardPaste className="h-5 w-5 text-muted-foreground" /><div className="font-semibold">Pasted Content</div><Badge variant="secondary">{pastedContent.length.toLocaleString()} chars</Badge></div>
+                        <div className="flex items-center gap-1">
+                          <Button size="xs" variant="ghost" className="h-7" onClick={() => { setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(true); }}>Edit</Button>
+                          <Button size="xs" variant="ghost" className="h-7" onClick={() => { setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(false); }}>View</Button>
+                          <Button size="xs" variant="ghost" className="h-7 text-destructive hover:text-destructive" onClick={() => setPastedContent('')}><ClearIcon className="mr-1.5 h-3 w-3" />Clear</Button>
+                        </div>
+                      </div>
                     </div>
+                  )}
+                  <div className="animated-gradient-border-wrapper rounded-xl shadow-lg">
+                    <Textarea placeholder={pastedContent ? "Add instructions for the AI or provide a title for the attached content..." : "Paste your notes, ideas, or a block of text here..."} value={inputText} onChange={(e) => setInputText(e.target.value)} onPaste={(e) => { const paste = e.clipboardData.getData('text'); setPastedContent(prev => prev ? `${prev}\n\n${paste}` : paste); e.preventDefault(); }} rows={6} className="resize-none !border-none !ring-0 !shadow-none !ring-offset-0 bg-card/90 backdrop-blur-sm" disabled={anyProcessing} />
                   </div>
-                </div>
-              )}
-              <div className="animated-gradient-border-wrapper">
-                <Textarea placeholder={pastedContent ? "Add instructions for the AI or provide a title for the attached content..." : "Paste your notes, ideas, or a block of text here..."} value={inputText} onChange={(e) => setInputText(e.target.value)} onPaste={(e) => { const paste = e.clipboardData.getData('text'); setPastedContent(prev => prev ? `${prev}\n\n${paste}` : paste); e.preventDefault(); }} rows={6} className="resize-none !border-none !ring-0 !shadow-none !ring-offset-0" disabled={anyProcessing} />
+                  <div className="flex gap-2">
+                    <Button onClick={handleExplore} disabled={anyProcessing || (!inputText.trim() && !pastedContent.trim())} className="bg-primary hover:bg-primary/90 text-primary-foreground">{isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}{activeExploreSessionId && exploredRootTask ? "Update Mind Map" : "Generate Mind Map"}</Button>
+                    {(activeExploreSessionId && exploredRootTask && !isProcessing && isInputAreaVisible) && (<Button variant="outline" onClick={() => setIsInputAreaVisible(false)} disabled={anyProcessing}><X className="mr-2 h-4 w-4" /> Cancel Edit</Button>)}
+                  </div>
               </div>
-              <div className="flex gap-2">
-                <Button onClick={handleExplore} disabled={anyProcessing || (!inputText.trim() && !pastedContent.trim())} className="bg-primary hover:bg-primary/90 text-primary-foreground">{isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}{activeExploreSessionId && exploredRootTask ? "Update Mind Map" : "Generate Mind Map"}</Button>
-                {(activeExploreSessionId && exploredRootTask && !isProcessing && isInputAreaVisible) && (<Button variant="outline" onClick={() => setIsInputAreaVisible(false)} disabled={anyProcessing}><X className="mr-2 h-4 w-4" /> Cancel Edit</Button>)}
-              </div>
-            </div>
-          )}
-          <div className="flex-grow rounded-lg border bg-muted/20 overflow-hidden relative min-h-0 min-w-0 flex">
-            <div className="h-full w-full relative">
+            )}
+            <div className="h-full w-full rounded-lg bg-muted/20 overflow-hidden relative">
               {anyProcessing ? (<div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground p-10 bg-background/80 backdrop-blur-sm z-30 absolute inset-0"><Loader2 size={48} className="animate-spin mb-4 text-primary" /><p className="text-lg font-medium">AI is exploring the concepts...</p></div>) : null}
               {displayNodes.length > 0 ? (
                 <ExploreDisplay
@@ -578,10 +582,9 @@ export default function ExplorePageContent() {
                     taskForDetailView={taskForDetailView}
                 />
               ) : !isProcessing ? (
-                <div className="w-full h-full flex items-center justify-center p-4"><div className="text-center text-muted-foreground py-20 flex flex-col items-center justify-center"><div className="border-2 border-dashed border-muted-foreground/50 rounded-xl p-8 text-center"><Network size={40} className="mx-auto mb-4 opacity-50" /><h3 className="font-semibold">Your mind map appears here.</h3><p className="text-sm">Generate a map from text above to get started.</p></div></div></div>
+                <div className="w-full h-full flex items-center justify-center p-4"><div className="text-center text-muted-foreground py-20 flex flex-col items-center justify-center"><div className="border-2 border-dashed border-muted-foreground/50 rounded-xl p-8 text-center"><Network size={40} className="mx-auto mb-4 opacity-50" /><h3 className="font-semibold">Your mind map appears here.</h3><p className="text-sm">Generate a map from text to get started.</p></div></div></div>
               ) : null}
             </div>
-          </div>
         </div>
       </div>
       <Dialog open={isFullTextViewerOpen} onOpenChange={setIsFullTextViewerOpen}>
