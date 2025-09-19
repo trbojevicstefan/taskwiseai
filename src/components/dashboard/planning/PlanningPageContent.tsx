@@ -42,7 +42,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
   DropdownMenu,
@@ -1102,142 +1101,136 @@ export default function PlanningPageContent() {
               </div>
             </div>
           )}
-        </div>
-
-        {(isGeneratingInitialPlan && extractedTasks.length === 0) && (
-          <div className="flex flex-col items-center justify-center text-muted-foreground p-10 flex-1">
-            <Loader2 size={48} className="animate-spin mb-4 text-primary" />
-            <p className="text-lg font-medium">
-                {isGeneratingInitialPlan ? "AI is crafting your plan..."
-                : "Processing..."}
-            </p>
-          </div>
-        )}
-        
-        {(!isGeneratingInitialPlan) && extractedTasks.length > 0 && (
-           <ResizablePanelGroup
-            direction="horizontal"
-            className="flex-1 flex min-h-0" 
-          >
-            <ResizablePanel defaultSize={50} minSize={30} className="flex flex-col min-h-0">
-              <div className="p-4 border-b border-border">
-                <div className="flex flex-col sm:flex-row justify-between items-center gap-2">
-                    <div className="flex items-center space-x-2">
-                        <Checkbox
-                            id="select-all-plan-tasks"
-                            checked={areAllTasksSelected}
-                            onCheckedChange={(checked) => handleSelectAllTasks(Boolean(checked))}
-                            aria-label="Select all tasks in the plan"
-                            disabled={anyProcessing}
-                        />
-                        <Label htmlFor="select-all-plan-tasks" className="text-sm font-medium">
-                            {areAllTasksSelected ? "Deselect All" : "Select All"} ({countAllTasksRecursive(extractedTasks)})
-                        </Label>
+          
+          <div className={cn("flex-grow flex flex-col min-h-0", isInputAreaVisible ? 'hidden' : 'flex')}>
+            {isGeneratingInitialPlan ? (
+              <div className="flex flex-col items-center justify-center text-muted-foreground p-10 flex-1">
+                <Loader2 size={48} className="animate-spin mb-4 text-primary" />
+                <p className="text-lg font-medium">AI is crafting your plan...</p>
+              </div>
+            ) : extractedTasks.length > 0 ? (
+               <ResizablePanelGroup
+                direction="horizontal"
+                className="flex-1 flex min-h-0" 
+              >
+                <ResizablePanel defaultSize={50} minSize={30} className="flex flex-col min-h-0">
+                  <div className="p-4 border-b border-border">
+                    <div className="flex flex-col sm:flex-row justify-between items-center gap-2">
+                        <div className="flex items-center space-x-2">
+                            <Checkbox
+                                id="select-all-plan-tasks"
+                                checked={areAllTasksSelected}
+                                onCheckedChange={(checked) => handleSelectAllTasks(Boolean(checked))}
+                                aria-label="Select all tasks in the plan"
+                                disabled={anyProcessing}
+                            />
+                            <Label htmlFor="select-all-plan-tasks" className="text-sm font-medium">
+                                {areAllTasksSelected ? "Deselect All" : "Select All"} ({countAllTasksRecursive(extractedTasks)})
+                            </Label>
+                        </div>
+                      <div className="flex flex-wrap gap-2 items-center">
+                        {selectedTaskIds.size > 0 && (
+                            <>
+                              <Button onClick={() => handleOpenAssignPersonDialog(null)} size="sm" variant="outline" disabled={anyProcessing || isLoadingPeople}>
+                                <UserPlus size={14} className="mr-1"/> Assign
+                              </Button>
+                              <Button onClick={handleOpenSetDueDateDialog} size="sm" variant="outline" disabled={anyProcessing}>
+                                <CalendarDays size={14} className="mr-1"/> Set Due Date
+                              </Button>
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <Button size="sm" variant="outline" disabled={anyProcessing}>
+                                      {isProcessingBatchBriefs ? <Loader2 className="mr-1 h-4 w-4 animate-spin"/> : <Sparkles size={14} className="mr-1"/>} 
+                                      Briefs ({selectedTaskIds.size})
+                                  </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle className="flex items-center"><AlertTriangle className="mr-2 h-5 w-5 text-yellow-500"/>Confirm Action</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      Generating research briefs for {selectedTaskIds.size} task(s) may consume more AI credits. Are you sure you want to proceed?
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={handleGenerateBriefsForSelectedTasks} className="bg-primary hover:bg-primary/80" disabled={isProcessingBatchBriefs}>
+                                        {isProcessingBatchBriefs ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+                                        Proceed
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="outline" size="sm" disabled={anyProcessing} className="h-8">
+                                    <FileDown className="mr-2 h-4 w-4" />
+                                    Export ({selectedTaskIds.size})
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent>
+                                  <DropdownMenuItem onSelect={() => handleExport('md')}>Markdown (.md)</DropdownMenuItem>
+                                  <DropdownMenuItem onSelect={() => handleExport('csv')}>CSV (.csv)</DropdownMenuItem>
+                                  <DropdownMenuItem onSelect={() => handleExport('pdf')}>PDF (.pdf)</DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </>
+                        )}
+                      </div>
                     </div>
-                  <div className="flex flex-wrap gap-2 items-center">
-                    {selectedTaskIds.size > 0 && (
-                        <>
-                          <Button onClick={() => handleOpenAssignPersonDialog(null)} size="sm" variant="outline" disabled={anyProcessing || isLoadingPeople}>
-                            <UserPlus size={14} className="mr-1"/> Assign
-                          </Button>
-                          <Button onClick={handleOpenSetDueDateDialog} size="sm" variant="outline" disabled={anyProcessing}>
-                            <CalendarDays size={14} className="mr-1"/> Set Due Date
-                          </Button>
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button size="sm" variant="outline" disabled={anyProcessing}>
-                                  {isProcessingBatchBriefs ? <Loader2 className="mr-1 h-4 w-4 animate-spin"/> : <Sparkles size={14} className="mr-1"/>} 
-                                  Briefs ({selectedTaskIds.size})
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle className="flex items-center"><AlertTriangle className="mr-2 h-5 w-5 text-yellow-500"/>Confirm Action</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  Generating research briefs for {selectedTaskIds.size} task(s) may consume more AI credits. Are you sure you want to proceed?
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction onClick={handleGenerateBriefsForSelectedTasks} className="bg-primary hover:bg-primary/80" disabled={isProcessingBatchBriefs}>
-                                    {isProcessingBatchBriefs ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
-                                    Proceed
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="outline" size="sm" disabled={anyProcessing} className="h-8">
-                                <FileDown className="mr-2 h-4 w-4" />
-                                Export ({selectedTaskIds.size})
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent>
-                              <DropdownMenuItem onSelect={() => handleExport('md')}>Markdown (.md)</DropdownMenuItem>
-                              <DropdownMenuItem onSelect={() => handleExport('csv')}>CSV (.csv)</DropdownMenuItem>
-                              <DropdownMenuItem onSelect={() => handleExport('pdf')}>PDF (.pdf)</DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </>
-                    )}
                   </div>
+                  <ScrollArea className="flex-1">
+                    <div className="p-4">
+                      {extractedTasks.map(task => (
+                        <HierarchicalTaskItem
+                          key={task.id}
+                          task={task}
+                          isSelected={selectedTaskIds.has(task.id)}
+                          isIndeterminate={getTaskCheckboxState(task, selectedTaskIds, extractedTasks) === 'indeterminate'}
+                          onToggleSelection={handleToggleSelection}
+                          currentSelectedIds={selectedTaskIds}
+                          allDisplayTasks={extractedTasks}
+                          onBreakDown={handleBreakDownTask}
+                          onViewDetails={handleViewDetails}
+                          onDeleteTask={openDeleteConfirmDialog}
+                          onSimplifyTask={openSimplifyConfirmDialog}
+                          onAssignPerson={handleOpenAssignPersonDialog}
+                          getCheckboxState={getTaskCheckboxState}
+                          isProcessingSubtasksGlobal={isProcessingSubtasks || isProcessingSimplify}
+                          taskForSubtaskGenerationId={taskForSubtaskGenerationId}
+                        />
+                      ))}
+                    </div>
+                  </ScrollArea>
+                </ResizablePanel>
+                <ResizableHandle withHandle />
+                <ResizablePanel defaultSize={50} minSize={30} className="flex flex-col min-h-0">
+                  <div className="p-4 border-b border-border">
+                     <h3 className="text-md font-semibold flex items-center"><Brain className="mr-2 h-5 w-5 text-muted-foreground"/> Mind Map View</h3>
+                  </div>
+                  <ScrollArea className="flex-1">
+                    <div className="p-4">
+                      <MindMapDisplay 
+                        tasks={extractedTasks} 
+                        onBreakDown={handleBreakDownTask}
+                        onViewDetails={handleViewDetails}
+                        onDeleteTask={openDeleteConfirmDialog}
+                        onSimplifyTask={openSimplifyConfirmDialog}
+                        isProcessingSubtasksGlobal={isProcessingSubtasks || isProcessingSimplify}
+                        taskForSubtaskGenerationId={taskForSubtaskGenerationId}
+                      />
+                    </div>
+                  </ScrollArea>
+                </ResizablePanel>
+              </ResizablePanelGroup>
+            ) : (
+                 <div className="flex flex-col items-center justify-center text-muted-foreground p-10 flex-1">
+                    <ListTree size={48} className="opacity-50 mb-4" />
+                    <p className="text-lg font-medium">No tasks extracted for this plan.</p>
+                    <p className="text-sm">Try generating or updating the plan with more specific input, or edit the input above.</p>
                 </div>
-              </div>
-              <ScrollArea className="flex-1">
-                <div className="p-4">
-                  {extractedTasks.map(task => (
-                    <HierarchicalTaskItem
-                      key={task.id}
-                      task={task}
-                      isSelected={selectedTaskIds.has(task.id)}
-                      isIndeterminate={getTaskCheckboxState(task, selectedTaskIds, extractedTasks) === 'indeterminate'}
-                      onToggleSelection={handleToggleSelection}
-                      currentSelectedIds={selectedTaskIds}
-                      allDisplayTasks={extractedTasks}
-                      onBreakDown={handleBreakDownTask}
-                      onViewDetails={handleViewDetails}
-                      onDeleteTask={openDeleteConfirmDialog}
-                      onSimplifyTask={openSimplifyConfirmDialog}
-                      onAssignPerson={handleOpenAssignPersonDialog}
-                      getCheckboxState={getTaskCheckboxState}
-                      isProcessingSubtasksGlobal={isProcessingSubtasks || isProcessingSimplify}
-                      taskForSubtaskGenerationId={taskForSubtaskGenerationId}
-                    />
-                  ))}
-                </div>
-              </ScrollArea>
-              
-            </ResizablePanel>
-            <ResizableHandle withHandle />
-            <ResizablePanel defaultSize={50} minSize={30} className="flex flex-col min-h-0">
-              <div className="p-4 border-b border-border">
-                 <h3 className="text-md font-semibold flex items-center"><Brain className="mr-2 h-5 w-5 text-muted-foreground"/> Mind Map View</h3>
-              </div>
-              <ScrollArea className="flex-1">
-                <div className="p-4">
-                  <MindMapDisplay 
-                    tasks={extractedTasks} 
-                    onBreakDown={handleBreakDownTask}
-                    onViewDetails={handleViewDetails}
-                    onDeleteTask={openDeleteConfirmDialog}
-                    onSimplifyTask={openSimplifyConfirmDialog}
-                    isProcessingSubtasksGlobal={isProcessingSubtasks || isProcessingSimplify}
-                    taskForSubtaskGenerationId={taskForSubtaskGenerationId}
-                  />
-                </div>
-              </ScrollArea>
-            </ResizablePanel>
-          </ResizablePanelGroup>
-        )}
-        
-        {(!isGeneratingInitialPlan && !isProcessingSubtasks && !isProcessingBatchBriefs) && extractedTasks.length === 0 && (activePlanningSessionId || pastedContent) && !isInputAreaVisible && (
-             <div className="flex flex-col items-center justify-center text-muted-foreground p-10 flex-1">
-                <ListTree size={48} className="opacity-50 mb-4" />
-                <p className="text-lg font-medium">No tasks extracted for this plan.</p>
-                <p className="text-sm">Try generating or updating the plan with more specific input, or edit the input above.</p>
-            </div>
-        )}
+            )}
+          </div>
+        </div>
       </div>
 
       <TaskDetailDialog
