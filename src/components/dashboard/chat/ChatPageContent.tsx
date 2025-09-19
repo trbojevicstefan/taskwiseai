@@ -1,3 +1,4 @@
+
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -192,11 +193,11 @@ const TaskDisplayItem: React.FC<{
               onViewDetails={onViewDetails}
               isProcessing={isProcessing}
               level={level + 1}
-              isSelected={selectedTaskIds.has(subtask.id)}
+              isSelected={currentSelectedIds.has(subtask.id)}
               isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
               onToggleSelection={onToggleSelection}
               getCheckboxState={getCheckboxState}
-              currentSelectedIds={selectedTaskIds}
+              currentSelectedIds={currentSelectedIds}
             />
           ))}
         </div>
