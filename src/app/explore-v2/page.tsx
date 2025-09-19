@@ -1,27 +1,19 @@
-// src/types/project.ts
-import type { AppUser } from '@/contexts/AuthContext';
+// src/app/explore-v2/page.tsx
+import DashboardPageLayout from '@/components/layouts/DashboardPageLayout';
+import ExploreV2PageContent from '@/components/dashboard/explore-v2/ExploreV2PageContent';
+import type { Metadata } from 'next';
 
-export interface Project {
-  id: string; // Firestore document ID
-  name: string;
-  userId: string; // ID of the user who owns this project
-  createdAt: any; // Firestore Timestamp or number for client-side sorting
-  description?: string;
-  // Add other project-specific fields if needed, e.g., color, icon
-}
+export const metadata: Metadata = {
+  title: 'Canvas | TaskWiseAI',
+  description: 'Visually organize and connect AI-generated concepts on an interactive canvas.',
+};
 
-export interface Task {
-  id: string;
-  title: string;
-  description?: string;
-  status: 'todo' | 'inprogress' | 'done' | 'recurring';
-  priority: 'high' | 'medium' | 'low';
-  dueAt?: string | Date | null;
-  assignee?: AppUser; 
-  aiSuggested?: boolean;
-  projectId: string; 
-  userId: string; // Ensure this is part of the base Task type
-  parentId?: string | null; 
-  order?: number;
-  subtaskCount?: number;
+export default function ExploreV2Page() {
+  return (
+    <DashboardPageLayout>
+      <div className="p-4 sm:p-6 lg:p-8 h-full">
+        <ExploreV2PageContent />
+      </div>
+    </DashboardPageLayout>
+  );
 }

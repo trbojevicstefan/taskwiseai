@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, LayoutPanelRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -43,11 +43,6 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  ResizablePanelGroup,
-  ResizablePanel,
-  ResizableHandle,
-} from "@/components/ui/resizable";
 import {
   Tooltip,
   TooltipContent,
@@ -370,6 +365,8 @@ export default function ChatPageContent() {
   const [isDiscoveryDialogOpen, setIsDiscoveryDialogOpen] = useState(false);
   const [discoveredPeople, setDiscoveredPeople] = useState<any[]>([]);
 
+  const [isSuggestionsPanelOpen, setIsSuggestionsPanelOpen] = useState(true);
+
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const currentMessages = getActiveSession()?.messages || [];
   
@@ -445,6 +442,7 @@ export default function ChatPageContent() {
     _setSelectedTaskIds(new Set());
     setIsEditingTitle(false);
     setPastedContent('');
+    setIsSuggestionsPanelOpen(currentActiveSession?.suggestedTasks?.length > 0);
   }, [activeSessionId, getActiveSession]);
 
 
@@ -480,70 +478,63 @@ export default function ChatPageContent() {
   };
     
   const getCheckboxState = useCallback((task: ExtractedTaskSchema): 'checked' | 'unchecked' | 'indeterminate' => {
-      const allDescendantIds = Array.from(getTaskAndAllDescendantIds(task));
-      const unaddedDescendants = allDescendantIds.filter(id => {
-          const descendantTask = findTaskById(_suggestedTasksPanel, id);
-          return descendantTask && !descendantTask.addedToProjectId;
-      });
+    const allDescendantIds = Array.from(getTaskAndAllDescendantIds(task));
+    
+    // Filter out descendants that are already marked as added
+    const unaddedDescendants = allDescendantIds.filter(id => {
+        const descendantTask = findTaskById(_suggestedTasksPanel, id);
+        return descendantTask && !descendantTask.addedToProjectId;
+    });
 
-      if (unaddedDescendants.length === 0) return 'checked';
+    // If there are no un-added descendants, the parent is effectively "checked" as there's nothing left to select.
+    if (unaddedDescendants.length === 0) return 'checked';
 
-      const selectedUnadded = unaddedDescendants.filter(id => _selectedTaskIds.has(id));
+    const selectedUnadded = unaddedDescendants.filter(id => _selectedTaskIds.has(id));
 
-      if (selectedUnadded.length === 0) return 'unchecked';
-      if (selectedUnadded.length === unaddedDescendants.length) return 'checked';
-      return 'indeterminate';
+    if (selectedUnadded.length === 0) return 'unchecked';
+    if (selectedUnadded.length === unaddedDescendants.length) return 'checked';
+    return 'indeterminate';
   }, [_selectedTaskIds, _suggestedTasksPanel]);
+
 
   const handleToggleSelection = useCallback((taskId: string) => {
     _setSelectedTaskIds(prevSelectedIds => {
-        const newSelectedIds = new Set(prevSelectedIds);
-        const task = findTaskById(_suggestedTasksPanel, taskId);
-        if (!task) return prevSelectedIds;
+      const newSelectedIds = new Set(prevSelectedIds);
+      const task = findTaskById(_suggestedTasksPanel, taskId);
+      if (!task) return prevSelectedIds;
 
-        const currentState = getCheckboxState(task);
-        const shouldSelect = currentState !== 'checked';
-        
-        const allDescendantIds = getTaskAndAllDescendantIds(task);
-        
-        allDescendantIds.forEach(id => {
-            const descendantTask = findTaskById(_suggestedTasksPanel, id);
-            if (descendantTask && !descendantTask.addedToProjectId) {
-                if (shouldSelect) {
-                    newSelectedIds.add(id);
-                } else {
-                    newSelectedIds.delete(id);
-                }
-            }
-        });
-        
-        const ancestors = getAncestors(taskId, _suggestedTasksPanel);
-        ancestors.forEach(ancestorId => {
-            const ancestorTask = findTaskById(_suggestedTasksPanel, ancestorId);
-            if (ancestorTask && ancestorTask.subtasks) {
-                const allChildrenSelected = ancestorTask.subtasks.every(sub => getCheckboxState(sub) === 'checked');
-                if (allChildrenSelected) {
-                    newSelectedIds.add(ancestorId);
-                } else {
-                    newSelectedIds.delete(ancestorId);
-                }
-            }
-        });
-        
-        return newSelectedIds;
-    });
-}, [_suggestedTasksPanel, getCheckboxState]);
-
-  const countAllTasksRecursive = (tasks: ExtractedTaskSchema[], countAddedAsSelected = false): number => {
-    let count = 0;
-    tasks.forEach(task => {
-        if (!task.addedToProjectId || countAddedAsSelected) {
-            count++;
+      const currentState = getCheckboxState(task);
+      const shouldSelect = currentState !== 'checked';
+      
+      const allDescendantIds = getTaskAndAllDescendantIds(task);
+      
+      allDescendantIds.forEach(id => {
+        const descendantTask = findTaskById(_suggestedTasksPanel, id);
+        if (descendantTask && !descendantTask.addedToProjectId) {
+          if (shouldSelect) {
+            newSelectedIds.add(id);
+          } else {
+            newSelectedIds.delete(id);
+          }
         }
-        if (task.subtasks) count += countAllTasksRecursive(task.subtasks, countAddedAsSelected);
+      });
+      
+      const ancestors = getAncestors(taskId, _suggestedTasksPanel);
+      ancestors.forEach(ancestorId => {
+        const ancestorTask = findTaskById(_suggestedTasksPanel, ancestorId);
+        if (ancestorTask && ancestorTask.subtasks) {
+          const allChildrenSelected = ancestorTask.subtasks.every(sub => getCheckboxState(sub) === 'checked');
+          if (allChildrenSelected) {
+            newSelectedIds.add(ancestorId);
+          } else {
+            newSelectedIds.delete(ancestorId);
+          }
+        }
+      });
+      
+      return newSelectedIds;
     });
-    return count;
-  };
+  }, [_suggestedTasksPanel, getCheckboxState]);
 
   const countUnaddedTasksRecursive = (tasks: ExtractedTaskSchema[]): number => {
       let count = 0;
@@ -555,21 +546,23 @@ export default function ChatPageContent() {
   };
 
   const handleSelectAllSuggestions = (checked: boolean) => {
-    const allUnaddedTaskIdsSet = new Set<string>();
     if (checked) {
-        const getAllUnaddedIdsRecursive = (tasks: ExtractedTaskSchema[]) => {
-            tasks.forEach(task => {
-                if (!task.addedToProjectId) {
-                    allUnaddedTaskIdsSet.add(task.id);
-                }
-                if (task.subtasks) {
-                    getAllUnaddedIdsRecursive(task.subtasks);
-                }
-            });
-        };
-        getAllUnaddedIdsRecursive(_suggestedTasksPanel);
+      const allUnaddedTaskIds = new Set<string>();
+      const collectUnaddedIds = (tasks: ExtractedTaskSchema[]) => {
+        for (const task of tasks) {
+          if (!task.addedToProjectId) {
+            allUnaddedTaskIds.add(task.id);
+          }
+          if (task.subtasks) {
+            collectUnaddedIds(task.subtasks);
+          }
+        }
+      };
+      collectUnaddedIds(_suggestedTasksPanel);
+      _setSelectedTaskIds(allUnaddedTaskIds);
+    } else {
+      _setSelectedTaskIds(new Set());
     }
-    _setSelectedTaskIds(allUnaddedTaskIdsSet);
   };
   
     // Keyboard shortcut for copying selected tasks
@@ -785,6 +778,10 @@ export default function ChatPageContent() {
         
         if (sessionTitle && activeSessionId) {
           updateSessionTitle(activeSessionId, sessionTitle);
+        }
+
+        if (extractedDisplayTasks.length > 0 && !isSuggestionsPanelOpen) {
+          setIsSuggestionsPanelOpen(true);
         }
 
 
@@ -1299,151 +1296,167 @@ export default function ChatPageContent() {
                       </h2>
                   )}
                   {!isEditingTitle && activeSessionId && (
-                      <Button variant="ghost" size="icon" onClick={handleEditTitleClick} className="h-8 w-8 flex-shrink-0">
-                          <Edit3 size={16} />
-                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
+                              <MoreVertical size={16} />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                          <DropdownMenuItem onSelect={handleEditTitleClick}>
+                              <Edit3 size={14} className="mr-2"/> Rename
+                          </DropdownMenuItem>
+                          <DropdownMenuSub>
+                              <DropdownMenuSubTrigger>
+                                  <FolderIcon size={14} className="mr-2"/> Move to...
+                              </DropdownMenuSubTrigger>
+                              <DropdownMenuPortal>
+                                  <DropdownMenuSubContent>
+                                      {renderFolderMenuItems(folderStructure)}
+                                      {folders.length > 0 && <DropdownMenuSeparator />}
+                                      <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}>
+                                          <FolderOpen className="mr-2 h-4 w-4" /> Move to Root
+                                      </DropdownMenuItem>
+                                  </DropdownMenuSubContent>
+                              </DropdownMenuPortal>
+                          </DropdownMenuSub>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                   )}
               </div>
               <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                       <Button variant="outline" size="sm" disabled={!activeSessionId}>
-                            <FolderIcon className="mr-2 h-4 w-4" /> Move to...
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                        {renderFolderMenuItems(folderStructure)}
-                        {folders.length > 0 && <DropdownMenuSeparator />}
-                        <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}>
-                            <FolderOpen className="mr-2 h-4 w-4" />
-                             Move to Root
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
                   <Button onClick={handleNewChat} variant="outline" size="sm" disabled={isSendingMessage || isProcessingAiAction}>
                       <PlusCircle className="mr-2 h-4 w-4"/> New Chat
+                  </Button>
+                  <Button onClick={() => setIsSuggestionsPanelOpen(!isSuggestionsPanelOpen)} variant="outline" size="sm" disabled={!_suggestedTasksPanel.length}>
+                    <LayoutPanelRight className="mr-2 h-4 w-4"/>
+                    Suggestions
+                    {_suggestedTasksPanel.length > 0 && (
+                      <span className="ml-2 bg-primary text-primary-foreground text-xs font-bold px-2 py-0.5 rounded-full">
+                        {unaddedTasksInPanel}
+                      </span>
+                    )}
                   </Button>
               </div>
           </div>
         </div>
 
-        <ResizablePanelGroup
-          direction="horizontal"
-          className="flex-1"
-        >
-          <ResizablePanel defaultSize={67} minSize={30} className="flex flex-col bg-transparent">
-            <div className="flex-1 flex flex-col min-h-0 bg-transparent">
-              <ScrollArea className="h-full flex-1" ref={scrollAreaRef}>
-                  <div className="p-4 space-y-6">
-                    {currentMessages.length === 0 && (
-                      <Alert className="max-w-2xl mx-auto my-10 border-dashed">
-                        <Info className="h-4 w-4" />
-                        <AlertTitle>What's on your mind?</AlertTitle>
-                        <AlertDescription>
-                          Describe your project, paste meeting notes, or just say hello!
-                          <br />
-                          <strong className="text-primary">Pro Tip:</strong> You can paste content from anywhere in the app using <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono text-xs">Ctrl+V</kbd> to get started.
-                        </AlertDescription>
-                      </Alert>
-                    )}
-                    {currentMessages.map((msg) => (
-                      <div key={msg.id} className="flex flex-col gap-2">
-                          <div className={`flex items-start gap-3 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                              {msg.sender === 'ai' && (
-                                  <div className="h-9 w-9 border rounded-full flex items-center justify-center bg-background shrink-0">
-                                      <Logo size="sm" isIconOnly={true} />
-                                  </div>
-                              )}
-                              <MessageDisplay
-                                message={msg}
-                                onShowFullText={handleShowFullText}
-                                onAnimationComplete={handleAnimationComplete}
-                                hasAnimated={animatedMessages.has(msg.id)}
-                              />
-                              {msg.sender === 'user' && (
-                                  <Avatar className="h-9 w-9 border shrink-0">
-                                      <AvatarImage src={msg.avatar} alt={msg.name || 'User'} data-ai-hint="profile picture" />
-                                      <AvatarFallback>{getInitials(msg.name)}</AvatarFallback>
-                                  </Avatar>
-                              )}
-                          </div>
-                          <span className={`text-xs text-muted-foreground ${msg.sender === 'user' ? 'text-right' : 'ml-12'}`}>{msg.name}, {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                      </div>
-                    ))}
-                  </div>
-              </ScrollArea>
-              <div className="p-4 bg-transparent border-t space-y-2">
-                  {pastedContent && (
-                      <div className="relative rounded-md border bg-muted/50 p-3">
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <ClipboardPaste className="h-5 w-5 text-muted-foreground" />
-                                <div className="font-semibold">Pasted Content</div>
-                                <Badge variant="secondary">{pastedContent.length.toLocaleString()} chars</Badge>
-                            </div>
-                            <div className="flex items-center gap-1">
-                                <Button size="xs" variant="ghost" className="h-7" onClick={handleOpenEditPastedContent}>Edit</Button>
-                                <Button size="xs" variant="ghost" className="h-7" onClick={handleOpenViewPastedContent}>View</Button>
-                                <Button size="xs" variant="ghost" className="h-7 text-destructive hover:text-destructive" onClick={() => setPastedContent('')}>
-                                    <ClearIcon className="mr-1.5 h-3 w-3" />
-                                    Clear
-                                </Button>
-                            </div>
+        <div className="flex-1 flex overflow-hidden">
+          <div className="flex-1 flex flex-col min-h-0 bg-transparent">
+            <ScrollArea className="h-full flex-1" ref={scrollAreaRef}>
+                <div className="p-4 space-y-6">
+                  {currentMessages.length === 0 && (
+                    <Alert className="max-w-2xl mx-auto my-10 border-dashed">
+                      <Info className="h-4 w-4" />
+                      <AlertTitle>What's on your mind?</AlertTitle>
+                      <AlertDescription>
+                        Describe your project, paste meeting notes, or just say hello!
+                        <br />
+                        <strong className="text-primary">Pro Tip:</strong> You can paste content from anywhere in the app using <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono text-xs">Ctrl+V</kbd> to get started.
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                  {currentMessages.map((msg) => (
+                    <div key={msg.id} className="flex flex-col gap-2">
+                        <div className={`flex items-start gap-3 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+                            {msg.sender === 'ai' && (
+                                <div className="h-9 w-9 border rounded-full flex items-center justify-center bg-background shrink-0">
+                                    <Logo size="sm" isIconOnly={true} />
+                                </div>
+                            )}
+                            <MessageDisplay
+                              message={msg}
+                              onShowFullText={handleShowFullText}
+                              onAnimationComplete={handleAnimationComplete}
+                              hasAnimated={animatedMessages.has(msg.id)}
+                            />
+                            {msg.sender === 'user' && (
+                                <Avatar className="h-9 w-9 border shrink-0">
+                                    <AvatarImage src={msg.avatar} alt={msg.name || 'User'} data-ai-hint="profile picture" />
+                                    <AvatarFallback>{getInitials(msg.name)}</AvatarFallback>
+                                </Avatar>
+                            )}
                         </div>
+                        <span className={`text-xs text-muted-foreground ${msg.sender === 'user' ? 'text-right' : 'ml-12'}`}>{msg.name}, {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                    </div>
+                  ))}
+                </div>
+            </ScrollArea>
+            <div className="p-4 bg-transparent border-t space-y-2">
+                {pastedContent && (
+                    <div className="relative rounded-md border bg-muted/50 p-3">
+                      <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                              <ClipboardPaste className="h-5 w-5 text-muted-foreground" />
+                              <div className="font-semibold">Pasted Content</div>
+                              <Badge variant="secondary">{pastedContent.length.toLocaleString()} chars</Badge>
+                          </div>
+                          <div className="flex items-center gap-1">
+                              <Button size="xs" variant="ghost" className="h-7" onClick={handleOpenEditPastedContent}>Edit</Button>
+                              <Button size="xs" variant="ghost" className="h-7" onClick={handleOpenViewPastedContent}>View</Button>
+                              <Button size="xs" variant="ghost" className="h-7 text-destructive hover:text-destructive" onClick={() => setPastedContent('')}>
+                                  <ClearIcon className="mr-1.5 h-3 w-3" />
+                                  Clear
+                              </Button>
+                          </div>
                       </div>
-                    )}
-                  <div className="flex w-full items-center gap-2">
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
-                            <CurrentStyleIcon className="h-5 w-5" />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-1">
-                           <div className="grid grid-cols-2 gap-1">
-                             {styleOptions.map(opt => (
-                                <Button
-                                    key={opt.id}
-                                    variant={generationStyle === opt.id ? "secondary" : "ghost"}
-                                    size="sm"
-                                    onClick={() => setGenerationStyle(opt.id)}
-                                    className="justify-start"
-                                >
-                                    <opt.icon className="mr-2 h-4 w-4"/>
-                                    {opt.label}
-                                </Button>
-                             ))}
-                           </div>
-                        </PopoverContent>
-                      </Popover>
-                      <div className="animated-gradient-border-wrapper flex-1">
-                          <Input
-                              type="text"
-                              placeholder="Type your message or task..."
-                              value={inputValue}
-                              onChange={(e) => setInputValue(e.target.value)}
-                              onKeyPress={(e) => e.key === 'Enter' && !isSendingMessage && handleSendMessage()}
-                               onPaste={(e) => {
-                                const paste = e.clipboardData.getData('text');
-                                if (paste.length > 200) { // Heuristic for large content
-                                  setPastedContent(prev => prev ? `${prev}\n\n${paste}` : paste);
-                                  toast({ title: "Content Attached", description: "Large text has been attached. You can add instructions below."});
-                                  e.preventDefault();
-                                }
-                              }}
-                              className="w-full"
-                              disabled={isSendingMessage || (!activeSessionId && !inputValue && !pastedContent) || isProcessingAiAction}
-                          />
-                      </div>
-                      <Button onClick={handleSendMessage} disabled={isSendingMessage || (!inputValue.trim() && !pastedContent.trim()) || isProcessingAiAction} className="bg-primary text-primary-foreground hover:bg-primary/90"><Send className="h-5 w-5 mr-0 sm:mr-2" /><span className="hidden sm:inline">Send</span></Button>
-                  </div>
-              </div>
+                    </div>
+                  )}
+                <div className="flex w-full items-center gap-2">
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
+                          <CurrentStyleIcon className="h-5 w-5" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-1">
+                         <div className="grid grid-cols-2 gap-1">
+                           {styleOptions.map(opt => (
+                              <Button
+                                  key={opt.id}
+                                  variant={generationStyle === opt.id ? "secondary" : "ghost"}
+                                  size="sm"
+                                  onClick={() => setGenerationStyle(opt.id)}
+                                  className="justify-start"
+                              >
+                                  <opt.icon className="mr-2 h-4 w-4"/>
+                                  {opt.label}
+                              </Button>
+                           ))}
+                         </div>
+                      </PopoverContent>
+                    </Popover>
+                    <div className="animated-gradient-border-wrapper flex-1">
+                        <Input
+                            type="text"
+                            placeholder="Type your message or task..."
+                            value={inputValue}
+                            onChange={(e) => setInputValue(e.target.value)}
+                            onKeyPress={(e) => e.key === 'Enter' && !isSendingMessage && handleSendMessage()}
+                             onPaste={(e) => {
+                              const paste = e.clipboardData.getData('text');
+                              if (paste.length > 200) { // Heuristic for large content
+                                setPastedContent(prev => prev ? `${prev}\n\n${paste}` : paste);
+                                toast({ title: "Content Attached", description: "Large text has been attached. You can add instructions below."});
+                                e.preventDefault();
+                              }
+                            }}
+                            className="w-full"
+                            disabled={isSendingMessage || (!activeSessionId && !inputValue && !pastedContent) || isProcessingAiAction}
+                        />
+                    </div>
+                    <Button onClick={handleSendMessage} disabled={isSendingMessage || (!inputValue.trim() && !pastedContent.trim()) || isProcessingAiAction} className="bg-primary text-primary-foreground hover:bg-primary/90"><Send className="h-5 w-5 mr-0 sm:mr-2" /><span className="hidden sm:inline">Send</span></Button>
+                </div>
             </div>
-          </ResizablePanel>
-          <ResizableHandle withHandle />
-          <ResizablePanel defaultSize={33} minSize={20} collapsible={true} collapsedSize={4} className="flex flex-col bg-transparent group/panel">
-            <div className="group-data-[collapsed=true]:opacity-0 transition-opacity">
-                 <div className="p-4 border-b flex-wrap flex sm:flex-nowrap items-center justify-between gap-2">
+          </div>
+          
+          {/* Suggestions Panel */}
+          <div className={cn(
+              "flex flex-col bg-card/80 backdrop-blur-sm border-l border-border transition-all duration-300 ease-in-out",
+              isSuggestionsPanelOpen ? "w-full max-w-sm md:max-w-md lg:max-w-lg" : "w-0"
+          )}>
+              <div className={cn("flex flex-col h-full", !isSuggestionsPanelOpen && "opacity-0 invisible")}>
+                  <div className="p-4 border-b flex-wrap flex sm:flex-nowrap items-center justify-between gap-2">
                     <div className="flex items-center space-x-2">
                         <Checkbox
                             id="select-all-suggestions"
@@ -1483,77 +1496,75 @@ export default function ChatPageContent() {
                         )}
                      </div>
                 </div>
-            </div>
-            <ScrollArea className="flex-1 p-4 pt-0 group-data-[collapsed=true]:opacity-0 transition-opacity">
-              {_suggestedTasksPanel.length > 0 ? (
-                <div className="space-y-4">
-                  {_suggestedTasksPanel.map((task) => (
-                    <div key={task.id} className="text-left">
-                        <Card className="max-w-full text-left bg-card shadow-lg border">
-                        <CardHeader className="p-3 border-b">
-                            <div className="flex items-center justify-between">
-                                <CardTitle className="flex items-center text-md gap-2">
-                                    <Checkbox
-                                      id={`task-group-select-${task.id}`}
-                                      checked={getCheckboxState(task) === 'checked' ? true : getCheckboxState(task) === 'indeterminate' ? 'indeterminate' : false}
-                                      onCheckedChange={(checked) => handleToggleSelection(task.id)}
-                                      className="mr-2 shrink-0 border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:bg-primary/50"
-                                      aria-label={`Select task group ${task.title}`}
-                                      disabled={isProcessingAiAction}
+                <ScrollArea className="flex-1 p-4 pt-0">
+                  {_suggestedTasksPanel.length > 0 ? (
+                    <div className="space-y-4">
+                      {_suggestedTasksPanel.map((task) => (
+                        <Card key={task.id} className="w-full text-left bg-card shadow-lg border">
+                          <CardHeader className="p-3 border-b">
+                              <div className="flex items-center justify-between">
+                                  <CardTitle className="flex items-center text-md gap-2">
+                                      <Checkbox
+                                        id={`task-group-select-${task.id}`}
+                                        checked={getCheckboxState(task) === 'checked' ? true : getCheckboxState(task) === 'indeterminate' ? 'indeterminate' : false}
+                                        onCheckedChange={(checked) => handleToggleSelection(task.id)}
+                                        className="mr-2 shrink-0 border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:bg-primary/50"
+                                        aria-label={`Select task group ${task.title}`}
+                                        disabled={isProcessingAiAction}
+                                      />
+                                     <UserIcon className="h-5 w-5 text-muted-foreground" />
+                                     <span className="truncate">{task.title}</span>
+                                      <Badge
+                                        variant={task.priority === 'high' ? 'destructive' : task.priority === 'medium' ? 'secondary' : 'outline'}
+                                        className="ml-2 capitalize text-xs px-1.5 py-0.5 shrink-0"
+                                    >
+                                        {task.priority}
+                                    </Badge>
+                                  </CardTitle>
+                                  <div className="flex items-center">
+                                     <QuickShare
+                                          task={task}
+                                          onShare={(destination, task) => toast({ title: `Sharing task "${task.title}" to ${destination}...`})}
+                                      />
+                                  </div>
+                              </div>
+                          </CardHeader>
+                          <CardContent className="p-3 text-sm">
+                            {task.subtasks && task.subtasks.length > 0 ? (
+                                task.subtasks.map(subtask => (
+                                    <TaskDisplayItem
+                                        key={subtask.id}
+                                        task={subtask}
+                                        onDismissSuggestion={dismissSuggestion}
+                                        onBreakDown={handleBreakDownTask}
+                                        onSimplify={handleSimplifyTask}
+                                        onViewDetails={handleViewDetails}
+                                        isProcessing={isProcessingAiAction}
+                                        level={1}
+                                        isSelected={_selectedTaskIds.has(subtask.id)}
+                                        isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
+                                        onToggleSelection={handleToggleSelection}
+                                        getCheckboxState={getCheckboxState}
+                                        currentSelectedIds={_selectedTaskIds}
+                                        allDisplayTasks={_suggestedTasksPanel}
                                     />
-                                   <UserIcon className="h-5 w-5 text-muted-foreground" />
-                                   <span className="truncate">{task.title}</span>
-                                    <Badge
-                                      variant={task.priority === 'high' ? 'destructive' : task.priority === 'medium' ? 'secondary' : 'outline'}
-                                      className="ml-2 capitalize text-xs px-1.5 py-0.5 shrink-0"
-                                  >
-                                      {task.priority}
-                                  </Badge>
-                                </CardTitle>
-                                <div className="flex items-center">
-                                   <QuickShare
-                                        task={task}
-                                        onShare={(destination, task) => toast({ title: `Sharing task "${task.title}" to ${destination}...`})}
-                                    />
-                                </div>
-                            </div>
-                        </CardHeader>
-                        <CardContent className="p-3 text-sm">
-                          {task.subtasks && task.subtasks.length > 0 ? (
-                              task.subtasks.map(subtask => (
-                                  <TaskDisplayItem
-                                      key={subtask.id}
-                                      task={subtask}
-                                      onDismissSuggestion={dismissSuggestion}
-                                      onBreakDown={handleBreakDownTask}
-                                      onSimplify={handleSimplifyTask}
-                                      onViewDetails={handleViewDetails}
-                                      isProcessing={isProcessingAiAction}
-                                      level={1}
-                                      isSelected={_selectedTaskIds.has(subtask.id)}
-                                      isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
-                                      onToggleSelection={handleToggleSelection}
-                                      getCheckboxState={getCheckboxState}
-                                      currentSelectedIds={_selectedTaskIds}
-                                      allDisplayTasks={_suggestedTasksPanel}
-                                  />
-                              ))
-                          ) : (
-                              <p className="text-muted-foreground text-xs px-4 py-2">No specific action items found for this topic.</p>
-                          )}
-                        </CardContent>
-                      </Card>
+                                ))
+                            ) : (
+                                <p className="text-muted-foreground text-xs px-4 py-2">No specific action items found for this topic.</p>
+                            )}
+                          </CardContent>
+                        </Card>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
-                  <Sparkles size={40} className="mb-3 opacity-50" /><p className="text-sm">No active AI suggestions.</p><p className="text-xs">Tasks suggested by AI will appear here.</p>
-                </div>
-              )}
-            </ScrollArea>
-          </ResizablePanel>
-        </ResizablePanelGroup>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
+                      <Sparkles size={40} className="mb-3 opacity-50" /><p className="text-sm">No active AI suggestions.</p><p className="text-xs">Tasks suggested by AI will appear here.</p>
+                    </div>
+                  )}
+                </ScrollArea>
+            </div>
+          </div>
+        </div>
       </div>
       <TaskDetailDialog
         isOpen={isTaskDetailDialogVisible}

@@ -73,7 +73,7 @@ export default function DashboardPageLayout({ children }: { children: ReactNode 
                     <SidebarTrigger className="hidden md:flex" />
                 </div>
                 <HeaderNav />
-                <main className="flex-1 overflow-y-auto"> 
+                <main className="flex-1 overflow-y-auto bg-muted/20"> 
                   {children}
                 </main>
             </div>
