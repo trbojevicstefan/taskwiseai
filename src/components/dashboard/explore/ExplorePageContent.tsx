@@ -515,18 +515,18 @@ export default function ExplorePageContent() {
       <div className="flex flex-col h-full bg-background" ref={containerRef}>
         <DashboardHeader pageIcon={Brain} pageTitle={headerTitle}>
             <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={!activeExploreSessionId}><FolderIcon className="mr-2 h-4 w-4" /> Move to...</Button></DropdownMenuTrigger>
+              <DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={!activeExploreSessionId} className="gem-button bg-background"><FolderIcon className="mr-2 h-4 w-4" /> Move to...</Button></DropdownMenuTrigger>
               <DropdownMenuContent>
                 {renderFolderMenuItems(folderStructure)}
                 {folders.length > 0 && <DropdownMenuSeparator />}
                 <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}><FolderOpen className="mr-2 h-4 w-4" /> Move to Root</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button onClick={handleExportAsImage} variant="outline" size="sm" disabled={anyProcessing || !exploredRootTask}><ImageDown className="mr-2 h-4 w-4" />Image</Button>
-            <Button onClick={handleCopyAsText} variant="outline" size="sm" disabled={anyProcessing || !exploredRootTask}><ClipboardCopy className="mr-2 h-4 w-4" />Copy</Button>
-            <Button onClick={handleToggleFullscreen} variant="outline" size="sm" disabled={anyProcessing || !exploredRootTask}>{isFullscreen ? <Minimize className="mr-2 h-4 w-4" /> : <Maximize className="mr-2 h-4 w-4" />}Fullscreen</Button>
-            <Button onClick={handleNewExplore} variant="outline" size="sm" disabled={anyProcessing}><PlusCircle className="mr-2 h-4 w-4" /> New</Button>
-            {(activeExploreSessionId && exploredRootTask && !isInputAreaVisible) && (<Button onClick={() => setIsInputAreaVisible(true)} variant="outline" size="sm" disabled={anyProcessing}><Edit2 className="mr-2 h-4 w-4" /> Edit Input</Button>)}
+            <Button onClick={handleExportAsImage} variant="outline" size="sm" disabled={anyProcessing || !exploredRootTask} className="gem-button bg-background"><ImageDown className="mr-2 h-4 w-4" />Image</Button>
+            <Button onClick={handleCopyAsText} variant="outline" size="sm" disabled={anyProcessing || !exploredRootTask} className="gem-button bg-background"><ClipboardCopy className="mr-2 h-4 w-4" />Copy</Button>
+            <Button onClick={handleToggleFullscreen} variant="outline" size="sm" disabled={anyProcessing || !exploredRootTask} className="gem-button bg-background">{isFullscreen ? <Minimize className="mr-2 h-4 w-4" /> : <Maximize className="mr-2 h-4 w-4" />}Fullscreen</Button>
+            <Button onClick={handleNewExplore} variant="outline" size="sm" disabled={anyProcessing} className="gem-button bg-background"><PlusCircle className="mr-2 h-4 w-4" /> New</Button>
+            {(activeExploreSessionId && exploredRootTask && !isInputAreaVisible) && (<Button onClick={() => setIsInputAreaVisible(true)} variant="outline" size="sm" disabled={anyProcessing} className="gem-button bg-background"><Edit2 className="mr-2 h-4 w-4" /> Edit Input</Button>)}
         </DashboardHeader>
         
         <div className="flex-grow p-0 relative overflow-hidden">

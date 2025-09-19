@@ -53,7 +53,7 @@ export default function DashboardPageLayout({ children }: { children: ReactNode 
   return (
     <DashboardContentWrapper>
       <SidebarProvider defaultOpen={true}>
-        <div className="flex h-screen bg-muted/20">
+        <div className="flex h-screen">
             <Sidebar variant="sidebar" collapsible="icon" side="left">
                 <SidebarHeader className="p-4 flex items-center group-data-[collapsible=icon]:justify-center">
                   <Logo size="md" />

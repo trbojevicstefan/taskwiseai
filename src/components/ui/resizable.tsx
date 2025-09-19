@@ -22,7 +22,7 @@ const ResizablePanel = Panel
 
 const ResizableHandle = ({
   className,
-  withHandle, // Changed from withHandle to withHandle as per typical ShadCN Resizable API
+  withHandle,
   ...props
 }: React.ComponentProps<typeof PanelResizeHandle> & {
   withHandle?: boolean

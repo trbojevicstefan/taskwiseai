@@ -1320,10 +1320,10 @@ export default function ChatPageContent() {
     <>
       <div className="flex flex-col h-full">
         <DashboardHeader pageIcon={MessageSquareIcon} pageTitle={headerTitle}>
-            <Button onClick={handleNewChat} variant="outline" size="sm" disabled={isSendingMessage || isProcessingAiAction}>
+            <Button onClick={handleNewChat} variant="outline" size="sm" disabled={isSendingMessage || isProcessingAiAction} className="gem-button bg-background">
                 <PlusCircle className="mr-2 h-4 w-4"/> New Chat
             </Button>
-            <Button onClick={() => setIsSuggestionsPanelOpen(!isSuggestionsPanelOpen)} variant="outline" size="sm" disabled={!suggestedTasksPanel.length}>
+            <Button onClick={() => setIsSuggestionsPanelOpen(!isSuggestionsPanelOpen)} variant="outline" size="sm" disabled={!suggestedTasksPanel.length} className="gem-button bg-background">
               <LayoutPanelLeft className="mr-2 h-4 w-4"/>
               Suggestions
               {suggestedTasksPanel.length > 0 && (

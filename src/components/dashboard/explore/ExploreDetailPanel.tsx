@@ -89,8 +89,8 @@ export default function ExploreDetailPanel({ task, onClose, onSave }: ExploreDet
   if (!task) return null;
 
   return (
-    <div className="h-full w-full flex flex-col bg-slate-800/80 backdrop-blur-sm overflow-hidden border rounded-xl border-slate-700/50 text-slate-100 shadow-2xl">
-      <div className="p-4 border-b border-slate-700/50 flex justify-between items-center flex-shrink-0 bg-slate-900/50">
+    <div className="h-full w-full flex flex-col bg-card/80 backdrop-blur-sm overflow-hidden border rounded-xl border-border/50 text-card-foreground shadow-2xl">
+      <div className="p-4 border-b border-border/50 flex justify-between items-center flex-shrink-0 bg-background/50">
         <h2 className="text-md font-semibold font-headline truncate" title={title}>{title}</h2>
         <Button variant="ghost" size="icon" onClick={onClose} className="rounded-full h-7 w-7"><X className="h-4 w-4" /></Button>
       </div>
@@ -138,7 +138,7 @@ export default function ExploreDetailPanel({ task, onClose, onSave }: ExploreDet
           </DetailFieldWrapper>
         </div>
       </ScrollArea>
-      <div className="p-3 border-t border-slate-700/50 grid grid-cols-1 gap-2 flex-shrink-0">
+      <div className="p-3 border-t border-border/50 grid grid-cols-1 gap-2 flex-shrink-0">
         <Button type="button" variant="destructive" onClick={handleGenerateAssistance} disabled={isGeneratingAssistance} className="w-full text-lg h-12 font-bold bg-gradient-to-br from-green-500/80 to-teal-600/80 border-t-2 border-green-300/50 border-x-2 border-green-400/20 text-white shadow-lg shadow-green-500/10 hover:shadow-green-400/20 hover:from-green-500 hover:to-teal-600 gem-button">
           {isGeneratingAssistance ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Wand2 className="mr-2 h-5 w-5" />}AI Solve Task
         </Button>
