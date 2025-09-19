@@ -1,3 +1,4 @@
+
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -398,7 +399,7 @@ export default function ChatPageContent() {
   
   const handleAnimationComplete = useCallback((messageId: string) => {
     setAnimatedMessages(prev => new Set(prev).add(messageId));
-  }, []);
+  }, [onAnimationComplete, message.id]);
 
   useEffect(() => {
     const activeSession = getActiveSession();
@@ -480,7 +481,7 @@ export default function ChatPageContent() {
             return descendantTask && !descendantTask.addedToProjectId;
         });
 
-        if (unaddedDescendants.length === 0) return 'checked'; // If all are added, it's "checked" in a disabled state
+        if (unaddedDescendants.length === 0) return 'checked';
 
         const selectedUnadded = unaddedDescendants.filter(id => _selectedTaskIds.has(id));
 
@@ -549,21 +550,23 @@ export default function ChatPageContent() {
 
 
   const handleSelectAllSuggestions = (checked: boolean) => {
-    const allUnaddedTaskIdsSet = new Set<string>();
     if (checked) {
+        const allUnaddedTaskIdsSet = new Set<string>();
         const getAllUnaddedIdsRecursive = (tasks: ExtractedTaskSchema[]) => {
             tasks.forEach(task => {
                 if (!task.addedToProjectId) {
-                  allUnaddedTaskIdsSet.add(task.id);
+                    allUnaddedTaskIdsSet.add(task.id);
                 }
                 if (task.subtasks) {
-                  getAllUnaddedIdsRecursive(task.subtasks);
+                    getAllUnaddedIdsRecursive(task.subtasks);
                 }
             });
         };
         getAllUnaddedIdsRecursive(_suggestedTasksPanel);
+        _setSelectedTaskIds(allUnaddedTaskIdsSet);
+    } else {
+        _setSelectedTaskIds(new Set());
     }
-    _setSelectedTaskIds(allUnaddedTaskIdsSet);
   };
   
     // Keyboard shortcut for copying selected tasks
@@ -1482,7 +1485,7 @@ export default function ChatPageContent() {
               {_suggestedTasksPanel.length > 0 ? (
                 <div className="space-y-4">
                   {_suggestedTasksPanel.map((task) => (
-                    <Card key={`${task.id}-${task.title}`} className="bg-card shadow-sm border">
+                    <Card key={task.id} className="bg-card shadow-sm border">
                       <CardHeader className="p-3 border-b">
                           <div className="flex items-center justify-between">
                               <CardTitle className="flex items-center text-md gap-2">
