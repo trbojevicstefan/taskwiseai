@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from '@/hooks/use-toast';
+import DashboardHeader from '../DashboardHeader';
 
 export interface NestedTask extends Task {
   children: NestedTask[];
@@ -112,17 +113,11 @@ export default function TaskBoardPageContent() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div className="flex items-center gap-3">
-          <SquareKanban className="h-8 w-8 text-primary" />
-          <div>
-            <h1 className="text-3xl font-bold font-headline">Task Board</h1>
-            <p className="text-muted-foreground">
-              Drag and drop tasks to organize your workflow.
-            </p>
-          </div>
-        </div>
+    <div className="flex flex-col h-full">
+      <DashboardHeader
+        pageIcon={SquareKanban}
+        pageTitle={<h1 className="text-2xl font-bold font-headline">Task Board</h1>}
+      >
         <div className="w-full sm:w-64">
            <Select value={activeProjectId || ''} onValueChange={setActiveProjectId}>
             <SelectTrigger>
@@ -141,25 +136,25 @@ export default function TaskBoardPageContent() {
             </SelectContent>
           </Select>
         </div>
-      </div>
+      </DashboardHeader>
       
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-        <div className="flex flex-col md:flex-row gap-6 items-start">
-            {Object.entries(columns).map(([status, tasks]) => (
-                <TaskColumn
-                    key={status}
-                    title={status.charAt(0).toUpperCase() + status.slice(1)}
-                    status={status as 'todo' | 'inprogress' | 'done' | 'recurring'}
-                    tasks={tasks}
-                    onEditTask={() => {}} // Placeholder
-                    onDeleteTask={() => {}} // Placeholder
-                    onAddTask={() => {}} // Placeholder
-                />
-            ))}
-        </div>
-      </DndContext>
+      <div className="flex-grow p-4 sm:p-6 lg:p-8 overflow-auto">
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <div className="flex flex-col md:flex-row gap-6 items-start">
+              {Object.entries(columns).map(([status, tasks]) => (
+                  <TaskColumn
+                      key={status}
+                      title={status.charAt(0).toUpperCase() + status.slice(1)}
+                      status={status as 'todo' | 'inprogress' | 'done' | 'recurring'}
+                      tasks={tasks}
+                      onEditTask={() => {}} // Placeholder
+                      onDeleteTask={() => {}} // Placeholder
+                      onAddTask={() => {}} // Placeholder
+                  />
+              ))}
+          </div>
+        </DndContext>
+      </div>
     </div>
   );
 }
-
-    

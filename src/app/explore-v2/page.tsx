@@ -11,9 +11,7 @@ export const metadata: Metadata = {
 export default function ExploreV2Page() {
   return (
     <DashboardPageLayout>
-      <div className="p-4 sm:p-6 lg:p-8 h-full">
-        <ExploreV2PageContent />
-      </div>
+      <ExploreV2PageContent />
     </DashboardPageLayout>
   );
 }

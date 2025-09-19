@@ -65,7 +65,7 @@ export default function DashboardPageLayout({ children }: { children: ReactNode 
                 </SidebarFooter>
             </Sidebar>
             
-            <main className="flex-1 overflow-y-auto"> 
+            <main className="flex-1 flex flex-col h-screen overflow-y-auto"> 
               {children}
             </main>
         </div>

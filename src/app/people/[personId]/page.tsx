@@ -16,9 +16,7 @@ export async function generateMetadata({ params }: { params: { personId: string 
 export default function PersonDetailPage({ params }: { params: { personId: string } }) {
   return (
     <DashboardPageLayout>
-       <div className="p-4 sm:p-6 lg:p-8 h-full">
-            <PersonDetailPageContent personId={params.personId} />
-        </div>
+      <PersonDetailPageContent personId={params.personId} />
     </DashboardPageLayout>
   );
 }

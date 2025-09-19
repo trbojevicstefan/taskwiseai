@@ -81,8 +81,7 @@ import { sanitizeTaskForFirestore, addPerson, onPeopleSnapshot, type Person } fr
 import { exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF, formatTasksToText } from '@/lib/exportUtils';
 import type { StyleOption } from '@/types/paste-options';
 import AssignPersonDialog from '../planning/AssignPersonDialog';
-import HeaderNav from '../HeaderNav';
-import { SidebarTrigger } from '@/components/ui/sidebar';
+import DashboardHeader from '../DashboardHeader';
 
 
 const findTaskById = (tasks: ExtractedTaskSchema[], taskId: string): ExtractedTaskSchema | null => {
@@ -1263,83 +1262,79 @@ export default function ChatPageContent() {
   );
 
   const CurrentStyleIcon = styleOptions.find(opt => opt.id === generationStyle)?.icon || Sparkles;
+  
+  const headerTitle = (
+    <div className="flex items-center gap-2 flex-grow min-w-0">
+        {isEditingTitle && activeSessionId ? (
+            <Input
+                type="text"
+                value={editableTitle}
+                onChange={(e) => setEditableTitle(e.target.value)}
+                onBlur={handleSaveSessionTitle}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') { e.preventDefault(); handleSaveSessionTitle(); }
+                  if (e.key === 'Escape') handleCancelEditTitle();
+                }}
+                className="text-xl font-semibold font-headline h-9 flex-grow"
+                autoFocus
+            />
+        ) : (
+            <h2
+                className="text-xl font-semibold font-headline truncate cursor-pointer hover:text-primary/80 flex-grow"
+                onClick={activeSessionId ? handleEditTitleClick : undefined}
+                title={currentSessionTitle}
+            >
+                {truncateTitle(currentSessionTitle, 40)}
+            </h2>
+        )}
+        {!isEditingTitle && activeSessionId && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
+                    <MoreVertical size={16} />
+                  </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem onSelect={handleEditTitleClick}>
+                    <Edit3 size={14} className="mr-2"/> Rename
+                </DropdownMenuItem>
+                <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                        <FolderIcon size={14} className="mr-2"/> Move to...
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuPortal>
+                        <DropdownMenuSubContent>
+                            {renderFolderMenuItems(folderStructure)}
+                            {folders.length > 0 && <DropdownMenuSeparator />}
+                            <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}>
+                                <FolderOpen className="mr-2 h-4 w-4" /> Move to Root
+                            </DropdownMenuItem>
+                        </DropdownMenuSubContent>
+                    </DropdownMenuPortal>
+                </DropdownMenuSub>
+              </DropdownMenuContent>
+            </DropdownMenu>
+        )}
+    </div>
+  );
 
   return (
     <>
       <div className="flex flex-col h-full">
-        <div className="p-4 border-b border-border flex-shrink-0">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-              <div className="flex items-center gap-2 flex-grow min-w-0">
-                  <SidebarTrigger />
-                  <MessageSquareIcon className="mr-0 h-6 w-6 text-primary flex-shrink-0" />
-                  {isEditingTitle && activeSessionId ? (
-                      <Input
-                          type="text"
-                          value={editableTitle}
-                          onChange={(e) => setEditableTitle(e.target.value)}
-                          onBlur={handleSaveSessionTitle}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') { e.preventDefault(); handleSaveSessionTitle(); }
-                            if (e.key === 'Escape') handleCancelEditTitle();
-                          }}
-                          className="text-xl font-semibold font-headline h-9 flex-grow"
-                          autoFocus
-                      />
-                  ) : (
-                      <h2
-                          className="text-xl font-semibold font-headline truncate cursor-pointer hover:text-primary/80 flex-grow"
-                          onClick={activeSessionId ? handleEditTitleClick : undefined}
-                          title={currentSessionTitle}
-                      >
-                          {truncateTitle(currentSessionTitle, 40)}
-                      </h2>
-                  )}
-                  {!isEditingTitle && activeSessionId && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
-                              <MoreVertical size={16} />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent>
-                          <DropdownMenuItem onSelect={handleEditTitleClick}>
-                              <Edit3 size={14} className="mr-2"/> Rename
-                          </DropdownMenuItem>
-                          <DropdownMenuSub>
-                              <DropdownMenuSubTrigger>
-                                  <FolderIcon size={14} className="mr-2"/> Move to...
-                              </DropdownMenuSubTrigger>
-                              <DropdownMenuPortal>
-                                  <DropdownMenuSubContent>
-                                      {renderFolderMenuItems(folderStructure)}
-                                      {folders.length > 0 && <DropdownMenuSeparator />}
-                                      <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}>
-                                          <FolderOpen className="mr-2 h-4 w-4" /> Move to Root
-                                      </DropdownMenuItem>
-                                  </DropdownMenuSubContent>
-                              </DropdownMenuPortal>
-                          </DropdownMenuSub>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                  )}
-              </div>
-              <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
-                  <Button onClick={handleNewChat} variant="outline" size="sm" disabled={isSendingMessage || isProcessingAiAction}>
-                      <PlusCircle className="mr-2 h-4 w-4"/> New Chat
-                  </Button>
-                  <Button onClick={() => setIsSuggestionsPanelOpen(!isSuggestionsPanelOpen)} variant="outline" size="sm" disabled={!suggestedTasksPanel.length}>
-                    <LayoutPanelLeft className="mr-2 h-4 w-4"/>
-                    Suggestions
-                    {suggestedTasksPanel.length > 0 && (
-                      <span className="ml-2 bg-primary text-primary-foreground text-xs font-bold px-2 py-0.5 rounded-full">
-                        {unaddedTasksInPanel}
-                      </span>
-                    )}
-                  </Button>
-                  <HeaderNav />
-              </div>
-          </div>
-        </div>
+        <DashboardHeader pageIcon={MessageSquareIcon} pageTitle={headerTitle}>
+            <Button onClick={handleNewChat} variant="outline" size="sm" disabled={isSendingMessage || isProcessingAiAction}>
+                <PlusCircle className="mr-2 h-4 w-4"/> New Chat
+            </Button>
+            <Button onClick={() => setIsSuggestionsPanelOpen(!isSuggestionsPanelOpen)} variant="outline" size="sm" disabled={!suggestedTasksPanel.length}>
+              <LayoutPanelLeft className="mr-2 h-4 w-4"/>
+              Suggestions
+              {suggestedTasksPanel.length > 0 && (
+                <span className="ml-2 bg-primary text-primary-foreground text-xs font-bold px-2 py-0.5 rounded-full">
+                  {unaddedTasksInPanel}
+                </span>
+              )}
+            </Button>
+        </DashboardHeader>
 
         <div className="flex-1 flex overflow-hidden">
           <div className="flex-1 flex flex-col min-h-0 bg-transparent">
@@ -1498,46 +1493,48 @@ export default function ChatPageContent() {
                 </div>
                 <ScrollArea className="flex-1 p-4 pt-0">
                   {suggestedTasksPanel.length > 0 ? (
-                    <div className="space-y-4">
+                    <div className="space-y-2">
                       {suggestedTasksPanel.map(task => (
-                           <Card key={task.id} className="shadow-lg border">
-                            <CardHeader className="p-3 border-b">
-                                <div className="flex items-center justify-between">
-                                    <CardTitle className="flex items-center text-md gap-2">
-                                        <UserIcon className="h-5 w-5 text-muted-foreground" />
-                                        <span className="truncate">{task.title}</span>
-                                    </CardTitle>
-                                    <QuickShare
-                                        task={task}
-                                        onShare={(destination, taskToShare) => toast({ title: `Sharing task "${taskToShare.title}" to ${destination}...`})}
-                                    />
-                                </div>
-                            </CardHeader>
-                            <CardContent className="p-3 text-sm">
-                              {task.subtasks && task.subtasks.length > 0 ? (
-                                  task.subtasks.map(subtask => (
-                                      <TaskDisplayItem
-                                          key={subtask.id}
-                                          task={subtask}
-                                          onDismissSuggestion={dismissSuggestion}
-                                          onBreakDown={handleBreakDownTask}
-                                          onSimplify={handleSimplifyTask}
-                                          onViewDetails={handleViewDetails}
-                                          isProcessing={isProcessingAiAction}
-                                          level={1}
-                                          isSelected={selectedTaskIds.has(subtask.id)}
-                                          isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
-                                          onToggleSelection={handleToggleSelection}
-                                          getCheckboxState={getCheckboxState}
-                                          currentSelectedIds={selectedTaskIds}
-                                          allDisplayTasks={suggestedTasksPanel}
+                           <div key={task.id} className="text-center">
+                             <Card className="shadow-lg border text-left max-w-full">
+                              <CardHeader className="p-3 border-b">
+                                  <div className="flex items-center justify-between">
+                                      <CardTitle className="flex items-center text-md gap-2">
+                                          <UserIcon className="h-5 w-5 text-muted-foreground" />
+                                          <span className="truncate">{task.title}</span>
+                                      </CardTitle>
+                                      <QuickShare
+                                          task={task}
+                                          onShare={(destination, taskToShare) => toast({ title: `Sharing task "${taskToShare.title}" to ${destination}...`})}
                                       />
-                                  ))
-                              ) : (
-                                  <p className="text-muted-foreground text-xs px-4 py-2">No specific action items found for this topic.</p>
-                              )}
-                            </CardContent>
-                          </Card>
+                                  </div>
+                              </CardHeader>
+                              <CardContent className="p-3 text-sm">
+                                {task.subtasks && task.subtasks.length > 0 ? (
+                                    task.subtasks.map(subtask => (
+                                        <TaskDisplayItem
+                                            key={subtask.id}
+                                            task={subtask}
+                                            onDismissSuggestion={dismissSuggestion}
+                                            onBreakDown={handleBreakDownTask}
+                                            onSimplify={handleSimplifyTask}
+                                            onViewDetails={handleViewDetails}
+                                            isProcessing={isProcessingAiAction}
+                                            level={1}
+                                            isSelected={selectedTaskIds.has(subtask.id)}
+                                            isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
+                                            onToggleSelection={handleToggleSelection}
+                                            getCheckboxState={getCheckboxState}
+                                            currentSelectedIds={selectedTaskIds}
+                                            allDisplayTasks={suggestedTasksPanel}
+                                        />
+                                    ))
+                                ) : (
+                                    <p className="text-muted-foreground text-xs px-4 py-2">No specific action items found for this topic.</p>
+                                )}
+                              </CardContent>
+                            </Card>
+                           </div>
                       ))}
                     </div>
                   ) : (

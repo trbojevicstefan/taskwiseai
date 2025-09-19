@@ -16,6 +16,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useTasks } from '@/contexts/TaskContext';
 import { onUserProjectsSnapshot, addProject as addProjectToFirestore, sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import DashboardHeader from '../DashboardHeader';
 
 
 const CARD_WIDTH = 256;
@@ -235,66 +236,65 @@ export default function ExploreV2PageContent() {
 
   return (
     <>
-      <div className="flex flex-col h-full space-y-4">
-          <div className="flex items-center justify-between flex-shrink-0">
-            <div className="flex items-center gap-2">
-              <LayoutTemplate className="h-7 w-7 text-primary" />
-              <h1 className="text-2xl font-bold font-headline">{getActiveCanvasSession()?.title || "Interactive Canvas"}</h1>
-            </div>
-            <div className="flex items-center gap-2">
-                {isCanvasGenerated && (
-                  <>
-                    <Button onClick={handleAddNewCard} variant="outline" size="sm">
-                        <PlusCircle className="mr-2 h-4 w-4"/> New Card
-                    </Button>
-                    <Button onClick={handleOpenProjectDialog} variant="default" size="sm" disabled={isLoadingProjects}>
-                        {isLoadingProjects ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Briefcase className="mr-2 h-4 w-4" />}
-                        Add to Project
-                    </Button>
-                  </>
-                )}
-                <Button onClick={handleStartNew} variant="outline" size="sm">
-                    <PlusCircle className="mr-2 h-4 w-4"/> New Canvas
-                </Button>
-            </div>
-          </div>
-
-        {!isCanvasGenerated ? (
-          <Card className="shadow-lg rounded-xl flex-shrink-0 animate-in fade-in-50 duration-500">
-              <CardHeader>
-              <CardTitle>Generate Concepts on a Canvas</CardTitle>
-              <CardDescription>
-                Paste your notes, ideas, or a block of text here. The AI will identify the key concepts and place them on an interactive canvas for you to organize.
-              </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Alert className="border-primary/30 bg-primary/5 mb-4">
-                  <Info className="h-4 w-4" />
-                  <AlertTitle>Pro Tip: Paste Anywhere!</AlertTitle>
-                  <AlertDescription>
-                    You can use <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono text-xs">Ctrl+V</kbd> anywhere in the app to bring up this same functionality and send your ideas to any workspace.
-                  </AlertDescription>
-                </Alert>
-                <Textarea
-                    placeholder="Start with a brainstorm, meeting notes, or any block of text..."
-                    value={inputText}
-                    onChange={(e) => setInputText(e.target.value)}
-                    rows={6}
-                    className="resize-none"
-                    disabled={isProcessing}
-                />
-              </CardContent>
-              <CardFooter>
-              <Button onClick={handleExplore} disabled={isProcessing || !inputText.trim()} className="bg-primary hover:bg-primary/90 text-primary-foreground">
-                  {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                  Generate Canvas
+      <div className="flex flex-col h-full">
+          <DashboardHeader
+            pageIcon={LayoutTemplate}
+            pageTitle={<h1 className="text-2xl font-bold font-headline">{getActiveCanvasSession()?.title || "Interactive Canvas"}</h1>}
+          >
+              {isCanvasGenerated && (
+                <>
+                  <Button onClick={handleAddNewCard} variant="outline" size="sm">
+                      <PlusCircle className="mr-2 h-4 w-4"/> New Card
+                  </Button>
+                  <Button onClick={handleOpenProjectDialog} variant="default" size="sm" disabled={isLoadingProjects}>
+                      {isLoadingProjects ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Briefcase className="mr-2 h-4 w-4" />}
+                      Add to Project
+                  </Button>
+                </>
+              )}
+              <Button onClick={handleStartNew} variant="outline" size="sm">
+                  <PlusCircle className="mr-2 h-4 w-4"/> New Canvas
               </Button>
-              </CardFooter>
-          </Card>
-        ) : null}
-        
-        <div className="flex-grow rounded-lg border bg-muted/20 overflow-hidden relative min-h-0">
-          <InteractiveCanvas initialNodes={canvasTasks} onNodesUpdate={handleNodesUpdate} />
+          </DashboardHeader>
+
+        <div className="flex-grow flex flex-col p-4 space-y-4 overflow-hidden">
+          {!isCanvasGenerated ? (
+            <Card className="shadow-lg rounded-xl flex-shrink-0 animate-in fade-in-50 duration-500">
+                <CardHeader>
+                <CardTitle>Generate Concepts on a Canvas</CardTitle>
+                <CardDescription>
+                  Paste your notes, ideas, or a block of text here. The AI will identify the key concepts and place them on an interactive canvas for you to organize.
+                </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Alert className="border-primary/30 bg-primary/5 mb-4">
+                    <Info className="h-4 w-4" />
+                    <AlertTitle>Pro Tip: Paste Anywhere!</AlertTitle>
+                    <AlertDescription>
+                      You can use <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono text-xs">Ctrl+V</kbd> anywhere in the app to bring up this same functionality and send your ideas to any workspace.
+                    </AlertDescription>
+                  </Alert>
+                  <Textarea
+                      placeholder="Start with a brainstorm, meeting notes, or any block of text..."
+                      value={inputText}
+                      onChange={(e) => setInputText(e.target.value)}
+                      rows={6}
+                      className="resize-none"
+                      disabled={isProcessing}
+                  />
+                </CardContent>
+                <CardFooter>
+                <Button onClick={handleExplore} disabled={isProcessing || !inputText.trim()} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+                    {isProcessing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                    Generate Canvas
+                </Button>
+                </CardFooter>
+            </Card>
+          ) : null}
+          
+          <div className="flex-grow rounded-lg border bg-muted/20 overflow-hidden relative min-h-0">
+            <InteractiveCanvas initialNodes={canvasTasks} onNodesUpdate={handleNodesUpdate} />
+          </div>
         </div>
       </div>
       <ProjectSelectionDialog
@@ -309,5 +309,3 @@ export default function ExploreV2PageContent() {
     </>
   );
 }
-
-    

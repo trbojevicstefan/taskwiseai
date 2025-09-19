@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
+import DashboardHeader from '../DashboardHeader';
 
 const sanitizeTaskForInternalState = (task: any): DisplayTask => {
   const newId = task.id || `temp-id-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
@@ -495,41 +496,41 @@ export default function ExplorePageContent() {
 
   const anyProcessing = isProcessing || isProcessingNodeAction;
   const currentFolderId = getActiveExploreSession()?.folderId;
+  
+  const headerTitle = (
+      <div className="flex items-center gap-2 flex-grow min-w-0">
+          {isEditingTitle && activeExploreSessionId ? (
+            <Input type="text" value={editableTitle} onChange={(e) => setEditableTitle(e.target.value)} onBlur={handleSavePlanTitle} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSavePlanTitle(); } if (e.key === 'Escape') handleCancelEditTitle(); }} className="text-xl font-semibold font-headline h-9 flex-grow" autoFocus />
+          ) : (
+            <h2 className="text-xl font-semibold font-headline truncate cursor-pointer hover:text-primary/80 flex-grow" onClick={activeExploreSessionId ? handleEditTitleClick : undefined} title={currentSessionTitle}>
+              {truncateTitle(currentSessionTitle, 40)}
+            </h2>
+          )}
+          {!isEditingTitle && activeExploreSessionId && (<Button variant="ghost" size="icon" onClick={handleEditTitleClick} className="h-8 w-8 flex-shrink-0"><Edit2 size={16} /></Button>)}
+      </div>
+  );
 
   return (
     <>
       <div className="flex flex-col h-full" ref={containerRef}>
-        <div className="p-4 border-b border-border bg-card rounded-t-lg">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-            <div className="flex items-center gap-2 flex-grow min-w-0">
-              <Brain className="mr-0 h-6 w-6 text-primary flex-shrink-0" />
-              {isEditingTitle && activeExploreSessionId ? (
-                <Input type="text" value={editableTitle} onChange={(e) => setEditableTitle(e.target.value)} onBlur={handleSavePlanTitle} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSavePlanTitle(); } if (e.key === 'Escape') handleCancelEditTitle(); }} className="text-xl font-semibold font-headline h-9 flex-grow" autoFocus />
-              ) : (
-                <h2 className="text-xl font-semibold font-headline truncate cursor-pointer hover:text-primary/80 flex-grow" onClick={activeExploreSessionId ? handleEditTitleClick : undefined} title={currentSessionTitle}>
-                  {truncateTitle(currentSessionTitle, 40)}
-                </h2>
-              )}
-              {!isEditingTitle && activeExploreSessionId && (<Button variant="ghost" size="icon" onClick={handleEditTitleClick} className="h-8 w-8 flex-shrink-0"><Edit2 size={16} /></Button>)}
-            </div>
-            <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={!activeExploreSessionId}><FolderIcon className="mr-2 h-4 w-4" /> Move to...</Button></DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  {renderFolderMenuItems(folderStructure)}
-                  {folders.length > 0 && <DropdownMenuSeparator />}
-                  <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}><FolderOpen className="mr-2 h-4 w-4" /> Move to Root</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Button onClick={handleExportAsImage} variant="outline" size="sm" disabled={anyProcessing || !exploredRootTask}><ImageDown className="mr-2 h-4 w-4" />Image</Button>
-              <Button onClick={handleCopyAsText} variant="outline" size="sm" disabled={anyProcessing || !exploredRootTask}><ClipboardCopy className="mr-2 h-4 w-4" />Copy</Button>
-              <Button onClick={handleToggleFullscreen} variant="outline" size="sm" disabled={anyProcessing || !exploredRootTask}>{isFullscreen ? <Minimize className="mr-2 h-4 w-4" /> : <Maximize className="mr-2 h-4 w-4" />}Fullscreen</Button>
-              <Button onClick={handleNewExplore} variant="outline" size="sm" disabled={anyProcessing}><PlusCircle className="mr-2 h-4 w-4" /> New</Button>
-              {(activeExploreSessionId && exploredRootTask && !isInputAreaVisible) && (<Button onClick={() => setIsInputAreaVisible(true)} variant="outline" size="sm" disabled={anyProcessing}><Edit2 className="mr-2 h-4 w-4" /> Edit Input</Button>)}
-            </div>
-          </div>
+        <DashboardHeader pageIcon={Brain} pageTitle={headerTitle}>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={!activeExploreSessionId}><FolderIcon className="mr-2 h-4 w-4" /> Move to...</Button></DropdownMenuTrigger>
+              <DropdownMenuContent>
+                {renderFolderMenuItems(folderStructure)}
+                {folders.length > 0 && <DropdownMenuSeparator />}
+                <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}><FolderOpen className="mr-2 h-4 w-4" /> Move to Root</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button onClick={handleExportAsImage} variant="outline" size="sm" disabled={anyProcessing || !exploredRootTask}><ImageDown className="mr-2 h-4 w-4" />Image</Button>
+            <Button onClick={handleCopyAsText} variant="outline" size="sm" disabled={anyProcessing || !exploredRootTask}><ClipboardCopy className="mr-2 h-4 w-4" />Copy</Button>
+            <Button onClick={handleToggleFullscreen} variant="outline" size="sm" disabled={anyProcessing || !exploredRootTask}>{isFullscreen ? <Minimize className="mr-2 h-4 w-4" /> : <Maximize className="mr-2 h-4 w-4" />}Fullscreen</Button>
+            <Button onClick={handleNewExplore} variant="outline" size="sm" disabled={anyProcessing}><PlusCircle className="mr-2 h-4 w-4" /> New</Button>
+            {(activeExploreSessionId && exploredRootTask && !isInputAreaVisible) && (<Button onClick={() => setIsInputAreaVisible(true)} variant="outline" size="sm" disabled={anyProcessing}><Edit2 className="mr-2 h-4 w-4" /> Edit Input</Button>)}
+        </DashboardHeader>
+        <div className="flex-grow flex flex-col p-4 space-y-4 overflow-hidden">
           {isInputAreaVisible && (
-            <div className="mt-4 space-y-3">
+            <div className="space-y-3">
               <Alert className="border-primary/30 bg-primary/5"><Info className="h-4 w-4" /><AlertTitle>Start Exploring</AlertTitle><AlertDescription>Provide a topic, project idea, or question, and the AI will generate a visual mind map to help you explore its components. Use <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono text-xs">Ctrl+V</kbd> to paste from anywhere.</AlertDescription></Alert>
               {pastedContent && (
                 <div className="relative rounded-md border bg-muted/50 p-3">
@@ -552,34 +553,34 @@ export default function ExplorePageContent() {
               </div>
             </div>
           )}
-        </div>
-        <div className="flex-grow rounded-b-lg border-x border-b overflow-hidden relative min-h-0 min-w-0 flex">
-          <div className="h-full w-full relative">
-            {anyProcessing ? (<div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground p-10 bg-background/80 backdrop-blur-sm z-30 absolute inset-0"><Loader2 size={48} className="animate-spin mb-4 text-primary" /><p className="text-lg font-medium">AI is exploring the concepts...</p></div>) : null}
-            {displayNodes.length > 0 ? (
-              <ExploreDisplay
-                  ref={displayRef}
-                  nodes={displayNodes}
-                  onNodeRemove={handleRemoveNode}
-                  onSaveDetails={handleSaveTaskDetails}
-                  onBreakDown={handleBreakDown}
-                  onSimplify={handleSimplify}
-                  detailedNodeId={detailedNodeId}
-                  canUndo={canUndo}
-                  canRedo={canRedo}
-                  onUndo={handleUndo}
-                  onRedo={handleRedo}
-                  onExpandAll={handleExpandAll}
-                  onCollapseAll={handleCollapseAll}
-                  expandedNodes={expandedNodes}
-                  setExpandedNodes={setExpandedNodes}
-                  onNodeClick={handleNodeClick}
-                  onCloseDetails={handleCloseDetails}
-                  taskForDetailView={taskForDetailView}
-              />
-            ) : !isProcessing ? (
-              <div className="w-full h-full flex items-center justify-center p-4"><div className="text-center text-muted-foreground py-20 flex flex-col items-center justify-center"><div className="border-2 border-dashed border-muted-foreground/50 rounded-xl p-8 text-center"><Network size={40} className="mx-auto mb-4 opacity-50" /><h3 className="font-semibold">Your mind map appears here.</h3><p className="text-sm">Generate a map from text above to get started.</p></div></div></div>
-            ) : null}
+          <div className="flex-grow rounded-lg border bg-muted/20 overflow-hidden relative min-h-0 min-w-0 flex">
+            <div className="h-full w-full relative">
+              {anyProcessing ? (<div className="w-full h-full flex flex-col items-center justify-center text-muted-foreground p-10 bg-background/80 backdrop-blur-sm z-30 absolute inset-0"><Loader2 size={48} className="animate-spin mb-4 text-primary" /><p className="text-lg font-medium">AI is exploring the concepts...</p></div>) : null}
+              {displayNodes.length > 0 ? (
+                <ExploreDisplay
+                    ref={displayRef}
+                    nodes={displayNodes}
+                    onNodeRemove={handleRemoveNode}
+                    onSaveDetails={handleSaveTaskDetails}
+                    onBreakDown={handleBreakDown}
+                    onSimplify={handleSimplify}
+                    detailedNodeId={detailedNodeId}
+                    canUndo={canUndo}
+                    canRedo={canRedo}
+                    onUndo={handleUndo}
+                    onRedo={handleRedo}
+                    onExpandAll={handleExpandAll}
+                    onCollapseAll={handleCollapseAll}
+                    expandedNodes={expandedNodes}
+                    setExpandedNodes={setExpandedNodes}
+                    onNodeClick={handleNodeClick}
+                    onCloseDetails={handleCloseDetails}
+                    taskForDetailView={taskForDetailView}
+                />
+              ) : !isProcessing ? (
+                <div className="w-full h-full flex items-center justify-center p-4"><div className="text-center text-muted-foreground py-20 flex flex-col items-center justify-center"><div className="border-2 border-dashed border-muted-foreground/50 rounded-xl p-8 text-center"><Network size={40} className="mx-auto mb-4 opacity-50" /><h3 className="font-semibold">Your mind map appears here.</h3><p className="text-sm">Generate a map from text above to get started.</p></div></div></div>
+              ) : null}
+            </div>
           </div>
         </div>
       </div>

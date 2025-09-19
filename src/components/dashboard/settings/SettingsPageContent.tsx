@@ -19,6 +19,7 @@ import { Slider } from '@/components/ui/slider';
 import { cn } from '@/lib/utils';
 import { Logo } from '@/components/ui/logo';
 import Image from 'next/image';
+import DashboardHeader from '../DashboardHeader';
 
 const AVATAR_STYLES = [
   'adventurer', 'adventurer-neutral', 'avataaars', 'big-ears', 'big-smile', 
@@ -218,171 +219,167 @@ export default function SettingsPageContent() {
 
   return (
     <>
-      <div className="space-y-8 max-w-5xl mx-auto">
-        
-        <Card className="shadow-lg rounded-xl">
-            <CardHeader>
-                <div className="flex items-center gap-3">
-                    <Logo size="md" />
-                    <CardTitle className="text-2xl font-bold font-headline">Settings</CardTitle>
-                </div>
-                <CardDescription>Manage your profile, integrations, and application settings.</CardDescription>
-            </CardHeader>
-        </Card>
-
-        {/* Profile Card */}
-        <Card className="shadow-lg rounded-xl">
-            <CardHeader>
-                <CardTitle className="flex items-center gap-3 font-headline text-xl">
-                     <User className="text-blue-400 drop-shadow-[0_2px_4px_rgba(59,130,246,0.5)]" />
-                    My Profile
-                </CardTitle>
-                <CardDescription>Update your personal information.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-                <div className="flex items-center space-x-6">
-                    <Avatar className="h-20 w-20">
-                      <AvatarImage src={user?.photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${user?.displayName || user?.email}`} alt={user?.displayName || "User Avatar"} data-ai-hint="profile user"/>
-                      <AvatarFallback className="text-2xl">{getInitials(user?.displayName)}</AvatarFallback>
-                    </Avatar>
-                    <div className="space-y-2">
-                        <Button variant="outline" size="sm" onClick={() => setIsAvatarDialogOpen(true)}>Change Avatar</Button>
-                        <p className="text-xs text-muted-foreground">Update your profile picture.</p>
-                    </div>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <Label htmlFor="displayName">Display Name</Label>
-                      <Input id="displayName" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="mt-1" disabled={isSaving || authLoading} />
-                    </div>
-                    <div>
-                      <Label htmlFor="email">Email Address</Label>
-                      <Input id="email" type="email" defaultValue={user?.email || ''} disabled className="mt-1 bg-muted/50 cursor-not-allowed" />
-                    </div>
-                </div>
-            </CardContent>
-            <CardFooter>
-                <Button onClick={handleProfileSave} disabled={isSaving || authLoading}>
-                    {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4"/>}
-                    Save Profile
-                </Button>
-            </CardFooter>
-        </Card>
-
-         {/* Integrations Settings */}
-        <Card className="shadow-lg rounded-xl">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-3 font-headline text-xl">
-                <LinkIcon className="text-purple-400 drop-shadow-[0_2px_4px_rgba(168,85,247,0.5)]" />
-                Integrations
-            </CardTitle>
-            <CardDescription>Connect TaskWiseAI with your favorite services.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-               <IntegrationCard 
-                    icon={Bot}
-                    title="Google Tasks"
-                    description="Sync your tasks with your Google account."
-                    isConnected={isGoogleTasksConnected}
-                    isLoading={isLoadingGoogleConnection}
-                    onConnect={connectGoogleTasks}
-                    onDisconnect={disconnectGoogleTasks}
-                />
-                 <IntegrationCard 
-                    icon={ToyBrick}
-                    title="Trello"
-                    description="Create Trello cards from your tasks."
-                    isConnected={isTrelloConnected}
-                    isLoading={isLoadingTrelloConnection}
-                    onConnect={connectTrello}
-                    onDisconnect={disconnectTrello}
-                />
-                <div className="p-4 rounded-lg bg-card border border-border/50">
-                    <div className="flex items-center gap-4">
-                        <div className="p-2 bg-background rounded-lg"><Bot className="h-8 w-8 text-green-400" /></div>
-                        <div>
-                            <h4 className="font-semibold text-foreground">Fireflies.ai Webhook</h4>
-                            <p className="text-sm text-muted-foreground">Push meeting summaries from Fireflies.ai to create new plans.</p>
+      <div className="flex flex-col h-full">
+        <DashboardHeader
+          pageIcon={SettingsIcon}
+          pageTitle={<h1 className="text-2xl font-bold font-headline">Settings</h1>}
+        />
+        <div className="flex-grow p-4 sm:p-6 lg:p-8 space-y-8 overflow-auto">
+            <div className="max-w-5xl mx-auto">
+                <Card className="shadow-lg rounded-xl">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-3 font-headline text-xl">
+                            <User className="text-blue-400 drop-shadow-[0_2px_4px_rgba(59,130,246,0.5)]" />
+                            My Profile
+                        </CardTitle>
+                        <CardDescription>Update your personal information.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                        <div className="flex items-center space-x-6">
+                            <Avatar className="h-20 w-20">
+                              <AvatarImage src={user?.photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${user?.displayName || user?.email}`} alt={user?.displayName || "User Avatar"} data-ai-hint="profile user"/>
+                              <AvatarFallback className="text-2xl">{getInitials(user?.displayName)}</AvatarFallback>
+                            </Avatar>
+                            <div className="space-y-2">
+                                <Button variant="outline" size="sm" onClick={() => setIsAvatarDialogOpen(true)}>Change Avatar</Button>
+                                <p className="text-xs text-muted-foreground">Update your profile picture.</p>
+                            </div>
                         </div>
-                    </div>
-                    <div className="mt-4 flex flex-col sm:flex-row items-center gap-2">
-                        <Input
-                            ref={webhookUrlInputRef}
-                            id="webhook-url"
-                            type="text"
-                            readOnly
-                            value={webhookUrl || 'Click "Generate" to create your unique webhook URL.'}
-                            className="flex-1 bg-muted/50"
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                              <Label htmlFor="displayName">Display Name</Label>
+                              <Input id="displayName" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="mt-1" disabled={isSaving || authLoading} />
+                            </div>
+                            <div>
+                              <Label htmlFor="email">Email Address</Label>
+                              <Input id="email" type="email" defaultValue={user?.email || ''} disabled className="mt-1 bg-muted/50 cursor-not-allowed" />
+                            </div>
+                        </div>
+                    </CardContent>
+                    <CardFooter>
+                        <Button onClick={handleProfileSave} disabled={isSaving || authLoading}>
+                            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4"/>}
+                            Save Profile
+                        </Button>
+                    </CardFooter>
+                </Card>
+
+                 {/* Integrations Settings */}
+                <Card className="shadow-lg rounded-xl mt-8">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-3 font-headline text-xl">
+                        <LinkIcon className="text-purple-400 drop-shadow-[0_2px_4px_rgba(168,85,247,0.5)]" />
+                        Integrations
+                    </CardTitle>
+                    <CardDescription>Connect TaskWiseAI with your favorite services.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                      <IntegrationCard 
+                            icon={Bot}
+                            title="Google Tasks"
+                            description="Sync your tasks with your Google account."
+                            isConnected={isGoogleTasksConnected}
+                            isLoading={isLoadingGoogleConnection}
+                            onConnect={connectGoogleTasks}
+                            onDisconnect={disconnectGoogleTasks}
                         />
-                        {firefliesToken ? (
-                            <Button variant="ghost" size="sm" onClick={handleSelectAndCopy} className="w-full sm:w-auto">
-                                {hasCopied ? <Check className="mr-2 h-4 w-4 text-green-500"/> : <Copy className="mr-2 h-4 w-4"/>}
-                                {hasCopied ? "Copied!" : "Copy URL"}
-                            </Button>
-                        ) : (
-                            <Button onClick={handleGenerateWebhook} disabled={isGeneratingToken} className="w-full sm:w-auto">
-                                {isGeneratingToken ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4"/>}
-                                Generate
-                            </Button>
-                        )}
-                    </div>
-                     {firefliesToken && (
-                        <div className="mt-4 flex items-start gap-3 p-3 bg-background rounded-lg border border-border/30">
-                            <InfoIcon className="h-5 w-5 mt-0.5 text-muted-foreground flex-shrink-0" />
-                            <p className="text-xs text-muted-foreground">
-                                To complete the setup, go to your Fireflies.ai integrations page, create a new webhook, and paste this URL. TaskWiseAI will automatically create a new plan every time a meeting summary is generated.
-                            </p>
+                        <IntegrationCard 
+                            icon={ToyBrick}
+                            title="Trello"
+                            description="Create Trello cards from your tasks."
+                            isConnected={isTrelloConnected}
+                            isLoading={isLoadingTrelloConnection}
+                            onConnect={connectTrello}
+                            onDisconnect={disconnectTrello}
+                        />
+                        <div className="p-4 rounded-lg bg-card border border-border/50">
+                            <div className="flex items-center gap-4">
+                                <div className="p-2 bg-background rounded-lg"><Bot className="h-8 w-8 text-green-400" /></div>
+                                <div>
+                                    <h4 className="font-semibold text-foreground">Fireflies.ai Webhook</h4>
+                                    <p className="text-sm text-muted-foreground">Push meeting summaries from Fireflies.ai to create new plans.</p>
+                                </div>
+                            </div>
+                            <div className="mt-4 flex flex-col sm:flex-row items-center gap-2">
+                                <Input
+                                    ref={webhookUrlInputRef}
+                                    id="webhook-url"
+                                    type="text"
+                                    readOnly
+                                    value={webhookUrl || 'Click "Generate" to create your unique webhook URL.'}
+                                    className="flex-1 bg-muted/50"
+                                />
+                                {firefliesToken ? (
+                                    <Button variant="ghost" size="sm" onClick={handleSelectAndCopy} className="w-full sm:w-auto">
+                                        {hasCopied ? <Check className="mr-2 h-4 w-4 text-green-500"/> : <Copy className="mr-2 h-4 w-4"/>}
+                                        {hasCopied ? "Copied!" : "Copy URL"}
+                                    </Button>
+                                ) : (
+                                    <Button onClick={handleGenerateWebhook} disabled={isGeneratingToken} className="w-full sm:w-auto">
+                                        {isGeneratingToken ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4"/>}
+                                        Generate
+                                    </Button>
+                                )}
+                            </div>
+                            {firefliesToken && (
+                                <div className="mt-4 flex items-start gap-3 p-3 bg-background rounded-lg border border-border/30">
+                                    <InfoIcon className="h-5 w-5 mt-0.5 text-muted-foreground flex-shrink-0" />
+                                    <p className="text-xs text-muted-foreground">
+                                        To complete the setup, go to your Fireflies.ai integrations page, create a new webhook, and paste this URL. TaskWiseAI will automatically create a new plan every time a meeting summary is generated.
+                                    </p>
+                                </div>
+                            )}
                         </div>
-                    )}
-                </div>
-          </CardContent>
-        </Card>
+                  </CardContent>
+                </Card>
 
-        {/* Appearance Settings */}
-        <Card className="shadow-lg rounded-xl">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-3 font-headline text-xl">
-              <ImageIcon className="text-orange-400 drop-shadow-[0_2px_4px_rgba(251,146,60,0.5)]" />
-              Appearance
-            </CardTitle>
-            <CardDescription>Customize the look and feel of the application.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <Label>UI Scale</Label>
-              <div className="flex items-center gap-4">
-                <ZoomIn size={16} />
-                <Slider
-                  min={0}
-                  max={scaleValues.length - 1}
-                  step={1}
-                  value={[scaleValues.indexOf(uiScale)]}
-                  onValueChange={([value]) => setUiScale(scaleValues[value])}
-                />
-                <ZoomIn size={24} />
-              </div>
-              <div className="text-center text-sm text-muted-foreground">{scaleLabels[uiScale]}</div>
+                {/* Appearance Settings */}
+                <Card className="shadow-lg rounded-xl mt-8">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-3 font-headline text-xl">
+                      <ImageIcon className="text-orange-400 drop-shadow-[0_2px_4px_rgba(251,146,60,0.5)]" />
+                      Appearance
+                    </CardTitle>
+                    <CardDescription>Customize the look and feel of the application.</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      <Label>UI Scale</Label>
+                      <div className="flex items-center gap-4">
+                        <ZoomIn size={16} />
+                        <Slider
+                          min={0}
+                          max={scaleValues.length - 1}
+                          step={1}
+                          value={[scaleValues.indexOf(uiScale)]}
+                          onValueChange={([value]) => setUiScale(scaleValues[value])}
+                        />
+                        <ZoomIn size={24} />
+                      </div>
+                      <div className="text-center text-sm text-muted-foreground">{scaleLabels[uiScale]}</div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Account Settings */}
+                <Card className="shadow-lg rounded-xl border-destructive/50 mt-8">
+                  <CardHeader>
+                    <CardTitle className="font-headline text-xl text-destructive flex items-center gap-3">
+                      <Building className="drop-shadow-[0_2px_4px_rgba(239,68,68,0.5)]" />
+                      Account Actions
+                    </CardTitle>
+                    <CardDescription>Manage your account settings.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                      <Button variant="outline">Change Password</Button>
+                      <Button variant="destructive" className="w-full sm:w-auto">Delete Account</Button>
+                      <p className="text-xs text-muted-foreground">
+                          Deleting your account is permanent and cannot be undone. All your data will be removed.
+                      </p>
+                  </CardContent>
+                </Card>
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Account Settings */}
-        <Card className="shadow-lg rounded-xl border-destructive/50">
-          <CardHeader>
-            <CardTitle className="font-headline text-xl text-destructive flex items-center gap-3">
-              <Building className="drop-shadow-[0_2px_4px_rgba(239,68,68,0.5)]" />
-              Account Actions
-            </CardTitle>
-            <CardDescription>Manage your account settings.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-              <Button variant="outline">Change Password</Button>
-              <Button variant="destructive" className="w-full sm:w-auto">Delete Account</Button>
-              <p className="text-xs text-muted-foreground">
-                  Deleting your account is permanent and cannot be undone. All your data will be removed.
-              </p>
-          </CardContent>
-        </Card>
+        </div>
       </div>
 
       <Dialog open={isAvatarDialogOpen} onOpenChange={setIsAvatarDialogOpen}>
