@@ -140,7 +140,7 @@ export default function TaskBoardPageContent() {
       
       <div className="flex-grow p-4 sm:p-6 lg:p-8 overflow-auto">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-          <div className="flex flex-col md:flex-row gap-6 items-start">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-start">
               {Object.entries(columns).map(([status, tasks]) => (
                   <TaskColumn
                       key={status}

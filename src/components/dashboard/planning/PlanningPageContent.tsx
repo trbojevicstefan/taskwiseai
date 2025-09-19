@@ -71,6 +71,7 @@ import {
 } from "@/components/ui/popover";
 import { Badge } from '@/components/ui/badge';
 import type { StyleOption } from '@/types/paste-options';
+import DashboardHeader from '../DashboardHeader';
 
 
 // Helper to sanitize a single task for Firestore compatibility
@@ -987,64 +988,45 @@ export default function PlanningPageContent() {
 
   const anyProcessing = isGeneratingInitialPlan || isProcessingSubtasks || isProcessingBatchBriefs || isProcessingSimplify;
   const CurrentStyleIcon = styleOptions.find(opt => opt.id === generationStyle)?.icon || Sparkles;
+  
+  const headerTitle = (
+      <div className="flex items-center gap-2 flex-grow min-w-0">
+          {isEditingTitle && activePlanningSessionId ? (
+            <Input type="text" value={editableTitle} onChange={(e) => setEditableTitle(e.target.value)} onBlur={handleSavePlanTitle} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleSavePlanTitle(); } if (e.key === 'Escape') handleCancelEditTitle(); }} className="text-xl font-semibold font-headline h-9 flex-grow" autoFocus />
+          ) : (
+            <h2 className="text-xl font-semibold font-headline truncate cursor-pointer hover:text-primary/80 flex-grow" onClick={activePlanningSessionId ? handleEditTitleClick : undefined} title={currentSessionTitle}>
+              {truncateTitle(currentSessionTitle, 40)}
+            </h2>
+          )}
+          {!isEditingTitle && activePlanningSessionId && (<Button variant="ghost" size="icon" onClick={handleEditTitleClick} className="h-8 w-8 flex-shrink-0"><Edit2 size={16} /></Button>)}
+      </div>
+  );
 
   return (
     <>
       <div className="flex flex-col h-full">
-        <div className="p-4 border-b border-border">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-            <div className="flex items-center gap-2 flex-grow min-w-0"> {/* Ensure this container can shrink */}
-              <Brain className="mr-0 h-6 w-6 text-primary flex-shrink-0" />
-              {isEditingTitle && activePlanningSessionId ? (
-                <Input
-                  type="text"
-                  value={editableTitle}
-                  onChange={(e) => setEditableTitle(e.target.value)}
-                  onBlur={handleSavePlanTitle}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') { e.preventDefault(); handleSavePlanTitle(); }
-                    if (e.key === 'Escape') handleCancelEditTitle();
-                  }}
-                  className="text-xl font-semibold font-headline h-9 flex-grow" // flex-grow here
-                  autoFocus
-                />
-              ) : (
-                <h2
-                  className="text-xl font-semibold font-headline truncate cursor-pointer hover:text-primary/80 flex-grow" // flex-grow for the h2
-                  onClick={activePlanningSessionId ? handleEditTitleClick : undefined}
-                  title={currentSessionTitle} 
-                >
-                  {truncateTitle(currentSessionTitle, 40)}
-                </h2>
-              )}
-              {!isEditingTitle && activePlanningSessionId && (<Button variant="ghost" size="icon" onClick={handleEditTitleClick} className="h-8 w-8 flex-shrink-0"><Edit2 size={16} /></Button>)}
-            </div>
-            <div className="flex items-center gap-2 flex-wrap flex-shrink-0"> {/* flex-shrink-0 for this group */}
-               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                   <Button variant="outline" size="sm" disabled={!activePlanningSessionId}>
-                        <FolderIcon className="mr-2 h-4 w-4" /> Move to...
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                    {renderFolderMenuItems(folderStructure)}
-                    {folders.length > 0 && <DropdownMenuSeparator />}
-                    <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}><FolderOpen className="mr-2 h-4 w-4" /> Move to Root</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Button onClick={handleNewPlan} variant="outline" size="sm" disabled={anyProcessing}>
-                <PlusCircle className="mr-2 h-4 w-4"/> New Plan
+        <DashboardHeader pageIcon={Brain} pageTitle={headerTitle}>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={!activePlanningSessionId}><FolderIcon className="mr-2 h-4 w-4" /> Move to...</Button></DropdownMenuTrigger>
+              <DropdownMenuContent>
+                {renderFolderMenuItems(folderStructure)}
+                {folders.length > 0 && <DropdownMenuSeparator />}
+                <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}><FolderOpen className="mr-2 h-4 w-4" /> Move to Root</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button onClick={handleNewPlan} variant="outline" size="sm" disabled={anyProcessing}>
+              <PlusCircle className="mr-2 h-4 w-4"/> New Plan
+            </Button>
+            {(activePlanningSessionId && extractedTasks.length > 0 && !isInputAreaVisible) && (
+                <Button onClick={() => setIsInputAreaVisible(true)} variant="outline" size="sm" disabled={anyProcessing}>
+                  <Edit2 className="mr-2 h-4 w-4"/> Edit Input
               </Button>
-              {(activePlanningSessionId && extractedTasks.length > 0 && !isInputAreaVisible) && (
-                 <Button onClick={() => setIsInputAreaVisible(true)} variant="outline" size="sm" disabled={anyProcessing}>
-                    <Edit2 className="mr-2 h-4 w-4"/> Edit Input
-                </Button>
-              )}
-            </div>
-          </div>
-          
+            )}
+        </DashboardHeader>
+
+        <div className="flex-grow flex flex-col p-4 space-y-4 overflow-hidden">
           {isInputAreaVisible && (
-            <div className="mt-4 space-y-3">
+            <div className="space-y-3">
                 <Alert className="border-primary/30 bg-primary/5">
                   <Info className="h-4 w-4" />
                   <AlertTitle>Start Your Plan</AlertTitle>

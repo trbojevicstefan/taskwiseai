@@ -42,7 +42,7 @@ export default function TaskColumn({ title, tasks, status, onEditTask, onDeleteT
   const styles = columnStyles[status];
   return (
     <div className={cn(
-      "flex flex-col w-full sm:w-80 md:w-96 rounded-lg shadow-md border-t-4 bg-card",
+      "flex flex-col w-full rounded-lg shadow-md border-t-4 bg-card",
       styles.borderColorClass
     )}>
       <div className="flex justify-between items-center p-4 border-b border-border">
