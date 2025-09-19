@@ -1334,216 +1334,215 @@ export default function ChatPageContent() {
             </Button>
         </DashboardHeader>
 
-        <div className="flex-1 flex overflow-hidden">
-          <div className="flex-1 flex flex-col min-h-0 bg-transparent">
-            <ScrollArea className="flex-1" ref={scrollAreaRef}>
-                <div className="p-4 space-y-6">
-                  {currentMessages.length === 0 && (
-                    <Alert className="max-w-2xl mx-auto my-10 border-dashed">
-                      <Info className="h-4 w-4" />
-                      <AlertTitle>What's on your mind?</AlertTitle>
-                      <AlertDescription>
-                        Describe your project, paste meeting notes, or just say hello!
-                        <br />
-                        <strong className="text-primary">Pro Tip:</strong> You can paste content from anywhere in the app using <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono text-xs">Ctrl+V</kbd> to get started.
-                      </AlertDescription>
-                    </Alert>
-                  )}
-                  {currentMessages.map((msg) => (
-                    <div key={msg.id} className="flex flex-col gap-2">
-                        <div className={`flex items-start gap-3 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                            {msg.sender === 'ai' && (
-                                <div className="h-9 w-9 border rounded-full flex items-center justify-center bg-background shrink-0">
-                                    <Logo size="sm" isIconOnly={true} />
-                                </div>
-                            )}
-                            <MessageDisplay
-                              message={msg}
-                              onShowFullText={handleShowFullText}
-                              onAnimationComplete={handleAnimationComplete}
-                              hasAnimated={animatedMessages.has(msg.id)}
-                            />
-                            {msg.sender === 'user' && (
-                                <Avatar className="h-9 w-9 border shrink-0">
-                                    <AvatarImage src={msg.avatar} alt={msg.name || 'User'} data-ai-hint="profile picture" />
-                                    <AvatarFallback>{getInitials(msg.name)}</AvatarFallback>
-                                </Avatar>
-                            )}
-                        </div>
-                        <span className={`text-xs text-muted-foreground ${msg.sender === 'user' ? 'text-right' : 'ml-12'}`}>{msg.name}, {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                    </div>
-                  ))}
-                </div>
-            </ScrollArea>
-            <div className="p-4 bg-transparent border-t space-y-2">
-                {pastedContent && (
-                    <div className="relative rounded-md border bg-muted/50 p-3">
-                      <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                              <ClipboardPaste className="h-5 w-5 text-muted-foreground" />
-                              <div className="font-semibold">Pasted Content</div>
-                              <Badge variant="secondary">{pastedContent.length.toLocaleString()} chars</Badge>
-                          </div>
-                          <div className="flex items-center gap-1">
-                              <Button size="xs" variant="ghost" className="h-7" onClick={handleOpenEditPastedContent}>Edit</Button>
-                              <Button size="xs" variant="ghost" className="h-7" onClick={handleOpenViewPastedContent}>View</Button>
-                              <Button size="xs" variant="ghost" className="h-7 text-destructive hover:text-destructive" onClick={() => setPastedContent('')}>
-                                  <ClearIcon className="mr-1.5 h-3 w-3" />
-                                  Clear
-                              </Button>
-                          </div>
+        <div className="flex-1 flex flex-col min-h-0 bg-transparent">
+          <ScrollArea className="flex-1" ref={scrollAreaRef}>
+              <div className="p-4 space-y-6">
+                {currentMessages.length === 0 && (
+                  <Alert className="max-w-2xl mx-auto my-10 border-dashed">
+                    <Info className="h-4 w-4" />
+                    <AlertTitle>What's on your mind?</AlertTitle>
+                    <AlertDescription>
+                      Describe your project, paste meeting notes, or just say hello!
+                      <br />
+                      <strong className="text-primary">Pro Tip:</strong> You can paste content from anywhere in the app using <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono text-xs">Ctrl+V</kbd> to get started.
+                    </AlertDescription>
+                  </Alert>
+                )}
+                {currentMessages.map((msg) => (
+                  <div key={msg.id} className="flex flex-col gap-2">
+                      <div className={`flex items-start gap-3 ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
+                          {msg.sender === 'ai' && (
+                              <div className="h-9 w-9 border rounded-full flex items-center justify-center bg-background shrink-0">
+                                  <Logo size="sm" isIconOnly={true} />
+                              </div>
+                          )}
+                          <MessageDisplay
+                            message={msg}
+                            onShowFullText={handleShowFullText}
+                            onAnimationComplete={handleAnimationComplete}
+                            hasAnimated={animatedMessages.has(msg.id)}
+                          />
+                          {msg.sender === 'user' && (
+                              <Avatar className="h-9 w-9 border shrink-0">
+                                  <AvatarImage src={msg.avatar} alt={msg.name || 'User'} data-ai-hint="profile picture" />
+                                  <AvatarFallback>{getInitials(msg.name)}</AvatarFallback>
+                              </Avatar>
+                          )}
                       </div>
+                      <span className={`text-xs text-muted-foreground ${msg.sender === 'user' ? 'text-right' : 'ml-12'}`}>{msg.name}, {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                  </div>
+                ))}
+              </div>
+          </ScrollArea>
+          <div className="p-4 bg-transparent border-t space-y-2">
+              {pastedContent && (
+                  <div className="relative rounded-md border bg-muted/50 p-3">
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                            <ClipboardPaste className="h-5 w-5 text-muted-foreground" />
+                            <div className="font-semibold">Pasted Content</div>
+                            <Badge variant="secondary">{pastedContent.length.toLocaleString()} chars</Badge>
+                        </div>
+                        <div className="flex items-center gap-1">
+                            <Button size="xs" variant="ghost" className="h-7" onClick={handleOpenEditPastedContent}>Edit</Button>
+                            <Button size="xs" variant="ghost" className="h-7" onClick={handleOpenViewPastedContent}>View</Button>
+                            <Button size="xs" variant="ghost" className="h-7 text-destructive hover:text-destructive" onClick={() => setPastedContent('')}>
+                                <ClearIcon className="mr-1.5 h-3 w-3" />
+                                Clear
+                            </Button>
+                        </div>
                     </div>
-                  )}
-                <div className="flex w-full items-center gap-2">
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
-                          <CurrentStyleIcon className="h-5 w-5" />
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-1">
-                         <div className="grid grid-cols-2 gap-1">
-                           {styleOptions.map(opt => (
-                              <Button
-                                  key={opt.id}
-                                  variant={generationStyle === opt.id ? "secondary" : "ghost"}
-                                  size="sm"
-                                  onClick={() => setGenerationStyle(opt.id)}
-                                  className="justify-start"
-                              >
-                                  <opt.icon className="mr-2 h-4 w-4"/>
-                                  {opt.label}
-                              </Button>
-                           ))}
-                         </div>
-                      </PopoverContent>
-                    </Popover>
-                    <div className="animated-gradient-border-wrapper flex-1">
-                        <Input
-                            type="text"
-                            placeholder="Type your message or task..."
-                            value={inputValue}
-                            onChange={(e) => setInputValue(e.target.value)}
-                            onKeyPress={(e) => e.key === 'Enter' && !isSendingMessage && handleSendMessage()}
-                             onPaste={(e) => {
-                              const paste = e.clipboardData.getData('text');
-                              if (paste.length > 200) { // Heuristic for large content
-                                setPastedContent(prev => prev ? `${prev}\n\n${paste}` : paste);
-                                toast({ title: "Content Attached", description: "Large text has been attached. You can add instructions below."});
-                                e.preventDefault();
-                              }
-                            }}
-                            className="w-full"
-                            disabled={isSendingMessage || (!activeSessionId && !inputValue && !pastedContent) || isProcessingAiAction}
-                        />
-                    </div>
-                    <Button onClick={handleSendMessage} disabled={isSendingMessage || (!inputValue.trim() && !pastedContent.trim()) || isProcessingAiAction} className="bg-primary text-primary-foreground hover:bg-primary/90"><Send className="h-5 w-5 mr-0 sm:mr-2" /><span className="hidden sm:inline">Send</span></Button>
-                </div>
-            </div>
-          </div>
-          
-          {/* Suggestions Panel */}
-          <div className={cn(
-              "flex flex-col bg-card/80 backdrop-blur-sm border-l border-border transition-all duration-300 ease-in-out",
-              isSuggestionsPanelOpen ? "w-full max-w-sm md:max-w-md lg:max-w-lg" : "w-0"
-          )}>
-              <div className={cn("flex flex-col h-full", !isSuggestionsPanelOpen && "opacity-0 invisible")}>
-                  <div className="p-4 border-b flex-wrap flex sm:flex-nowrap items-center justify-between gap-2">
-                    <div className="flex items-center space-x-2">
-                        <Checkbox
-                            id="select-all-suggestions"
-                            checked={areAllUnaddedSuggestionsSelected}
-                            onCheckedChange={(checked) => handleSelectAllSuggestions(Boolean(checked))}
-                            disabled={unaddedTasksInPanel === 0 || isProcessingAiAction}
-                        />
-                        <Label htmlFor="select-all-suggestions" className="text-sm font-medium">
-                            {areAllUnaddedSuggestionsSelected ? "Deselect" : "Select"} All ({unaddedTasksInPanel})
-                        </Label>
-                    </div>
-                     <div className="flex items-center gap-1 text-xs">
-                        {selectedTaskIds.size > 0 ? (
-                           <>
-                             <Button onClick={handleOpenAssignDialog} size="sm" variant="outline" disabled={isProcessingAiAction || isLoadingPeople}>
-                               <UserPlus size={14} className="mr-1"/> Assign
-                             </Button>
-                             <DropdownMenu>
-                               <DropdownMenuTrigger asChild>
-                                 <Button variant="outline" size="sm" disabled={isProcessingAiAction} className="h-8">
-                                   <FileDown className="mr-2 h-4 w-4" /> Export
-                                 </Button>
-                               </DropdownMenuTrigger>
-                               <DropdownMenuContent>
-                                 <DropdownMenuItem onSelect={() => handleExport('md')}>Markdown (.md)</DropdownMenuItem>
-                                 <DropdownMenuItem onSelect={() => handleExport('csv')}>CSV (.csv)</DropdownMenuItem>
-                                 <DropdownMenuItem onSelect={() => handleExport('pdf')}>PDF (.pdf)</DropdownMenuItem>
-                               </DropdownMenuContent>
-                             </DropdownMenu>
-                           </>
-                        ) : (
-                          <>
-                            <DetailLevelButton level="light" label="Light" />
-                            <DetailLevelButton level="medium" label="Medium"/>
-                            <DetailLevelButton level="detailed" label="Detailed" />
-                          </>
-                        )}
-                     </div>
-                </div>
-                <ScrollArea className="flex-1 p-4 pt-0">
-                  {suggestedTasksPanel.length > 0 ? (
-                    <div className="space-y-2">
-                      {suggestedTasksPanel.map(task => (
-                           <div key={task.id} className="text-left">
-                             <Card className="shadow-lg border text-left max-w-full">
-                              <CardHeader className="p-3 border-b">
-                                  <div className="flex items-center justify-between">
-                                      <CardTitle className="flex items-center text-md gap-2">
-                                          <UserIcon className="h-5 w-5 text-muted-foreground" />
-                                          <span className="truncate">{task.title}</span>
-                                      </CardTitle>
-                                      <QuickShare
-                                          task={task}
-                                          onShare={(destination, taskToShare) => toast({ title: `Sharing task "${taskToShare.title}" to ${destination}...`})}
-                                      />
-                                  </div>
-                              </CardHeader>
-                              <CardContent className="p-3 text-sm">
-                                {task.subtasks && task.subtasks.length > 0 ? (
-                                    task.subtasks.map(subtask => (
-                                        <TaskDisplayItem
-                                            key={subtask.id}
-                                            task={subtask}
-                                            onDismissSuggestion={dismissSuggestion}
-                                            onBreakDown={handleBreakDownTask}
-                                            onSimplify={handleSimplifyTask}
-                                            onViewDetails={handleViewDetails}
-                                            isProcessing={isProcessingAiAction}
-                                            level={1}
-                                            isSelected={selectedTaskIds.has(subtask.id)}
-                                            isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
-                                            onToggleSelection={handleToggleSelection}
-                                            getCheckboxState={getCheckboxState}
-                                            currentSelectedIds={selectedTaskIds}
-                                        />
-                                    ))
-                                ) : (
-                                    <p className="text-muted-foreground text-xs px-4 py-2">No specific action items found for this topic.</p>
-                                )}
-                              </CardContent>
-                            </Card>
-                           </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
-                      <Sparkles size={40} className="mb-3 opacity-50" /><p className="text-sm">No active AI suggestions.</p><p className="text-xs">Tasks suggested by AI will appear here.</p>
-                    </div>
-                  )}
-                </ScrollArea>
-            </div>
+                  </div>
+                )}
+              <div className="flex w-full items-center gap-2">
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
+                        <CurrentStyleIcon className="h-5 w-5" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-1">
+                       <div className="grid grid-cols-2 gap-1">
+                         {styleOptions.map(opt => (
+                            <Button
+                                key={opt.id}
+                                variant={generationStyle === opt.id ? "secondary" : "ghost"}
+                                size="sm"
+                                onClick={() => setGenerationStyle(opt.id)}
+                                className="justify-start"
+                            >
+                                <opt.icon className="mr-2 h-4 w-4"/>
+                                {opt.label}
+                            </Button>
+                         ))}
+                       </div>
+                    </PopoverContent>
+                  </Popover>
+                  <div className="animated-gradient-border-wrapper flex-1">
+                      <Input
+                          type="text"
+                          placeholder="Type your message or task..."
+                          value={inputValue}
+                          onChange={(e) => setInputValue(e.target.value)}
+                          onKeyPress={(e) => e.key === 'Enter' && !isSendingMessage && handleSendMessage()}
+                           onPaste={(e) => {
+                            const paste = e.clipboardData.getData('text');
+                            if (paste.length > 200) { // Heuristic for large content
+                              setPastedContent(prev => prev ? `${prev}\n\n${paste}` : paste);
+                              toast({ title: "Content Attached", description: "Large text has been attached. You can add instructions below."});
+                              e.preventDefault();
+                            }
+                          }}
+                          className="w-full"
+                          disabled={isSendingMessage || (!activeSessionId && !inputValue && !pastedContent) || isProcessingAiAction}
+                      />
+                  </div>
+                  <Button onClick={handleSendMessage} disabled={isSendingMessage || (!inputValue.trim() && !pastedContent.trim()) || isProcessingAiAction} className="bg-primary text-primary-foreground hover:bg-primary/90"><Send className="h-5 w-5 mr-0 sm:mr-2" /><span className="hidden sm:inline">Send</span></Button>
+              </div>
           </div>
         </div>
       </div>
+        
+      {/* Suggestions Panel Overlay */}
+      <div className={cn(
+          "fixed top-0 right-0 h-full flex flex-col bg-card/80 backdrop-blur-sm border-l border-border transition-transform duration-300 ease-in-out z-40 w-full max-w-sm md:max-w-md lg:max-w-lg",
+          isSuggestionsPanelOpen ? "translate-x-0" : "translate-x-full"
+      )}>
+        <div className="flex flex-col h-full">
+          <div className="p-4 border-b flex-wrap flex sm:flex-nowrap items-center justify-between gap-2">
+            <div className="flex items-center space-x-2">
+                <Checkbox
+                    id="select-all-suggestions"
+                    checked={areAllUnaddedSuggestionsSelected}
+                    onCheckedChange={(checked) => handleSelectAllSuggestions(Boolean(checked))}
+                    disabled={unaddedTasksInPanel === 0 || isProcessingAiAction}
+                />
+                <Label htmlFor="select-all-suggestions" className="text-sm font-medium">
+                    {areAllUnaddedSuggestionsSelected ? "Deselect" : "Select"} All ({unaddedTasksInPanel})
+                </Label>
+            </div>
+             <div className="flex items-center gap-1 text-xs">
+                {selectedTaskIds.size > 0 ? (
+                   <>
+                     <Button onClick={handleOpenAssignDialog} size="sm" variant="outline" disabled={isProcessingAiAction || isLoadingPeople}>
+                       <UserPlus size={14} className="mr-1"/> Assign
+                     </Button>
+                     <DropdownMenu>
+                       <DropdownMenuTrigger asChild>
+                         <Button variant="outline" size="sm" disabled={isProcessingAiAction} className="h-8">
+                           <FileDown className="mr-2 h-4 w-4" /> Export
+                         </Button>
+                       </DropdownMenuTrigger>
+                       <DropdownMenuContent>
+                         <DropdownMenuItem onSelect={() => handleExport('md')}>Markdown (.md)</DropdownMenuItem>
+                         <DropdownMenuItem onSelect={() => handleExport('csv')}>CSV (.csv)</DropdownMenuItem>
+                         <DropdownMenuItem onSelect={() => handleExport('pdf')}>PDF (.pdf)</DropdownMenuItem>
+                       </DropdownMenuContent>
+                     </DropdownMenu>
+                   </>
+                ) : (
+                  <>
+                    <DetailLevelButton level="light" label="Light" />
+                    <DetailLevelButton level="medium" label="Medium"/>
+                    <DetailLevelButton level="detailed" label="Detailed" />
+                  </>
+                )}
+             </div>
+          </div>
+          <ScrollArea className="flex-1 p-4 pt-0">
+            {suggestedTasksPanel.length > 0 ? (
+              <div className="space-y-2">
+                {suggestedTasksPanel.map(task => (
+                     <div key={task.id} className="text-left">
+                       <Card className="shadow-lg border text-left max-w-full">
+                        <CardHeader className="p-3 border-b">
+                            <div className="flex items-center justify-between">
+                                <CardTitle className="flex items-center text-md gap-2">
+                                    <UserIcon className="h-5 w-5 text-muted-foreground" />
+                                    <span className="truncate">{task.title}</span>
+                                </CardTitle>
+                                <QuickShare
+                                    task={task}
+                                    onShare={(destination, taskToShare) => toast({ title: `Sharing task "${taskToShare.title}" to ${destination}...`})}
+                                />
+                            </div>
+                        </CardHeader>
+                        <CardContent className="p-3 text-sm">
+                          {task.subtasks && task.subtasks.length > 0 ? (
+                              task.subtasks.map(subtask => (
+                                  <TaskDisplayItem
+                                      key={subtask.id}
+                                      task={subtask}
+                                      onDismissSuggestion={dismissSuggestion}
+                                      onBreakDown={handleBreakDownTask}
+                                      onSimplify={handleSimplifyTask}
+                                      onViewDetails={handleViewDetails}
+                                      isProcessing={isProcessingAiAction}
+                                      level={1}
+                                      isSelected={selectedTaskIds.has(subtask.id)}
+                                      isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
+                                      onToggleSelection={handleToggleSelection}
+                                      getCheckboxState={getCheckboxState}
+                                      currentSelectedIds={selectedTaskIds}
+                                  />
+                              ))
+                          ) : (
+                              <p className="text-muted-foreground text-xs px-4 py-2">No specific action items found for this topic.</p>
+                          )}
+                        </CardContent>
+                      </Card>
+                     </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
+                <Sparkles size={40} className="mb-3 opacity-50" /><p className="text-sm">No active AI suggestions.</p><p className="text-xs">Tasks suggested by AI will appear here.</p>
+              </div>
+            )}
+          </ScrollArea>
+        </div>
+      </div>
+
       <TaskDetailDialog
         isOpen={isTaskDetailDialogVisible}
         onClose={() => setIsTaskDetailDialogVisible(false)}
