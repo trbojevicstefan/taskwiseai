@@ -1,3 +1,4 @@
+
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -1269,7 +1270,7 @@ export default function ChatPageContent() {
         <div className="p-4 border-b border-border flex-shrink-0">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
               <div className="flex items-center gap-2 flex-grow min-w-0">
-                  <SidebarTrigger className="hidden md:flex" />
+                  <SidebarTrigger />
                   <MessageSquareIcon className="mr-0 h-6 w-6 text-primary flex-shrink-0" />
                   {isEditingTitle && activeSessionId ? (
                       <Input
@@ -1323,7 +1324,6 @@ export default function ChatPageContent() {
                   )}
               </div>
               <div className="flex items-center gap-2 flex-wrap flex-shrink-0">
-                  <HeaderNav />
                   <Button onClick={handleNewChat} variant="outline" size="sm" disabled={isSendingMessage || isProcessingAiAction}>
                       <PlusCircle className="mr-2 h-4 w-4"/> New Chat
                   </Button>
@@ -1336,6 +1336,7 @@ export default function ChatPageContent() {
                       </span>
                     )}
                   </Button>
+                  <HeaderNav />
               </div>
           </div>
         </div>
