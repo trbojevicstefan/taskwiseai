@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, ListChecks, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2 } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, ListChecks, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2, ListFilter } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -1385,58 +1385,65 @@ export default function ChatPageContent() {
   const CurrentStyleIcon = styleOptions.find(opt => opt.id === generationStyle)?.icon || Sparkles;
   
   const headerTitle = (
-    <div className="flex items-center gap-2 flex-grow min-w-0">
-        {isEditingTitle && activeSessionId ? (
-            <Input
-                type="text"
-                value={editableTitle}
-                onChange={(e) => setEditableTitle(e.target.value)}
-                onBlur={handleSaveSessionTitle}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') { e.preventDefault(); handleSaveSessionTitle(); }
-                  if (e.key === 'Escape') handleCancelEditTitle();
-                }}
-                className="text-xl font-semibold font-headline h-9 flex-grow"
-                autoFocus
-            />
-        ) : (
-            <h2
-                className="text-xl font-semibold font-headline truncate cursor-pointer hover:text-primary/80 flex-grow"
-                onClick={activeSessionId ? handleEditTitleClick : undefined}
-                title={currentSessionTitle}
-            >
-                {truncateTitle(currentSessionTitle, 40)}
-            </h2>
-        )}
-        {!isEditingTitle && activeSessionId && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
-                    <MoreVertical size={16} />
-                  </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuItem onSelect={handleEditTitleClick}>
-                    <Edit3 size={14} className="mr-2"/> Rename
-                </DropdownMenuItem>
-                <DropdownMenuSub>
-                    <DropdownMenuSubTrigger>
-                        <FolderIcon size={14} className="mr-2"/> Move to...
-                    </DropdownMenuSubTrigger>
-                    <DropdownMenuPortal>
-                        <DropdownMenuSubContent>
-                            {renderFolderMenuItems(folderStructure)}
-                            {folders.length > 0 && <DropdownMenuSeparator />}
-                            <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}>
-                                <FolderOpen className="mr-2 h-4 w-4" /> Move to Root
-                            </DropdownMenuItem>
-                        </DropdownMenuSubContent>
-                    </DropdownMenuPortal>
-                </DropdownMenuSub>
-              </DropdownMenuContent>
-            </DropdownMenu>
-        )}
-    </div>
+      <div className="flex items-center gap-2 flex-grow min-w-0">
+          <div className="flex-grow min-w-0 flex items-center gap-2 sm:gap-4">
+              <div className="md:hidden">
+                {/* This space is intentionally left blank on mobile where sidebar trigger is the only thing on the left */}
+              </div>
+              <div className="flex items-center gap-2 min-w-0">
+                  {isEditingTitle && activeSessionId ? (
+                      <Input
+                          type="text"
+                          value={editableTitle}
+                          onChange={(e) => setEditableTitle(e.target.value)}
+                          onBlur={handleSaveSessionTitle}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') { e.preventDefault(); handleSaveSessionTitle(); }
+                            if (e.key === 'Escape') handleCancelEditTitle();
+                          }}
+                          className="text-lg sm:text-xl font-semibold font-headline h-9 flex-grow"
+                          autoFocus
+                      />
+                  ) : (
+                      <h2
+                          className="text-lg sm:text-xl font-semibold font-headline truncate cursor-pointer hover:text-primary/80 flex-grow"
+                          onClick={activeSessionId ? handleEditTitleClick : undefined}
+                          title={currentSessionTitle}
+                      >
+                          {truncateTitle(currentSessionTitle, isTabletOrMobile ? 20 : 40)}
+                      </h2>
+                  )}
+                  {!isEditingTitle && activeSessionId && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
+                              <MoreVertical size={16} />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                          <DropdownMenuItem onSelect={handleEditTitleClick}>
+                              <Edit3 size={14} className="mr-2"/> Rename
+                          </DropdownMenuItem>
+                          <DropdownMenuSub>
+                              <DropdownMenuSubTrigger>
+                                  <FolderIcon size={14} className="mr-2"/> Move to...
+                              </DropdownMenuSubTrigger>
+                              <DropdownMenuPortal>
+                                  <DropdownMenuSubContent>
+                                      {renderFolderMenuItems(folderStructure)}
+                                      {folders.length > 0 && <DropdownMenuSeparator />}
+                                      <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}>
+                                          <FolderOpen className="mr-2 h-4 w-4" /> Move to Root
+                                      </DropdownMenuItem>
+                                  </DropdownMenuSubContent>
+                              </DropdownMenuPortal>
+                          </DropdownMenuSub>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                  )}
+              </div>
+          </div>
+      </div>
   );
 
   const suggestionsPanelContent = (
@@ -1571,18 +1578,20 @@ export default function ChatPageContent() {
     <>
       <div className="flex flex-col h-full">
         <DashboardHeader pageIcon={MessageSquareIcon} pageTitle={headerTitle}>
-            <Button onClick={handleNewChat} variant="outline" size="icon" disabled={isSendingMessage || isProcessingAiAction} className="gem-button bg-background">
-                <PlusCircle className="h-4 w-4"/>
-                <span className="sr-only">New Chat</span>
-            </Button>
-            {suggestedTasksPanel.length > 0 && (
-                <Button onClick={() => setIsSuggestionsPanelOpen(prev => !prev)} variant="outline" size="sm" className="gem-button bg-background">
-                <ListChecks className="mr-2 h-4 w-4"/>
-                <span className="ml-2 bg-accent text-accent-foreground text-xs font-bold px-2 py-0.5 rounded-full">
-                    {unaddedTasksInPanel}
-                </span>
-                </Button>
-            )}
+            <div className="flex items-center gap-2">
+              <Button onClick={handleNewChat} variant="outline" size="icon" disabled={isSendingMessage || isProcessingAiAction} className="gem-button bg-background">
+                  <PlusCircle className="h-4 w-4"/>
+                  <span className="sr-only">New Chat</span>
+              </Button>
+              {suggestedTasksPanel.length > 0 && (
+                  <Button onClick={() => setIsSuggestionsPanelOpen(prev => !prev)} variant="outline" size="sm" className="gem-button bg-background">
+                  <ListChecks className="mr-2 h-4 w-4"/>
+                  <span className="bg-accent text-accent-foreground text-xs font-bold px-2 py-0.5 rounded-full">
+                      {unaddedTasksInPanel}
+                  </span>
+                  </Button>
+              )}
+            </div>
         </DashboardHeader>
 
         <div className="flex-1 flex min-h-0">
