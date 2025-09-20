@@ -1,4 +1,3 @@
-
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -1473,7 +1472,7 @@ export default function ChatPageContent() {
             <div className={cn("p-2 space-y-2 rounded-lg", isSelectionDragging && 'select-none')}>
               {filteredSuggestions.length > 0 ? (
                   filteredSuggestions.map(task => (
-                      <Card key={task.id} className="shadow-lg border text-left w-full rounded-xl bg-background/50 overflow-hidden">
+                      <Card key={task.id} className="w-full overflow-hidden shadow-lg border text-left rounded-xl bg-background/50">
                           <CardHeader 
                             className="p-3 border-b flex flex-row items-center justify-between cursor-pointer"
                           >

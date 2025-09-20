@@ -10,39 +10,21 @@ interface DragSelectSliderProps {
 }
 
 const SliderHandleIcon = () => (
-    <svg width="32" height="48" viewBox="0 0 32 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="cursor-ns-resize">
-      <defs>
-        <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
-          <feMerge>
-            <feMergeNode in="coloredBlur"/>
-            <feMergeNode in="SourceGraphic"/>
-          </feMerge>
-        </filter>
-      </defs>
-      <path d="M16 4C18.2091 4 20 5.79086 20 8V40C20 42.2091 18.2091 44 16 44C13.7909 44 12 42.2091 12 40V8C12 5.79086 13.7909 4 16 4Z" fill="url(#paint0_linear_81_2)"/>
-      <path d="M16 4C18.2091 4 20 5.79086 20 8V40C20 42.2091 18.2091 44 16 44C13.7909 44 12 42.2091 12 40V8C12 5.79086 13.7909 4 16 4Z" stroke="white" strokeOpacity="0.2" strokeWidth="1"/>
-      <g filter="url(#glow)" fill="hsl(var(--chart-2))">
-         <circle cx="8" cy="18" r="2"/>
-         <circle cx="24" cy="18" r="2"/>
-         <circle cx="8" cy="30" r="2"/>
-         <circle cx="24" cy="30" r="2"/>
-      </g>
-      <defs>
-        <linearGradient id="paint0_linear_81_2" x1="16" y1="4" x2="16" y2="44" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#4A4A4A"/>
-          <stop offset="1" stopColor="#2C2C2C"/>
-        </linearGradient>
-      </defs>
+    <svg width="24" height="48" viewBox="0 0 24 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="cursor-ns-resize drop-shadow-lg">
+        <path d="M2 10C2 8.89543 2.89543 8 4 8H20C21.1046 8 22 8.89543 22 10V38C22 39.1046 21.1046 40 20 40H4C2.89543 40 2 39.1046 2 38V10Z" fill="#2D3748"/>
+        <path d="M1 12C1 10.3431 2.34315 9 4 9H20C21.6569 9 23 10.3431 23 12V20H1V12Z" fill="#4A5568"/>
+        <rect x="4" y="23" width="16" height="2" rx="1" fill="#718096"/>
+        <path d="M2 10C2 8.89543 2.89543 8 4 8H20C21.1046 8 22 8.89543 22 10V11H2V10Z" fill="white" fillOpacity="0.1"/>
     </svg>
 );
 
 
 export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionChange, onDragStart, onDragEnd }) => {
     const [isDragging, setIsDragging] = useState(false);
-    const [handlePosition, setHandlePosition] = useState(0);
+    const [handlePosition, setHandlePosition] = useState(24); // Start centered on the handle
     const [dragStartPosition, setDragStartPosition] = useState(0);
     const sliderRef = useRef<HTMLDivElement>(null);
+    const scrollIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
     const handleMouseDown = useCallback((e: React.MouseEvent) => {
         if (!sliderRef.current) return;
@@ -51,18 +33,26 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
         const startY = e.clientY - sliderRef.current.getBoundingClientRect().top;
         setHandlePosition(startY);
         setDragStartPosition(startY);
-        onSelectionChange(new Set()); // Clear selection on new drag
+        onSelectionChange(new Set()); 
     }, [onSelectionChange, onDragStart]);
 
+    const stopScrolling = () => {
+      if (scrollIntervalRef.current) {
+        clearInterval(scrollIntervalRef.current);
+        scrollIntervalRef.current = null;
+      }
+    };
+    
     const handleMouseMove = useCallback((e: React.MouseEvent | MouseEvent) => {
         if (!isDragging || !sliderRef.current) return;
-        const newY = e.clientY - sliderRef.current.getBoundingClientRect().top;
+
+        const sliderRect = sliderRef.current.getBoundingClientRect();
+        const newY = e.clientY - sliderRect.top;
         setHandlePosition(newY);
 
         const scrollContainer = document.getElementById('suggestion-scroll-area')?.querySelector('div:first-child') as HTMLElement;
         if (!scrollContainer) return;
         
-        const sliderRect = sliderRef.current.getBoundingClientRect();
         const start = Math.min(dragStartPosition, newY) + sliderRect.top;
         const end = Math.max(dragStartPosition, newY) + sliderRect.top;
         
@@ -81,20 +71,36 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
         
         onSelectionChange(newSelectedIds);
 
+        // Auto-scroll logic
+        const containerRect = scrollContainer.getBoundingClientRect();
+        const scrollThreshold = 60; // pixels from edge to start scrolling
+        stopScrolling();
+
+        if (e.clientY < containerRect.top + scrollThreshold) {
+            scrollIntervalRef.current = setInterval(() => {
+                scrollContainer.scrollTop -= 15;
+            }, 20);
+        } else if (e.clientY > containerRect.bottom - scrollThreshold) {
+            scrollIntervalRef.current = setInterval(() => {
+                scrollContainer.scrollTop += 15;
+            }, 20);
+        }
+
+
     }, [isDragging, dragStartPosition, onSelectionChange]);
 
     const handleMouseUp = useCallback((e: React.MouseEvent | MouseEvent) => {
         if (isDragging) {
             setIsDragging(false);
             onDragEnd(e);
+            stopScrolling();
         }
     }, [isDragging, onDragEnd]);
 
     useEffect(() => {
         const handleMouseUpGlobal = (e: MouseEvent) => {
             if (isDragging) {
-                onDragEnd(e as any);
-                setIsDragging(false);
+                handleMouseUp(e as any);
             }
         };
 
@@ -106,11 +112,13 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
 
         window.addEventListener('mousemove', handleMouseMoveGlobal);
         window.addEventListener('mouseup', handleMouseUpGlobal);
+        
         return () => {
             window.removeEventListener('mousemove', handleMouseMoveGlobal);
             window.removeEventListener('mouseup', handleMouseUpGlobal);
+            stopScrolling();
         };
-    }, [isDragging, handleMouseMove, onDragEnd]);
+    }, [isDragging, handleMouseMove, handleMouseUp]);
     
     const trailTop = Math.min(dragStartPosition, handlePosition);
     const trailHeight = Math.abs(handlePosition - dragStartPosition);
@@ -121,8 +129,13 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
             className="w-8 flex-shrink-0 relative cursor-ns-resize"
             onMouseDown={handleMouseDown}
         >
-             {/* Slider Track */}
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-1 h-full bg-border/20 rounded-full" />
+            {/* Slider Track with Ticks */}
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[2px] h-full bg-border/20 rounded-full" />
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full flex flex-col justify-between py-6">
+                {Array.from({ length: 20 }).map((_, i) => (
+                  <div key={i} className="w-full h-px bg-border/30" />
+                ))}
+            </div>
             
             {/* Trail */}
             {isDragging && (
@@ -131,18 +144,17 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
                     style={{ 
                         top: `${trailTop}px`, 
                         height: `${trailHeight}px`,
-                        background: 'radial-gradient(circle at top, hsl(var(--chart-2)), hsl(var(--chart-3)/0.8), hsl(var(--chart-4)/0.7))',
-                        boxShadow: '0 0 8px hsl(var(--chart-2)/0.6)'
+                        background: 'radial-gradient(circle at top, hsl(var(--chart-2)/0.9), hsl(var(--chart-3)/0.7), hsl(var(--chart-4)/0.6))',
+                        boxShadow: '0 0 12px hsl(var(--chart-2)/0.7)'
                     }}
                 />
             )}
             {/* Handle */}
              <div 
-                className="absolute left-1/2 -translate-x-1/2 h-12 w-8 flex items-center justify-center handle"
+                className="absolute left-1/2 -translate-x-1/2 h-12 w-6 flex items-center justify-center handle transition-opacity duration-200"
                 style={{ 
-                    transform: `translateY(${handlePosition - 24}px)`,
-                    opacity: isDragging ? 1 : 0,
-                    transition: 'opacity 0.2s ease-in-out'
+                    top: `calc(${handlePosition}px - 24px)`,
+                    opacity: isDragging ? 1 : 0.8,
                 }}
             >
                 <SliderHandleIcon />
