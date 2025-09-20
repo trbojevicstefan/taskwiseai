@@ -1471,7 +1471,9 @@ export default function ChatPageContent() {
             onDragEnd={(e) => {
               setIsSelectionDragging(false);
               if (selectedTaskIds.size > 0) {
-                setRadialMenuState({ open: true, x: e.clientX, y: e.clientY });
+                const clientX = (e as MouseEvent).clientX ?? (e as TouchEvent).touches[0]?.clientX;
+                const clientY = (e as MouseEvent).clientY ?? (e as TouchEvent).touches[0]?.clientY;
+                setRadialMenuState({ open: true, x: clientX, y: clientY });
               }
             }}
           />
@@ -1569,13 +1571,14 @@ export default function ChatPageContent() {
     <>
       <div className="flex flex-col h-full">
         <DashboardHeader pageIcon={MessageSquareIcon} pageTitle={headerTitle}>
-            <Button onClick={handleNewChat} variant="outline" size="sm" disabled={isSendingMessage || isProcessingAiAction} className="gem-button bg-background">
-                <PlusCircle className="mr-2 h-4 w-4"/> New Chat
+            <Button onClick={handleNewChat} variant="outline" size="icon" disabled={isSendingMessage || isProcessingAiAction} className="gem-button bg-background">
+                <PlusCircle className="h-4 w-4"/>
+                <span className="sr-only">New Chat</span>
             </Button>
             {suggestedTasksPanel.length > 0 && (
                 <Button onClick={() => setIsSuggestionsPanelOpen(prev => !prev)} variant="outline" size="sm" className="gem-button bg-background">
                 <LayoutPanelLeft className="mr-2 h-4 w-4"/>
-                Suggestions
+                Tasks
                 <span className="ml-2 bg-accent text-accent-foreground text-xs font-bold px-2 py-0.5 rounded-full">
                     {unaddedTasksInPanel}
                 </span>
@@ -1767,6 +1770,8 @@ export default function ChatPageContent() {
           onSetDueDate={handleOpenDueDateDialog}
           onDelete={handleDeleteSelected}
           onExport={handleExport}
+          onBreakDown={() => { /* Implement */ }}
+          onSimplify={() => { /* Implement */ }}
       />
       <AlertDialog open={!!taskToDelete} onOpenChange={(open) => !open && setTaskToDelete(null)}>
           <AlertDialogContent>
