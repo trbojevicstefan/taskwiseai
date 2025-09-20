@@ -1,12 +1,11 @@
-
 // src/components/dashboard/chat/DragSelectSlider.tsx
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 import { GripVertical } from 'lucide-react';
 
 interface DragSelectSliderProps {
     onSelectionChange: (selectedIds: Set<string>) => void;
-    onDragEnd: (event: React.MouseEvent | React.TouchEvent) => void;
+    onDragEnd: (event: React.MouseEvent | React.TouchEvent | MouseEvent) => void;
 }
 
 export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionChange, onDragEnd }) => {
@@ -25,7 +24,7 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
         onSelectionChange(new Set()); // Clear selection on new drag
     }, [onSelectionChange]);
 
-    const handleMouseMove = useCallback((e: React.MouseEvent) => {
+    const handleMouseMove = useCallback((e: React.MouseEvent | MouseEvent) => {
         if (!isDragging || !sliderRef.current) return;
         const newY = e.clientY - sliderRef.current.getBoundingClientRect().top;
         setHandlePosition(newY);
@@ -54,7 +53,7 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
 
     }, [isDragging, dragStartPosition, onSelectionChange]);
 
-    const handleMouseUp = useCallback((e: React.MouseEvent) => {
+    const handleMouseUp = useCallback((e: React.MouseEvent | MouseEvent) => {
         if (isDragging) {
             setIsDragging(false);
             onDragEnd(e);
@@ -110,4 +109,3 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
         </div>
     );
 };
-
