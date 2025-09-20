@@ -16,12 +16,12 @@ export default function DashboardHeader({ pageIcon: Icon, pageTitle, children }:
       <div className="flex flex-row justify-between items-center gap-3">
         <div className="flex items-center gap-2 flex-grow min-w-0">
           <SidebarTrigger />
-          <Icon className="mr-0 h-6 w-6 text-primary flex-shrink-0 hidden sm:block" />
-          <div className="flex-grow min-w-0">
-            {pageTitle}
+          <div className="flex-grow min-w-0 flex items-center gap-2">
+             <Icon className="mr-0 h-6 w-6 text-primary flex-shrink-0 hidden sm:block" />
+             <div className="flex-grow min-w-0">{pageTitle}</div>
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-wrap flex-shrink-0 self-center">
+        <div className="flex items-center gap-2 flex-shrink-0 self-center">
           {children}
           <HeaderNav />
         </div>

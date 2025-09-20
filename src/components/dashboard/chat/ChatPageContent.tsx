@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, LayoutPanelLeft, ListFilter, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2, ListChecks as ListChecksIcon } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, ListChecks, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -1577,7 +1577,7 @@ export default function ChatPageContent() {
             </Button>
             {suggestedTasksPanel.length > 0 && (
                 <Button onClick={() => setIsSuggestionsPanelOpen(prev => !prev)} variant="outline" size="sm" className="gem-button bg-background">
-                <ListChecksIcon className="mr-2 h-4 w-4"/>
+                <ListChecks className="mr-2 h-4 w-4"/>
                 <span className="ml-2 bg-accent text-accent-foreground text-xs font-bold px-2 py-0.5 rounded-full">
                     {unaddedTasksInPanel}
                 </span>
@@ -1698,7 +1698,7 @@ export default function ChatPageContent() {
               <Sheet open={isSuggestionsPanelOpen} onOpenChange={setIsSuggestionsPanelOpen}>
                   <SheetContent side="right" className="w-[88vw] max-w-md p-0">
                       <SheetHeader className="sr-only">
-                         <SheetTitle>AI Suggestions</SheetTitle>
+                         <SheetTitle>AI Tasks</SheetTitle>
                          <SheetDescription>A list of tasks and items suggested by the AI based on the conversation.</SheetDescription>
                       </SheetHeader>
                       {suggestionsPanelContent}
@@ -1768,9 +1768,17 @@ export default function ChatPageContent() {
           onAssign={handleOpenAssignDialog}
           onSetDueDate={handleOpenDueDateDialog}
           onDelete={handleDeleteSelected}
-          onExport={handleExport}
-          onBreakDown={() => { /* Implement */ }}
-          onSimplify={() => { /* Implement */ }}
+          onExport={() => handleExport('md')}
+          onBreakDown={() => {
+            const tasksToProcess = Array.from(selectedTaskIds).map(id => findTaskById(suggestedTasksPanel, id)).filter(Boolean) as ExtractedTaskSchema[];
+            tasksToProcess.forEach(handleBreakDownTask);
+            setRadialMenuState({ open: false, x: 0, y: 0 });
+          }}
+          onSimplify={() => {
+            const tasksToProcess = Array.from(selectedTaskIds).map(id => findTaskById(suggestedTasksPanel, id)).filter(Boolean) as ExtractedTaskSchema[];
+            tasksToProcess.forEach(handleSimplifyTask);
+            setRadialMenuState({ open: false, x: 0, y: 0 });
+          }}
       />
       <AlertDialog open={!!taskToDelete} onOpenChange={(open) => !open && setTaskToDelete(null)}>
           <AlertDialogContent>
