@@ -194,7 +194,7 @@ const TaskDisplayItem: React.FC<{
               onBreakDown={onBreakDown}
               onSimplify={onSimplify}
               onViewDetails={onViewDetails}
-              isProcessing={isProcessing}
+              isProcessing={isProcessingAiAction}
               level={level + 1}
               isSelected={currentSelectedIds.has(subtask.id)}
               isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
@@ -459,7 +459,7 @@ export default function ChatPageContent() {
     const shouldShow = currentActiveSession?.suggestedTasks?.length > 0;
     if (shouldShow && !isTabletOrMobile) {
         setIsSuggestionsPanelOpen(true);
-    } else {
+    } else if (isTabletOrMobile) {
         setIsSuggestionsPanelOpen(false);
     }
   }, [activeSessionId, getActiveSession, isTabletOrMobile]);
@@ -1418,7 +1418,7 @@ export default function ChatPageContent() {
             {filteredSuggestions.length > 0 ? (
             <div className="space-y-2 p-2">
                 {filteredSuggestions.map(task => (
-                    <Card key={task.id} className="shadow-lg border text-left max-w-full rounded-xl bg-background/50 overflow-hidden">
+                    <Card key={task.id} className="shadow-lg border text-left w-full rounded-xl bg-background/50 overflow-hidden">
                         <CardHeader 
                           className="p-3 border-b flex flex-row items-center justify-between cursor-pointer"
                           onClick={() => toggleSectionExpansion(task.title)}
@@ -1449,7 +1449,7 @@ export default function ChatPageContent() {
                                         level={1}
                                         isSelected={selectedTaskIds.has(subtask.id)}
                                         isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
-                                        onToggleSelection={handleToggleSelection}
+                                        onToggleSelection={onToggleSelection}
                                         getCheckboxState={getCheckboxState}
                                         currentSelectedIds={selectedTaskIds}
                                     />
