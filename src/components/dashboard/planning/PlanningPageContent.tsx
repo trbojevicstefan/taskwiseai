@@ -1,3 +1,4 @@
+
 // src/components/dashboard/planning/PlanningPageContent.tsx
 "use client";
 
@@ -42,6 +43,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
   DropdownMenu,
@@ -1003,21 +1005,25 @@ export default function PlanningPageContent() {
 
   return (
     <>
-      <div className="flex flex-col h-full">
+      <div className="flex flex-col h-full bg-background">
         <DashboardHeader pageIcon={Brain} pageTitle={headerTitle}>
             <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button variant="outline" size="sm" disabled={!activePlanningSessionId}><FolderIcon className="mr-2 h-4 w-4" /> Move to...</Button></DropdownMenuTrigger>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" disabled={!activePlanningSessionId} className="gem-button bg-background">
+                    <FolderIcon className="mr-2 h-4 w-4" /> Move to...
+                </Button>
+              </DropdownMenuTrigger>
               <DropdownMenuContent>
                 {renderFolderMenuItems(folderStructure)}
                 {folders.length > 0 && <DropdownMenuSeparator />}
                 <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}><FolderOpen className="mr-2 h-4 w-4" /> Move to Root</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button onClick={handleNewPlan} variant="outline" size="sm" disabled={anyProcessing}>
+            <Button onClick={handleNewPlan} variant="outline" size="sm" disabled={anyProcessing} className="gem-button bg-background">
               <PlusCircle className="mr-2 h-4 w-4"/> New Plan
             </Button>
             {(activePlanningSessionId && extractedTasks.length > 0 && !isInputAreaVisible) && (
-                <Button onClick={() => setIsInputAreaVisible(true)} variant="outline" size="sm" disabled={anyProcessing}>
+                <Button onClick={() => setIsInputAreaVisible(true)} variant="outline" size="sm" disabled={anyProcessing} className="gem-button bg-background">
                   <Edit2 className="mr-2 h-4 w-4"/> Edit Input
               </Button>
             )}
