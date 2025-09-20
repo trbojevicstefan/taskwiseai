@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, LayoutPanelLeft, ListFilter, ChevronsRight, ChevronsLeft, Network } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, LayoutPanelLeft, ListFilter, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -24,8 +24,6 @@ import type { Message as ChatMessageType, ExtractedTaskSchema } from '@/types/ch
 import type { AppUser } from '@/contexts/AuthContext';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
 import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog';
 import QuickShare from '@/components/dashboard/chat/QuickShare';
 import PeopleDiscoveryDialog from '@/components/dashboard/people/PeopleDiscoveryDialog';
@@ -85,7 +83,10 @@ import { sanitizeTaskForFirestore, addPerson, onPeopleSnapshot, type Person } fr
 import { exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF, formatTasksToText } from '@/lib/exportUtils';
 import type { StyleOption } from '@/types/paste-options';
 import AssignPersonDialog from '../planning/AssignPersonDialog';
+import SetDueDateDialog from '../planning/SetDueDateDialog';
 import DashboardHeader from '../DashboardHeader';
+import { DragSelectSlider } from './DragSelectSlider';
+import { RadialMenu } from './RadialMenu';
 
 
 const findTaskById = (tasks: ExtractedTaskSchema[], taskId: string): ExtractedTaskSchema | null => {
@@ -133,18 +134,21 @@ const TaskDisplayItem: React.FC<{
   };
 
   return (
-    <div className={cn("py-1", level > 0 && "ml-4 pl-3 border-l-2 border-border/30")}>
+    <div className={cn("py-1", level > 0 && "ml-4 pl-3 border-l-2 border-border/30")} data-task-id={task.id}>
       <div className="flex items-center justify-between group p-1 rounded-md hover:bg-muted/50 transition-colors">
         <div className="flex items-center flex-1 min-w-0">
-          <Checkbox
-            id={`task-select-${task.id}`}
-            checked={isIndeterminate ? 'indeterminate' : isSelected}
-            onCheckedChange={handleCheckboxChange}
-            className={cn("mr-2 shrink-0 glowing-checkbox",
-                         task.addedToProjectId && "opacity-50 cursor-not-allowed")}
-            aria-label={`Select task ${task.title}`}
-            disabled={!!task.addedToProjectId || isProcessing}
-          />
+          <button
+              onClick={() => handleCheckboxChange(!isSelected)}
+              className={cn(
+                  "mr-2 shrink-0 flame-button",
+                  isSelected && "is-lit",
+                  task.addedToProjectId && "opacity-50 cursor-not-allowed"
+              )}
+              aria-label={`Select task ${task.title}`}
+              disabled={!!task.addedToProjectId || isProcessing}
+          >
+              <Flame className="flame-icon" />
+          </button>
           {hasSubtasks && (
             <Button variant="ghost" size="icon" className="h-6 w-6 mr-1 shrink-0" onClick={() => setIsExpanded(!isExpanded)}>
               {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
@@ -356,6 +360,7 @@ export default function ChatPageContent() {
   
   const [isTaskDetailDialogVisible, setIsTaskDetailDialogVisible] = useState(false);
   const [taskForDetailView, setTaskForDetailView] = useState<ExtractedTaskSchema | null>(null);
+  const [isSetDueDateDialogOpen, setIsSetDueDateDialogOpen] = useState(false);
 
   const [isFullTextViewerOpen, setIsFullTextViewerOpen] = useState(false);
   const [editedPastedContent, setEditedPastedContent] = useState("");
@@ -377,6 +382,8 @@ export default function ChatPageContent() {
   
   const [suggestionFilter, setSuggestionFilter] = useState<SuggestionFilter>("all");
   const [expandedSuggestionSections, setExpandedSuggestionSections] = useState<Set<string>>(new Set());
+  
+  const [radialMenuState, setRadialMenuState] = useState<{ open: boolean; x: number; y: number }>({ open: false, x: 0, y: 0 });
 
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -567,24 +574,29 @@ export default function ChatPageContent() {
       return count;
   };
 
-  const handleSelectAllSuggestions = (checked: boolean) => {
-    if (checked) {
-        const allUnaddedTaskIds = new Set<string>();
-        const collectUnaddedIds = (tasks: ExtractedTaskSchema[]) => {
-            for (const task of tasks) {
-                if (!task.addedToProjectId) {
-                    allUnaddedTaskIds.add(task.id);
-                }
-                if (task.subtasks) {
-                    collectUnaddedIds(task.subtasks);
-                }
+  const handleSelectAllInSection = (tasks: ExtractedTaskSchema[], select: boolean) => {
+    const allUnaddedTaskIds = new Set<string>();
+     const collectUnaddedIds = (tasksToScan: ExtractedTaskSchema[]) => {
+        for (const task of tasksToScan) {
+            if (!task.addedToProjectId) {
+                allUnaddedTaskIds.add(task.id);
             }
-        };
-        collectUnaddedIds(suggestedTasksPanel);
-        setSelectedTaskIds(allUnaddedTaskIds);
-    } else {
-        setSelectedTaskIds(new Set());
-    }
+            if (task.subtasks) {
+                collectUnaddedIds(task.subtasks);
+            }
+        }
+    };
+    collectUnaddedIds(tasks);
+    
+    setSelectedTaskIds(prev => {
+        const newSet = new Set(prev);
+        if (select) {
+            allUnaddedTaskIds.forEach(id => newSet.add(id));
+        } else {
+            allUnaddedTaskIds.forEach(id => newSet.delete(id));
+        }
+        return newSet;
+    });
 };
   
     // Keyboard shortcut for copying selected tasks
@@ -659,6 +671,7 @@ export default function ChatPageContent() {
         } else if (format === 'pdf') {
             exportTasksToPDF(tasksToExport, currentSessionTitle);
         }
+        setRadialMenuState({ open: false, x: 0, y: 0 });
     };
 
 
@@ -1013,6 +1026,7 @@ export default function ChatPageContent() {
   const handleViewDetails = (task: ExtractedTaskSchema) => {
     setTaskForDetailView(task);
     setIsTaskDetailDialogVisible(true);
+    setRadialMenuState({open: false, x: 0, y: 0});
   };
   
   const handleSaveTaskDetails = (updatedTask: ExtractedTaskSchema) => {
@@ -1039,8 +1053,8 @@ export default function ChatPageContent() {
     const selectedTask = findTaskById(suggestedTasksPanel, task.id);
     if (!selectedTask) return;
     toast({ title: "Sharing Task", description: `Preparing to share "${selectedTask.title}"...` });
+    setRadialMenuState({ open: false, x: 0, y: 0 });
   };
-
 
   if (isLoadingHistory && !user) {
     return (
@@ -1128,12 +1142,21 @@ export default function ChatPageContent() {
       return;
     }
     setIsAssignPersonDialogOpen(true);
+    setRadialMenuState({ open: false, x: 0, y: 0 });
+  };
+  
+  const handleOpenDueDateDialog = () => {
+    if (selectedTaskIds.size === 0) {
+      toast({ title: "No tasks selected", description: "Please select tasks to set a due date for.", variant: "destructive" });
+      return;
+    }
+    setIsSetDueDateDialogOpen(true);
+    setRadialMenuState({ open: false, x: 0, y: 0 });
   };
 
   const handleConfirmAssignPerson = async (person: Person) => {
     if (!user) return;
     
-    // 1. Find or create the default project
     let defaultProject = projects.find(p => p.name === "AI-Assisted Tasks");
     if (!defaultProject) {
         const newProjectId = await addProject("AI-Assisted Tasks");
@@ -1148,11 +1171,9 @@ export default function ChatPageContent() {
     const projectName = defaultProject.name;
     const assigneeInfo = { uid: person.id, name: person.name, email: person.email, photoURL: person.avatarUrl };
 
-    // 2. Identify the full task trees for selected tasks
     let tasksToProcess: ExtractedTaskSchema[] = [];
     let rootTaskIds = new Set<string>();
 
-    // Find the highest-level selected tasks
     selectedTaskIds.forEach(id => {
       const ancestors = getAncestors(id, suggestedTasksPanel);
       if (ancestors.every(ancId => !selectedTaskIds.has(ancId))) {
@@ -1164,7 +1185,6 @@ export default function ChatPageContent() {
       }
     });
 
-    // 3. Add to board
     const addedTaskIds = await addHierarchicalTasksToBoard(tasksToProcess, projectId, {
         assignee: assigneeInfo,
         sourceSessionId: activeSessionId,
@@ -1176,7 +1196,6 @@ export default function ChatPageContent() {
         return;
     }
     
-    // 4. Update UI to mark tasks as added
     let tasksMarked = 0;
     const markTasksAsAdded = (nodes: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
       return nodes.map(node => {
@@ -1216,6 +1235,33 @@ export default function ChatPageContent() {
       toast({ title: "Error", description: "Could not create new person.", variant: "destructive" });
     }
     return undefined;
+  };
+
+  const handleConfirmSetDueDate = (date: Date | undefined) => {
+    const newDueDateISO = date ? date.toISOString() : null;
+
+    const updateDueDatesRecursively = (nodes: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+      return nodes.map(node => {
+        let updatedNode = { ...node };
+        if (selectedTaskIds.has(node.id)) {
+            updatedNode.dueAt = newDueDateISO;
+        }
+        if (node.subtasks) {
+          updatedNode.subtasks = updateDueDatesRecursively(node.subtasks);
+        }
+        return updatedNode;
+      });
+    };
+    
+    const newExtractedTasks = updateDueDatesRecursively(suggestedTasksPanel);
+
+    setSuggestedTasksPanel(newExtractedTasks);
+    if (activeSessionId) {
+        updateActiveSessionSuggestions(newExtractedTasks);
+    }
+    toast({ title: "Due Dates Updated", description: `Due dates set for ${selectedTaskIds.size} task(s).`});
+    setIsSetDueDateDialogOpen(false);
+    setRadialMenuState({ open: false, x: 0, y: 0 });
   };
 
 
@@ -1299,6 +1345,11 @@ export default function ChatPageContent() {
     if (!task.subtasks) return 0;
     return task.subtasks.filter(sub => selectedTaskIds.has(sub.id)).length;
   };
+  
+  const areAllSubtasksInSectionSelected = (task: ExtractedTaskSchema): boolean => {
+    if (!task.subtasks || task.subtasks.length === 0) return false;
+    return task.subtasks.every(sub => selectedTaskIds.has(sub.id));
+  }
 
 
   const DetailLevelButton = ({ level, label }: {level: 'light' | 'medium' | 'detailed', label: string}) => (
@@ -1380,95 +1431,126 @@ export default function ChatPageContent() {
   );
 
   const suggestionsPanelContent = (
-    <div className="flex flex-col h-full bg-card/80 backdrop-blur-sm border-l border-border">
+    <div className="flex flex-col h-full bg-card/80 backdrop-blur-sm border-l border-border relative">
         <div className="p-4 border-b flex-wrap flex sm:flex-nowrap items-center justify-between gap-2 sticky top-0 bg-background/80 z-10">
-            <div className="flex items-center space-x-2">
-                <Checkbox
-                    id="select-all-suggestions"
-                    checked={areAllUnaddedSuggestionsSelected}
-                    onCheckedChange={(checked) => handleSelectAllSuggestions(Boolean(checked))}
-                    disabled={unaddedTasksInPanel === 0 || isProcessingAiAction}
-                    className="glowing-checkbox"
-                />
-                <Label htmlFor="select-all-suggestions" className="text-sm font-medium">
-                    Select All ({unaddedTasksInPanel})
-                </Label>
-            </div>
-             <div className="flex items-center gap-1">
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm" className="h-8">
-                            <ListFilter className="mr-2 h-4 w-4"/>
-                            {suggestionFilters.find(f => f.key === suggestionFilter)?.label}
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                        <DropdownMenuRadioGroup value={suggestionFilter} onValueChange={(v) => handleFilterChange(v as SuggestionFilter)}>
-                            {suggestionFilters.map(f => (
-                                <DropdownMenuRadioItem key={f.key} value={f.key}>{f.label}</DropdownMenuRadioItem>
-                            ))}
-                        </DropdownMenuRadioGroup>
-                    </DropdownMenuContent>
-                </DropdownMenu>
-                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleFilterChange(suggestionFilters[(suggestionFilters.findIndex(f => f.key === suggestionFilter) + 1) % suggestionFilters.length].key)}>
-                     <ChevronsRight className="h-4 w-4" />
-                 </Button>
+             <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-8">
+                        <ListFilter className="mr-2 h-4 w-4"/>
+                        {suggestionFilters.find(f => f.key === suggestionFilter)?.label}
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                    <DropdownMenuRadioGroup value={suggestionFilter} onValueChange={(v) => handleFilterChange(v as SuggestionFilter)}>
+                        {suggestionFilters.map(f => (
+                            <DropdownMenuRadioItem key={f.key} value={f.key}>{f.label}</DropdownMenuRadioItem>
+                        ))}
+                    </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+            </DropdownMenu>
+            <div className="flex items-center gap-1">
+                <DetailLevelButton level="light" label="Light" />
+                <DetailLevelButton level="medium" label="Medium" />
+                <DetailLevelButton level="detailed" label="Detailed" />
             </div>
         </div>
-        <ScrollArea className="flex-1">
-          <div className="p-2 space-y-2 rounded-lg overflow-hidden">
-            {filteredSuggestions.length > 0 ? (
-                filteredSuggestions.map(task => (
-                    <Card key={task.id} className="shadow-lg border text-left w-full rounded-xl bg-background/50 overflow-hidden">
-                        <CardHeader 
-                          className="p-3 border-b flex flex-row items-center justify-between cursor-pointer"
-                          onClick={() => toggleSectionExpansion(task.title)}
-                        >
-                            <div className="flex items-center gap-2 flex-grow min-w-0">
-                                <ChevronDown className={cn("h-5 w-5 text-muted-foreground transition-transform", !expandedSuggestionSections.has(task.title) && "-rotate-90")} />
-                                <UserIcon className="h-5 w-5 text-muted-foreground" />
-                                <CardTitle className="text-base truncate">{task.title}</CardTitle>
-                                <Badge variant="secondary" className="font-mono text-xs">{countCheckedSubtasks(task)}/{task.subtasks?.length || 0}</Badge>
-                            </div>
-                            <QuickShare
-                                task={task}
-                                onShare={(destination, taskToShare) => toast({ title: `Sharing task "${taskToShare.title}" to ${destination}...`})}
-                            />
-                        </CardHeader>
-                        {expandedSuggestionSections.has(task.title) && (
-                            <CardContent className="p-3 text-sm">
-                            {task.subtasks && task.subtasks.length > 0 ? (
-                                task.subtasks.map(subtask => (
-                                    <TaskDisplayItem
-                                        key={subtask.id}
-                                        task={subtask}
-                                        onDismissSuggestion={dismissSuggestion}
-                                        onBreakDown={handleBreakDownTask}
-                                        onSimplify={handleSimplifyTask}
-                                        onViewDetails={handleViewDetails}
-                                        isProcessing={isProcessingAiAction}
-                                        level={1}
-                                        isSelected={selectedTaskIds.has(subtask.id)}
-                                        isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
-                                        onToggleSelection={handleToggleSelection}
-                                        getCheckboxState={getCheckboxState}
-                                        currentSelectedIds={selectedTaskIds}
-                                    />
-                                ))
-                            ) : (
-                                <p className="text-muted-foreground text-xs px-4 py-2">No specific action items found for this topic.</p>
-                            )}
-                            </CardContent>
-                        )}
-                    </Card>
-                ))
-            ) : (
-            <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
-                <Network size={40} className="mb-3 opacity-50" /><p className="text-sm">No active AI suggestions.</p><p className="text-xs">Tasks suggested by AI will appear here.</p>
+        
+        <div className="flex-1 flex min-h-0">
+          <DragSelectSlider 
+            onSelectionChange={(ids) => setSelectedTaskIds(ids)} 
+            onDragEnd={(e) => {
+              if (selectedTaskIds.size > 0) {
+                setRadialMenuState({ open: true, x: e.clientX, y: e.clientY });
+              }
+            }}
+          />
+          <ScrollArea className="flex-1" id="suggestion-scroll-area">
+            <div className="p-2 space-y-2 overflow-hidden">
+              {filteredSuggestions.length > 0 ? (
+                  filteredSuggestions.map(task => (
+                      <Card key={task.id} className="shadow-lg border text-left w-full rounded-xl bg-background/50 overflow-hidden">
+                          <CardHeader 
+                            className="p-3 border-b flex flex-row items-center justify-between cursor-pointer"
+                          >
+                              <div className="flex items-center gap-2 flex-grow min-w-0" onClick={() => toggleSectionExpansion(task.title)}>
+                                  <ChevronDown className={cn("h-5 w-5 text-muted-foreground transition-transform", !expandedSuggestionSections.has(task.title) && "-rotate-90")} />
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleSelectAllInSection(task.subtasks || [], !areAllSubtasksInSectionSelected(task))
+                                    }}
+                                    className={cn(
+                                        "flame-button",
+                                        areAllSubtasksInSectionSelected(task) && "is-lit",
+                                    )}
+                                  >
+                                    <Flame className="flame-icon" />
+                                  </button>
+                                  <UserIcon className="h-5 w-5 text-muted-foreground" />
+                                  <CardTitle className="text-base truncate">{task.title}</CardTitle>
+                                  <Badge variant="secondary" className="font-mono text-xs">{countCheckedSubtasks(task)}/{task.subtasks?.length || 0}</Badge>
+                              </div>
+                              <QuickShare
+                                  task={task}
+                                  onShare={(destination, taskToShare) => toast({ title: `Sharing task "${taskToShare.title}" to ${destination}...`})}
+                              />
+                          </CardHeader>
+                          {expandedSuggestionSections.has(task.title) && (
+                              <CardContent className="p-3 text-sm">
+                              {task.subtasks && task.subtasks.length > 0 ? (
+                                  task.subtasks.map(subtask => (
+                                      <TaskDisplayItem
+                                          key={subtask.id}
+                                          task={subtask}
+                                          onDismissSuggestion={dismissSuggestion}
+                                          onBreakDown={handleBreakDownTask}
+                                          onSimplify={handleSimplifyTask}
+                                          onViewDetails={handleViewDetails}
+                                          isProcessing={isProcessingAiAction}
+                                          level={1}
+                                          isSelected={selectedTaskIds.has(subtask.id)}
+                                          isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
+                                          onToggleSelection={handleToggleSelection}
+                                          getCheckboxState={getCheckboxState}
+                                          currentSelectedIds={selectedTaskIds}
+                                      />
+                                  ))
+                              ) : (
+                                  <p className="text-muted-foreground text-xs px-4 py-2">No specific action items found for this topic.</p>
+                              )}
+                              </CardContent>
+                          )}
+                      </Card>
+                  ))
+              ) : (
+              <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
+                  <Network size={40} className="mb-3 opacity-50" /><p className="text-sm">No active AI suggestions.</p><p className="text-xs">Tasks suggested by AI will appear here.</p>
+              </div>
+              )}
             </div>
-            )}
+          </ScrollArea>
+        </div>
+        {selectedTaskIds.size > 0 && (
+          <div className="p-2 border-t bg-background/90 backdrop-blur-sm z-10">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-medium text-muted-foreground">{selectedTaskIds.size} task{selectedTaskIds.size > 1 && 's'} selected</p>
+              <div className="flex items-center gap-1">
+                <Button variant="ghost" size="xs" onClick={handleOpenAssignDialog}>
+                  <UserPlus size={14} className="mr-1.5" /> Assign
+                </Button>
+                <Button variant="ghost" size="xs" onClick={handleOpenDueDateDialog}>
+                  <CalendarDays size={14} className="mr-1.5" /> Due Date
+                </Button>
+                <Button variant="ghost" size="xs" onClick={() => handleExport('md')}>
+                  <ExternalLink size={14} className="mr-1.5" /> Export
+                </Button>
+                 <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setSelectedTaskIds(new Set())}>
+                  <X size={14} />
+                </Button>
+              </div>
+            </div>
           </div>
-        </ScrollArea>
+        )}
     </div>
   );
 
@@ -1662,6 +1744,20 @@ export default function ChatPageContent() {
         discoveredPeople={discoveredPeople}
         existingPeople={people}
       />
+      <SetDueDateDialog
+        isOpen={isSetDueDateDialogOpen}
+        onClose={() => setIsSetDueDateDialogOpen(false)}
+        onConfirm={handleConfirmSetDueDate}
+      />
+      <RadialMenu
+          state={radialMenuState}
+          onClose={() => setRadialMenuState({ ...radialMenuState, open: false })}
+          onAssign={handleOpenAssignDialog}
+          onSetDueDate={handleOpenDueDateDialog}
+          onShare={() => handleShareTask(taskForDetailView!)}
+          onExport={handleExport}
+      />
     </>
   );
 }
+

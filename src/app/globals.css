@@ -37,7 +37,7 @@
     --radius: 0.75rem;
     
     --chart-1: 197 71% 73%;
-    --chart-2: 34 100% 65%;
+    --chart-2: 34 100% 65%; /* Bright Orange/Yellow for Flames */
     --chart-3: 220 50% 60%;
     --chart-4: 170 50% 55%;
     --chart-5: 220 15% 70%;
@@ -415,7 +415,7 @@
     }
   }
 
-  /* New Gem Icon Buttons for QuickShare */
+  /* New Gem Icon Buttons for QuickShare & Radial Menu */
   .gem-icon-button {
     @apply h-10 w-10 rounded-full flex items-center justify-center text-white transition-all duration-200 ease-in-out;
     @apply shadow-[inset_0_1px_1px_rgba(255,255,255,0.3),inset_0_-1px_2px_rgba(0,0,0,0.4),0_2px_4px_rgba(0,0,0,0.2)];
@@ -456,6 +456,41 @@
     }
   }
 
+  /* --- Flame Button Styles --- */
+  .flame-button {
+      @apply h-6 w-6 rounded-md flex items-center justify-center transition-all duration-200 ease-in-out border border-transparent;
+  }
+  .flame-button:hover {
+      @apply bg-muted;
+  }
+  .flame-icon {
+      @apply h-4 w-4 transition-all duration-300;
+      color: hsl(var(--muted-foreground) / 0.6);
+  }
+  .flame-button:hover .flame-icon {
+      color: hsl(var(--muted-foreground));
+  }
+  /* Lit State */
+  .flame-button.is-lit .flame-icon {
+      color: hsl(var(--chart-2));
+      filter: drop-shadow(0 0 4px hsl(var(--chart-2) / 0.6));
+      transform: scale(1.1);
+  }
+  .flame-button.is-lit {
+      animation: flame-pulse 2s infinite ease-in-out;
+  }
+  @keyframes flame-pulse {
+    0%, 100% {
+      background-color: transparent;
+      box-shadow: none;
+    }
+    50% {
+      background-color: hsl(var(--chart-2) / 0.1);
+      box-shadow: 0 0 12px hsl(var(--chart-2) / 0.2);
+    }
+  }
+
 }
 
     
+
