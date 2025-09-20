@@ -219,7 +219,7 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
     const currentSession = sessions.find(s => s.id === activeSessionId);
     if (!currentSession) return;
 
-    const updatedSuggestions = currentSession.suggestedTasks.filter(task => task.id !== suggestionId);
+    const updatedSuggestions = (currentSession.suggestedTasks || []).filter(task => task.id !== suggestionId);
     try {
       // Sanitize just in case, though filtering shouldn't introduce undefined
       const sanitizedUpdatedSuggestions = updatedSuggestions.map(sanitizeTaskForFirestore); 

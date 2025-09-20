@@ -75,7 +75,7 @@ export const ExploreHistoryProvider = ({ children }: { children: ReactNode }) =>
     }
     const now = new Date();
     const sessionTitle = title || inputText.substring(0, 40).split('\n')[0] + (inputText.length > 40 ? '...' : '') || `Exploration ${now.toLocaleTimeString()}`;
-    const sanitizedTasks = exploredTasks.map(task => sanitizeTaskForFirestore(task as ExtractedTaskSchema));
+    const sanitizedTasks = (exploredTasks || []).map(task => sanitizeTaskForFirestore(task as ExtractedTaskSchema));
     const newSessionData: Omit<ExploreSession, 'id' | 'userId' | 'createdAt' | 'lastActivityAt'> = {
       title: sessionTitle,
       inputText,
@@ -103,7 +103,7 @@ export const ExploreHistoryProvider = ({ children }: { children: ReactNode }) =>
      if (!user?.uid) return;
     let fieldsToUpdate = { ...updatedFields };
     if (fieldsToUpdate.exploredTasks) {
-        fieldsToUpdate.exploredTasks = fieldsToUpdate.exploredTasks.map(task => sanitizeTaskForFirestore(task as ExtractedTaskSchema));
+        fieldsToUpdate.exploredTasks = (fieldsToUpdate.exploredTasks || []).map(task => sanitizeTaskForFirestore(task as ExtractedTaskSchema));
     }
      try {
       await updateExploreSessionInFirestore(user.uid, sessionId, fieldsToUpdate);

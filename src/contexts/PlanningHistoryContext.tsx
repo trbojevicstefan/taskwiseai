@@ -76,7 +76,7 @@ export const PlanningHistoryProvider = ({ children }: { children: ReactNode }) =
     const now = new Date();
     const sessionTitle = title || inputText.substring(0, 40).split('\n')[0] + (inputText.length > 40 ? '...' : '') || `Plan ${now.toLocaleTimeString()}`;
 
-    const sanitizedExtractedTasks = extractedTasks.map(task => sanitizeTaskForFirestore(task as ExtractedTaskSchema));
+    const sanitizedExtractedTasks = (extractedTasks || []).map(task => sanitizeTaskForFirestore(task as ExtractedTaskSchema));
 
     const newSessionData: Omit<PlanningSession, 'id' | 'userId'| 'createdAt' | 'lastActivityAt'> = {
       title: sessionTitle,
@@ -105,7 +105,7 @@ export const PlanningHistoryProvider = ({ children }: { children: ReactNode }) =
     if (!user?.uid) return;
     let fieldsToUpdate = { ...updatedFields };
     if (fieldsToUpdate.extractedTasks) {
-        fieldsToUpdate.extractedTasks = fieldsToUpdate.extractedTasks.map(task => sanitizeTaskForFirestore(task as ExtractedTaskSchema));
+        fieldsToUpdate.extractedTasks = (fieldsToUpdate.extractedTasks || []).map(task => sanitizeTaskForFirestore(task as ExtractedTaskSchema));
     }
      try {
       await updatePlanningSessionInFirestore(user.uid, sessionId, fieldsToUpdate);

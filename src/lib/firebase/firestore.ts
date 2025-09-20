@@ -512,7 +512,8 @@ export function convertTimestamps<T>(data: T): T {
 
 // Helper function to sanitize ExtractedTaskSchema for Firestore
 export function sanitizeTaskForFirestore(task: any): ExtractedTaskSchema {
-    const sanitizedSubtasks = task.subtasks ? task.subtasks.map(sanitizeTaskForFirestore) : null;
+    if (!task) return {} as ExtractedTaskSchema; // Return empty object if task is null/undefined
+    const sanitizedSubtasks = task.subtasks ? (task.subtasks || []).map(sanitizeTaskForFirestore) : null;
     return {
       id: task.id || `temp-id-${Date.now()}`,
       title: task.title || "Untitled Task",
