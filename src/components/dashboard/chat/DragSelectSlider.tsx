@@ -1,12 +1,11 @@
 // src/components/dashboard/chat/DragSelectSlider.tsx
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { cn } from '@/lib/utils';
-import { GripVertical } from 'lucide-react';
 
 interface DragSelectSliderProps {
     onSelectionChange: (selectedIds: Set<string>) => void;
     onDragStart: () => void;
-    onDragEnd: (event: React.MouseEvent | React.TouchEvent | MouseEvent) => void;
+    onDragEnd: (event: MouseEvent | TouchEvent) => void;
 }
 
 const SliderHandleIcon = () => (
@@ -21,60 +20,80 @@ const SliderHandleIcon = () => (
 
 export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionChange, onDragStart, onDragEnd }) => {
     const [isDragging, setIsDragging] = useState(false);
-    const [handlePosition, setHandlePosition] = useState(24); // Start centered on the handle
+    const [handlePosition, setHandlePosition] = useState(24);
     const [dragStartPosition, setDragStartPosition] = useState(0);
     const sliderRef = useRef<HTMLDivElement>(null);
     const trailRef = useRef<HTMLDivElement>(null);
     const scrollIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-    const stopScrolling = () => {
+    const stopScrolling = useCallback(() => {
       if (scrollIntervalRef.current) {
         clearInterval(scrollIntervalRef.current);
         scrollIntervalRef.current = null;
       }
-    };
-    
+    }, []);
+
+    const updateSelection = useCallback(() => {
+      if (!trailRef.current) return;
+      const scrollContainer = document.getElementById('suggestion-scroll-area');
+      if (!scrollContainer) return;
+
+      const trailRect = trailRef.current.getBoundingClientRect();
+      const newSelectedIds = new Set<string>();
+
+      const taskElements = scrollContainer.querySelectorAll('[data-task-id]');
+      taskElements.forEach(taskEl => {
+          const taskRect = taskEl.getBoundingClientRect();
+          // Check for vertical overlap
+          if (taskRect.top < trailRect.bottom && taskRect.bottom > trailRect.top) {
+              const taskId = (taskEl as HTMLElement).getAttribute('data-task-id');
+              if (taskId) {
+                  newSelectedIds.add(taskId);
+              }
+          }
+      });
+      onSelectionChange(newSelectedIds);
+    }, [onSelectionChange]);
+
     const handleMouseMove = useCallback((e: MouseEvent) => {
         if (!sliderRef.current) return;
-
         const sliderRect = sliderRef.current.getBoundingClientRect();
         let newY = e.clientY - sliderRect.top;
         newY = Math.max(0, Math.min(newY, sliderRect.height));
         setHandlePosition(newY);
-        
+
         const scrollContainer = document.getElementById('suggestion-scroll-area')?.querySelector('div:first-child') as HTMLElement;
-        if (!scrollContainer) return;
-
-        const containerRect = scrollContainer.getBoundingClientRect();
-        const scrollThreshold = 60;
-        stopScrolling();
-
-        if (e.clientY < containerRect.top + scrollThreshold) {
-            scrollIntervalRef.current = setInterval(() => {
-                scrollContainer.scrollTop -= 15;
-            }, 20);
-        } else if (e.clientY > containerRect.bottom - scrollThreshold) {
-            scrollIntervalRef.current = setInterval(() => {
-                scrollContainer.scrollTop += 15;
-            }, 20);
+        if (scrollContainer) {
+            const containerRect = scrollContainer.getBoundingClientRect();
+            const scrollThreshold = 60;
+            stopScrolling();
+            if (e.clientY < containerRect.top + scrollThreshold) {
+                scrollIntervalRef.current = setInterval(() => {
+                    scrollContainer.scrollTop -= 15;
+                    updateSelection();
+                }, 20);
+            } else if (e.clientY > containerRect.bottom - scrollThreshold) {
+                scrollIntervalRef.current = setInterval(() => {
+                    scrollContainer.scrollTop += 15;
+                    updateSelection();
+                }, 20);
+            }
         }
-    }, []);
+        updateSelection();
+    }, [stopScrolling, updateSelection]);
 
     const handleMouseUp = useCallback((e: MouseEvent) => {
         setIsDragging(false);
-        document.body.style.userSelect = '';
         stopScrolling();
         window.removeEventListener('mousemove', handleMouseMove);
         window.removeEventListener('mouseup', handleMouseUp);
         onDragEnd(e);
-    }, [handleMouseMove, onDragEnd]);
+    }, [handleMouseMove, onDragEnd, stopScrolling]);
 
     const handleMouseDown = useCallback((e: React.MouseEvent) => {
         if (!sliderRef.current) return;
         
         setIsDragging(true);
-        document.body.style.userSelect = 'none';
-
         const startY = e.clientY - sliderRef.current.getBoundingClientRect().top;
         setHandlePosition(startY);
         setDragStartPosition(startY);
@@ -83,44 +102,8 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
         onSelectionChange(new Set()); 
 
         window.addEventListener('mousemove', handleMouseMove);
-        window.addEventListener('mouseup', handleMouseUp, { once: true });
+        window.addEventListener('mouseup', handleMouseUp);
     }, [onDragStart, onSelectionChange, handleMouseMove, handleMouseUp]);
-
-    useEffect(() => {
-        if (!isDragging || !trailRef.current) {
-            onSelectionChange(new Set());
-            return;
-        };
-
-        const scrollContainer = document.getElementById('suggestion-scroll-area');
-        const trailRect = trailRef.current.getBoundingClientRect();
-        if (!scrollContainer) return;
-        
-        const observer = new IntersectionObserver((entries) => {
-            const currentSelected = new Set<string>();
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    const taskId = (entry.target as HTMLElement).getAttribute('data-task-id');
-                    if (taskId) {
-                        currentSelected.add(taskId);
-                    }
-                }
-            });
-            onSelectionChange(currentSelected);
-        }, {
-            root: scrollContainer,
-            rootMargin: `-${trailRect.top - scrollContainer.getBoundingClientRect().top}px 0px -${scrollContainer.getBoundingClientRect().bottom - trailRect.bottom}px 0px`,
-            threshold: 1.0,
-        });
-
-        const allTasks = scrollContainer?.querySelectorAll('[data-task-id]');
-        allTasks.forEach(taskEl => observer.observe(taskEl));
-
-        return () => {
-            allTasks.forEach(taskEl => observer.unobserve(taskEl));
-        }
-    }, [isDragging, handlePosition, onSelectionChange]);
-
     
     const trailTop = Math.min(dragStartPosition, handlePosition);
     const trailHeight = Math.abs(handlePosition - dragStartPosition);
