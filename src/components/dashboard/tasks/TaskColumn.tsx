@@ -1,13 +1,13 @@
 // src/components/dashboard/tasks/TaskColumn.tsx
 "use client";
 
-import type { Task } from './TaskCard'; // TaskCard still defines the base Task structure
-import TaskCard from './TaskCard';
+import type { NestedTask } from '@/types/task-board';
+import TaskCard, { type Task } from './TaskCard';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { PlusCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import type { NestedTask } from './TaskBoardPageContent'; // Import NestedTask
+
 
 interface TaskColumnProps {
   title: string;

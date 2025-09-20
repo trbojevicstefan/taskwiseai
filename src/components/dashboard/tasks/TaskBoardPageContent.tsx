@@ -19,10 +19,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from '@/hooks/use-toast';
 import DashboardHeader from '../DashboardHeader';
-
-export interface NestedTask extends Task {
-  children: NestedTask[];
-}
+import type { NestedTask } from '@/types/task-board';
 
 export default function TaskBoardPageContent() {
   const { user } = useAuth();

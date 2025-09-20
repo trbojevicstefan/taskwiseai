@@ -1,7 +1,7 @@
 // src/components/dashboard/tasks/TaskCard.tsx
 "use client";
 import React from 'react';
-import type { NestedTask } from './TaskBoardPageContent';
+import type { NestedTask } from '@/types/task-board';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -85,5 +85,3 @@ export default function TaskCard({ task, onEdit, onDelete, nestingLevel }: { tas
     </Card>
   );
 }
-
-    

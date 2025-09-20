@@ -25,13 +25,14 @@ export const UIStateProvider = ({ children }: { children: ReactNode }) => {
 
     useEffect(() => {
         setIsMounted(true);
-        const storedScale = localStorage.getItem('uiScale') as UIScale;
+        // Safely read from localStorage only after component has mounted.
+        const storedScale = localStorage.getItem('uiScale');
         if (storedScale && ['small', 'medium', 'large', 'very-large'].includes(storedScale)) {
-            setUiScale(storedScale);
+            setUiScale(storedScale as UIScale);
         }
-        const storedStyle = localStorage.getItem('generationStyle') as StyleOption;
+        const storedStyle = localStorage.getItem('generationStyle');
         if (storedStyle) {
-            setGenerationStyle(storedStyle);
+            setGenerationStyle(storedStyle as StyleOption);
         }
     }, []);
 
@@ -54,8 +55,9 @@ export const UIStateProvider = ({ children }: { children: ReactNode }) => {
     }, [isMounted]);
 
     if (!isMounted) {
-        // Avoid rendering anything until the client has mounted, to prevent hydration mismatches
-        return null; 
+        // To prevent hydration mismatch, we can return null or a loading state
+        // until the component is mounted and has read from localStorage.
+        return null;
     }
 
     const value = {
