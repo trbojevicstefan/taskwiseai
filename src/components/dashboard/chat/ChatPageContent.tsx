@@ -151,7 +151,7 @@ const TaskDisplayItem: React.FC<{
             </Button>
           )}
           {!hasSubtasks && <div className="w-7 h-6 mr-1 shrink-0" />} {/* Placeholder for alignment */}
-          <span className={cn("text-sm truncate cursor-pointer hover:underline min-w-0", level === 0 ? "font-semibold text-card-foreground" : "font-normal text-muted-foreground", task.addedToProjectId && "line-through text-muted-foreground/70")} onClick={() => onViewDetails(task)}>{task.title}</span>
+          <span className={cn("text-sm cursor-pointer hover:underline min-w-0 whitespace-pre-wrap break-words", level === 0 ? "font-semibold text-card-foreground" : "font-normal text-muted-foreground", task.addedToProjectId && "line-through text-muted-foreground/70")} onClick={() => onViewDetails(task)}>{task.title}</span>
         </div>
         <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center">
              <DropdownMenu>
@@ -1416,7 +1416,7 @@ export default function ChatPageContent() {
             </div>
         </div>
         <ScrollArea className="flex-1">
-          <div className="p-2 space-y-2">
+          <div className="p-2 space-y-2 rounded-lg overflow-hidden">
             {filteredSuggestions.length > 0 ? (
                 filteredSuggestions.map(task => (
                     <Card key={task.id} className="shadow-lg border text-left w-full rounded-xl bg-background/50 overflow-hidden">
