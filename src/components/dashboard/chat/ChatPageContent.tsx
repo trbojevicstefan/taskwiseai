@@ -135,7 +135,9 @@ const TaskDisplayItem: React.FC<{
 
   return (
     <div className={cn("py-1", level > 0 && "ml-4 pl-3 border-l-2 border-border/30")} data-task-id={task.id}>
-      <div className="flex items-center justify-between group p-1 rounded-md hover:bg-muted/50 transition-colors">
+      <div className={cn("flex items-center justify-between group p-1 rounded-md transition-colors",
+        isSelected ? "bg-gradient-to-r from-amber-500/10 via-orange-500/20 to-red-500/10" : "hover:bg-muted/50"
+      )}>
         <div className="flex items-center flex-1 min-w-0">
           <button
               onClick={() => handleCheckboxChange(!isSelected)}
@@ -1465,7 +1467,7 @@ export default function ChatPageContent() {
             }}
           />
           <ScrollArea className="flex-1" id="suggestion-scroll-area">
-            <div className="p-2 space-y-2 overflow-hidden">
+            <div className="p-2 space-y-2 overflow-hidden rounded-lg">
               {filteredSuggestions.length > 0 ? (
                   filteredSuggestions.map(task => (
                       <Card key={task.id} className="shadow-lg border text-left w-full rounded-xl bg-background/50 overflow-hidden">
@@ -1760,4 +1762,3 @@ export default function ChatPageContent() {
     </>
   );
 }
-

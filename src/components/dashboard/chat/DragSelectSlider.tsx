@@ -95,14 +95,14 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
                  <>
                     <div 
                         ref={trailRef}
-                        className="absolute left-0 w-full bg-primary/20"
+                        className="absolute left-0 w-full bg-orange-400/20"
                         style={{ top: `${trailTop}px`, height: `${trailHeight}px` }}
                     />
                     <div 
                         className="absolute left-0 w-full h-8 flex items-center justify-center cursor-grabbing handle"
                         style={{ transform: `translateY(${handlePosition - 16}px)`}}
                     >
-                        <GripVertical className="text-primary"/>
+                        <GripVertical className="text-orange-400"/>
                     </div>
                 </>
             )}
