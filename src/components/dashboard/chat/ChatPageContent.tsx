@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, LayoutPanelLeft, ListFilter, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, LayoutPanelLeft, ListFilter, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -386,6 +386,7 @@ export default function ChatPageContent() {
   
   const [radialMenuState, setRadialMenuState] = useState<{ open: boolean; x: number; y: number }>({ open: false, x: 0, y: 0 });
   const [isSelectionDragging, setIsSelectionDragging] = useState(false);
+  const [taskToDelete, setTaskToDelete] = useState<string | null>(null);
 
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -1057,6 +1058,12 @@ export default function ChatPageContent() {
     toast({ title: "Sharing Task", description: `Preparing to share "${selectedTask.title}"...` });
     setRadialMenuState({ open: false, x: 0, y: 0 });
   };
+  
+  const handleDeleteSelected = () => {
+    if (selectedTaskIds.size === 0) return;
+    setTaskToDelete('multiple');
+    setRadialMenuState({ open: false, x: 0, y: 0 });
+  };
 
   if (isLoadingHistory && !user) {
     return (
@@ -1534,7 +1541,7 @@ export default function ChatPageContent() {
             </div>
           </ScrollArea>
         </div>
-        {selectedTaskIds.size > 0 && (
+        {selectedTaskIds.size > 0 && !isSelectionDragging && (
           <div className="p-2 border-t bg-background/90 backdrop-blur-sm z-10">
             <div className="flex items-center justify-between gap-2">
               <p className="text-sm font-medium text-muted-foreground">{selectedTaskIds.size} task{selectedTaskIds.size > 1 && 's'} selected</p>
@@ -1688,9 +1695,9 @@ export default function ChatPageContent() {
           {isTabletOrMobile ? (
               <Sheet open={isSuggestionsPanelOpen} onOpenChange={setIsSuggestionsPanelOpen}>
                   <SheetContent side="right" className="w-[88vw] max-w-md p-0">
-                      <SheetHeader className="p-4 border-b">
-                         <SheetTitle className="sr-only">AI Suggestions</SheetTitle>
-                         <SheetDescription className="sr-only">A list of tasks and items suggested by the AI based on the conversation.</SheetDescription>
+                      <SheetHeader className="sr-only">
+                         <SheetTitle>AI Suggestions</SheetTitle>
+                         <SheetDescription>A list of tasks and items suggested by the AI based on the conversation.</SheetDescription>
                       </SheetHeader>
                       {suggestionsPanelContent}
                   </SheetContent>
@@ -1758,9 +1765,33 @@ export default function ChatPageContent() {
           onClose={() => setRadialMenuState({ ...radialMenuState, open: false })}
           onAssign={handleOpenAssignDialog}
           onSetDueDate={handleOpenDueDateDialog}
-          onShare={() => handleShareTask(taskForDetailView!)}
+          onDelete={handleDeleteSelected}
           onExport={handleExport}
       />
+      <AlertDialog open={!!taskToDelete} onOpenChange={(open) => !open && setTaskToDelete(null)}>
+          <AlertDialogContent>
+              <AlertDialogHeader>
+                  <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                      This action will permanently delete {selectedTaskIds.size} tasks and all of their subtasks. This cannot be undone.
+                  </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                      className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+                      onClick={() => {
+                          const ids = Array.from(selectedTaskIds);
+                          ids.forEach(dismissSuggestion);
+                          setTaskToDelete(null);
+                          toast({ title: "Tasks Deleted", description: `${ids.length} tasks have been removed.` });
+                      }}
+                  >
+                      Delete
+                  </AlertDialogAction>
+              </AlertDialogFooter>
+          </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

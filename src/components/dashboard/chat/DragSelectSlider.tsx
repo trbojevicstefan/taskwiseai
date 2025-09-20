@@ -25,6 +25,7 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
     const sliderRef = useRef<HTMLDivElement>(null);
     const trailRef = useRef<HTMLDivElement>(null);
     const scrollIntervalRef = useRef<NodeJS.Timeout | null>(null);
+    const animationFrameRef = useRef<number | null>(null);
 
     const stopScrolling = useCallback(() => {
       if (scrollIntervalRef.current) {
@@ -44,7 +45,6 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
       const taskElements = scrollContainer.querySelectorAll('[data-task-id]');
       taskElements.forEach(taskEl => {
           const taskRect = taskEl.getBoundingClientRect();
-          // Check for vertical overlap
           if (taskRect.top < trailRect.bottom && taskRect.bottom > trailRect.top) {
               const taskId = (taskEl as HTMLElement).getAttribute('data-task-id');
               if (taskId) {
@@ -56,37 +56,46 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
     }, [onSelectionChange]);
 
     const handleMouseMove = useCallback((e: MouseEvent) => {
-        if (!sliderRef.current) return;
-        const sliderRect = sliderRef.current.getBoundingClientRect();
-        let newY = e.clientY - sliderRect.top;
-        newY = Math.max(0, Math.min(newY, sliderRect.height));
-        setHandlePosition(newY);
-
-        const scrollContainer = document.getElementById('suggestion-scroll-area')?.querySelector('div:first-child') as HTMLElement;
-        if (scrollContainer) {
-            const containerRect = scrollContainer.getBoundingClientRect();
-            const scrollThreshold = 60;
-            stopScrolling();
-            if (e.clientY < containerRect.top + scrollThreshold) {
-                scrollIntervalRef.current = setInterval(() => {
-                    scrollContainer.scrollTop -= 15;
-                    updateSelection();
-                }, 20);
-            } else if (e.clientY > containerRect.bottom - scrollThreshold) {
-                scrollIntervalRef.current = setInterval(() => {
-                    scrollContainer.scrollTop += 15;
-                    updateSelection();
-                }, 20);
-            }
+        if (animationFrameRef.current) {
+          cancelAnimationFrame(animationFrameRef.current);
         }
-        updateSelection();
+        animationFrameRef.current = requestAnimationFrame(() => {
+            if (!sliderRef.current) return;
+            const sliderRect = sliderRef.current.getBoundingClientRect();
+            let newY = e.clientY - sliderRect.top;
+            newY = Math.max(0, Math.min(newY, sliderRect.height));
+            setHandlePosition(newY);
+
+            const scrollContainer = document.getElementById('suggestion-scroll-area')?.querySelector('div:first-child') as HTMLElement;
+            if (scrollContainer) {
+                const containerRect = scrollContainer.getBoundingClientRect();
+                const scrollThreshold = 60;
+                stopScrolling();
+                if (e.clientY < containerRect.top + scrollThreshold) {
+                    scrollIntervalRef.current = setInterval(() => {
+                        scrollContainer.scrollTop -= 20;
+                        updateSelection();
+                    }, 20);
+                } else if (e.clientY > containerRect.bottom - scrollThreshold) {
+                    scrollIntervalRef.current = setInterval(() => {
+                        scrollContainer.scrollTop += 20;
+                        updateSelection();
+                    }, 20);
+                }
+            }
+            updateSelection();
+        });
     }, [stopScrolling, updateSelection]);
 
     const handleMouseUp = useCallback((e: MouseEvent) => {
         setIsDragging(false);
         stopScrolling();
+        if (animationFrameRef.current) {
+            cancelAnimationFrame(animationFrameRef.current);
+        }
         window.removeEventListener('mousemove', handleMouseMove);
         window.removeEventListener('mouseup', handleMouseUp);
+        document.body.style.userSelect = '';
         onDragEnd(e);
     }, [handleMouseMove, onDragEnd, stopScrolling]);
 
@@ -103,6 +112,7 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
 
         window.addEventListener('mousemove', handleMouseMove);
         window.addEventListener('mouseup', handleMouseUp);
+        document.body.style.userSelect = 'none';
     }, [onDragStart, onSelectionChange, handleMouseMove, handleMouseUp]);
     
     const trailTop = Math.min(dragStartPosition, handlePosition);
@@ -114,7 +124,6 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
             className="w-8 flex-shrink-0 relative cursor-ns-resize"
             onMouseDown={handleMouseDown}
         >
-            {/* Slider Track with Ticks */}
             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[2px] h-full bg-border/20 rounded-full" />
             <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full flex flex-col justify-between py-6">
                 {Array.from({ length: 20 }).map((_, i) => (
@@ -122,7 +131,6 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
                 ))}
             </div>
             
-            {/* Trail */}
             {isDragging && (
                  <div 
                     ref={trailRef}
@@ -135,7 +143,6 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
                     }}
                 />
             )}
-            {/* Handle */}
              <div 
                 className="absolute left-1/2 -translate-x-1/2 h-12 w-6 flex items-center justify-center handle transition-opacity duration-200"
                 style={{ 
