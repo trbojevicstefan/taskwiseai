@@ -1333,7 +1333,7 @@ export default function ChatPageContent() {
             </Button>
         </DashboardHeader>
 
-        <div className="flex-1 flex min-h-0">
+        <div className="flex-1 flex min-h-0 relative">
           <div className="flex-1 flex flex-col bg-transparent">
             <ScrollArea className="flex-1" ref={scrollAreaRef}>
                 <div className="p-4 space-y-6">
@@ -1443,8 +1443,9 @@ export default function ChatPageContent() {
           </div>
           
           <div className={cn(
-              "flex flex-col bg-card/80 backdrop-blur-sm border-l border-border transition-all duration-300 ease-in-out",
-              isSuggestionsPanelOpen ? "w-full max-w-sm md:max-w-md lg:max-w-lg" : "w-0"
+              "flex flex-col bg-card/80 backdrop-blur-sm border-l border-border transition-all duration-300 ease-in-out absolute right-0 top-0 h-full z-10",
+              isSuggestionsPanelOpen ? "w-full max-w-sm md:max-w-md lg:max-w-lg" : "w-0",
+              isSuggestionsPanelOpen ? "translate-x-0" : "translate-x-full"
           )}>
             <div className={cn("flex flex-col h-full", !isSuggestionsPanelOpen && "hidden")}>
                 <div className="p-4 border-b flex-wrap flex sm:flex-nowrap items-center justify-between gap-2">
@@ -1487,7 +1488,7 @@ export default function ChatPageContent() {
                         )}
                     </div>
                 </div>
-                <ScrollArea className="flex-1 p-4 pt-0">
+                <ScrollArea className="flex-1 p-2">
                     {suggestedTasksPanel.length > 0 ? (
                     <div className="space-y-2">
                         {suggestedTasksPanel.map(task => (
@@ -1495,7 +1496,7 @@ export default function ChatPageContent() {
                             <Card className="shadow-lg border text-left max-w-full">
                                 <CardHeader className="p-3 border-b">
                                     <div className="flex items-center justify-between">
-                                        <CardTitle className="flex items-center text-md gap-2">
+                                        <CardTitle className="flex items-center text-base gap-2">
                                             <UserIcon className="h-5 w-5 text-muted-foreground" />
                                             <span className="truncate">{task.title}</span>
                                         </CardTitle>
