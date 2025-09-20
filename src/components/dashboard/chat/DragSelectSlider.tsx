@@ -27,19 +27,6 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
     const trailRef = useRef<HTMLDivElement>(null);
     const scrollIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-    const handleMouseDown = useCallback((e: React.MouseEvent) => {
-        if (!sliderRef.current) return;
-        
-        document.body.style.userSelect = 'none'; // Prevent text selection globally
-
-        onDragStart();
-        setIsDragging(true);
-        const startY = e.clientY - sliderRef.current.getBoundingClientRect().top;
-        setHandlePosition(startY);
-        setDragStartPosition(startY);
-        onSelectionChange(new Set()); 
-    }, [onSelectionChange, onDragStart]);
-
     const stopScrolling = () => {
       if (scrollIntervalRef.current) {
         clearInterval(scrollIntervalRef.current);
@@ -47,20 +34,19 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
       }
     };
     
-    const handleMouseMove = useCallback((e: React.MouseEvent | MouseEvent) => {
-        if (!isDragging || !sliderRef.current) return;
+    const handleMouseMove = useCallback((e: MouseEvent) => {
+        if (!sliderRef.current) return;
 
         const sliderRect = sliderRef.current.getBoundingClientRect();
         let newY = e.clientY - sliderRect.top;
-        newY = Math.max(0, Math.min(newY, sliderRect.height)); // Clamp within slider bounds
+        newY = Math.max(0, Math.min(newY, sliderRect.height));
         setHandlePosition(newY);
         
         const scrollContainer = document.getElementById('suggestion-scroll-area')?.querySelector('div:first-child') as HTMLElement;
         if (!scrollContainer) return;
 
-        // Auto-scroll logic
         const containerRect = scrollContainer.getBoundingClientRect();
-        const scrollThreshold = 60; // pixels from edge to start scrolling
+        const scrollThreshold = 60;
         stopScrolling();
 
         if (e.clientY < containerRect.top + scrollThreshold) {
@@ -72,87 +58,69 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
                 scrollContainer.scrollTop += 15;
             }, 20);
         }
+    }, []);
 
-    }, [isDragging]);
-    
-    // Use IntersectionObserver for performant selection
-    useEffect(() => {
-        if (!isDragging || !trailRef.current) return;
+    const handleMouseUp = useCallback((e: MouseEvent) => {
+        setIsDragging(false);
+        document.body.style.userSelect = '';
+        stopScrolling();
+        window.removeEventListener('mousemove', handleMouseMove);
+        window.removeEventListener('mouseup', handleMouseUp);
+        onDragEnd(e);
+    }, [handleMouseMove, onDragEnd]);
 
-        const observer = new IntersectionObserver(
-            (entries) => {
-                const newSelectedIds = new Set<string>();
-                entries.forEach(entry => {
-                    const taskId = (entry.target as HTMLElement).getAttribute('data-task-id');
-                    if (taskId) {
-                        newSelectedIds.add(taskId);
-                    }
-                });
-                onSelectionChange(newSelectedIds);
-            },
-            {
-                root: document.getElementById('suggestion-scroll-area'),
-                rootMargin: "0px",
-                threshold: 0.1, // Trigger when 10% of the item is visible in the trail
-            }
-        );
+    const handleMouseDown = useCallback((e: React.MouseEvent) => {
+        if (!sliderRef.current) return;
         
-        // We observe the trail itself, which is a bit of a hack.
-        // A better way is to check intersection of tasks with the trail's rect, but that is less performant.
-        // Let's refine this if needed, for now, let's observe tasks against the viewport and filter by position.
+        setIsDragging(true);
+        document.body.style.userSelect = 'none';
+
+        const startY = e.clientY - sliderRef.current.getBoundingClientRect().top;
+        setHandlePosition(startY);
+        setDragStartPosition(startY);
+        
+        onDragStart();
+        onSelectionChange(new Set()); 
+
+        window.addEventListener('mousemove', handleMouseMove);
+        window.addEventListener('mouseup', handleMouseUp, { once: true });
+    }, [onDragStart, onSelectionChange, handleMouseMove, handleMouseUp]);
+
+    useEffect(() => {
+        if (!isDragging || !trailRef.current) {
+            onSelectionChange(new Set());
+            return;
+        };
+
         const scrollContainer = document.getElementById('suggestion-scroll-area');
         const trailRect = trailRef.current.getBoundingClientRect();
-        const allTasks = scrollContainer?.querySelectorAll('[data-task-id]');
-
-        if (allTasks) {
+        if (!scrollContainer) return;
+        
+        const observer = new IntersectionObserver((entries) => {
             const currentSelected = new Set<string>();
-            allTasks.forEach(taskEl => {
-                const taskRect = taskEl.getBoundingClientRect();
-                 if (taskRect.top < trailRect.bottom && taskRect.bottom > trailRect.top) {
-                    const taskId = taskEl.getAttribute('data-task-id');
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const taskId = (entry.target as HTMLElement).getAttribute('data-task-id');
                     if (taskId) {
                         currentSelected.add(taskId);
                     }
                 }
             });
             onSelectionChange(currentSelected);
+        }, {
+            root: scrollContainer,
+            rootMargin: `-${trailRect.top - scrollContainer.getBoundingClientRect().top}px 0px -${scrollContainer.getBoundingClientRect().bottom - trailRect.bottom}px 0px`,
+            threshold: 1.0,
+        });
+
+        const allTasks = scrollContainer?.querySelectorAll('[data-task-id]');
+        allTasks.forEach(taskEl => observer.observe(taskEl));
+
+        return () => {
+            allTasks.forEach(taskEl => observer.unobserve(taskEl));
         }
-
-
     }, [isDragging, handlePosition, onSelectionChange]);
 
-
-    const handleMouseUp = useCallback((e: React.MouseEvent | MouseEvent) => {
-        if (isDragging) {
-            setIsDragging(false);
-            document.body.style.userSelect = ''; // Re-enable text selection
-            onDragEnd(e);
-            stopScrolling();
-        }
-    }, [isDragging, onDragEnd]);
-
-    useEffect(() => {
-        const handleMouseUpGlobal = (e: MouseEvent) => {
-            if (isDragging) {
-                handleMouseUp(e as any);
-            }
-        };
-
-        const handleMouseMoveGlobal = (e: MouseEvent) => {
-            if (isDragging) {
-                handleMouseMove(e as any);
-            }
-        }
-
-        window.addEventListener('mousemove', handleMouseMoveGlobal);
-        window.addEventListener('mouseup', handleMouseUpGlobal);
-        
-        return () => {
-            window.removeEventListener('mousemove', handleMouseMoveGlobal);
-            window.removeEventListener('mouseup', handleMouseUpGlobal);
-            stopScrolling();
-        };
-    }, [isDragging, handleMouseMove, handleMouseUp]);
     
     const trailTop = Math.min(dragStartPosition, handlePosition);
     const trailHeight = Math.abs(handlePosition - dragStartPosition);
