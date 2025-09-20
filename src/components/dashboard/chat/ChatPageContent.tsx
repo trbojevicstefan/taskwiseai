@@ -206,7 +206,7 @@ const TaskDisplayItem: React.FC<{
               onBreakDown={onBreakDown}
               onSimplify={onSimplify}
               onViewDetails={onViewDetails}
-              isProcessing={isProcessing}
+              isProcessing={isProcessingAiAction}
               level={level + 1}
               isSelected={currentSelectedIds.has(subtask.id)}
               isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
@@ -1392,61 +1392,59 @@ export default function ChatPageContent() {
   
   const headerTitle = (
       <div className="flex items-center gap-2 flex-grow min-w-0">
-          <div className="flex-grow min-w-0 flex items-center gap-2 sm:gap-4">
-              <div className="md:hidden">
-              </div>
-              <div className="flex items-center gap-2 min-w-0">
-                  {isEditingTitle && activeSessionId ? (
-                      <Input
-                          type="text"
-                          value={editableTitle}
-                          onChange={(e) => setEditableTitle(e.target.value)}
-                          onBlur={handleSaveSessionTitle}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') { e.preventDefault(); handleSaveSessionTitle(); }
-                            if (e.key === 'Escape') handleCancelEditTitle();
-                          }}
-                          className="text-lg sm:text-xl font-semibold font-headline h-9 flex-grow"
-                          autoFocus
-                      />
-                  ) : (
-                      <h2
-                          className="text-lg sm:text-xl font-semibold font-headline truncate cursor-pointer hover:text-primary/80 flex-grow"
-                          onClick={activeSessionId ? handleEditTitleClick : undefined}
-                          title={currentSessionTitle}
-                      >
-                          {truncateTitle(currentSessionTitle, isTabletOrMobile ? 20 : 40)}
-                      </h2>
-                  )}
-                  {!isEditingTitle && activeSessionId && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
-                              <MoreVertical size={16} />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent>
-                          <DropdownMenuItem onSelect={handleEditTitleClick}>
-                              <Edit3 size={14} className="mr-2"/> Rename
-                          </DropdownMenuItem>
-                          <DropdownMenuSub>
-                              <DropdownMenuSubTrigger>
-                                  <FolderIcon size={14} className="mr-2"/> Move to...
-                              </DropdownMenuSubTrigger>
-                              <DropdownMenuPortal>
-                                  <DropdownMenuSubContent>
-                                      {renderFolderMenuItems(folderStructure)}
-                                      {folders.length > 0 && <DropdownMenuSeparator />}
-                                      <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}>
-                                          <FolderOpen className="mr-2 h-4 w-4" /> Move to Root
-                                      </DropdownMenuItem>
-                                  </DropdownMenuSubContent>
-                              </DropdownMenuPortal>
-                          </DropdownMenuSub>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                  )}
-              </div>
+          <div className="md:hidden">
+          </div>
+          <div className="flex items-center gap-2 min-w-0">
+              {isEditingTitle && activeSessionId ? (
+                  <Input
+                      type="text"
+                      value={editableTitle}
+                      onChange={(e) => setEditableTitle(e.target.value)}
+                      onBlur={handleSaveSessionTitle}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') { e.preventDefault(); handleSaveSessionTitle(); }
+                        if (e.key === 'Escape') handleCancelEditTitle();
+                      }}
+                      className="text-lg sm:text-xl font-semibold font-headline h-9 flex-grow"
+                      autoFocus
+                  />
+              ) : (
+                  <h2
+                      className="text-lg sm:text-xl font-semibold font-headline truncate cursor-pointer hover:text-primary/80 flex-grow"
+                      onClick={activeSessionId ? handleEditTitleClick : undefined}
+                      title={currentSessionTitle}
+                  >
+                      {truncateTitle(currentSessionTitle, isTabletOrMobile ? 20 : 40)}
+                  </h2>
+              )}
+              {!isEditingTitle && activeSessionId && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
+                          <MoreVertical size={16} />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                      <DropdownMenuItem onSelect={handleEditTitleClick}>
+                          <Edit3 size={14} className="mr-2"/> Rename
+                      </DropdownMenuItem>
+                      <DropdownMenuSub>
+                          <DropdownMenuSubTrigger>
+                              <FolderIcon size={14} className="mr-2"/> Move to...
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuPortal>
+                              <DropdownMenuSubContent>
+                                  {renderFolderMenuItems(folderStructure)}
+                                  {folders.length > 0 && <DropdownMenuSeparator />}
+                                  <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}>
+                                      <FolderOpen className="mr-2 h-4 w-4" /> Move to Root
+                                  </DropdownMenuItem>
+                              </DropdownMenuSubContent>
+                          </DropdownMenuPortal>
+                      </DropdownMenuSub>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+              )}
           </div>
       </div>
   );
@@ -1533,7 +1531,7 @@ export default function ChatPageContent() {
                                           onViewDetails={handleViewDetails}
                                           isProcessing={isProcessingAiAction}
                                           level={1}
-                                          isSelected={currentSelectedIds.has(subtask.id)}
+                                          isSelected={selectedTaskIds.has(subtask.id)}
                                           isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
                                           onToggleSelection={handleToggleSelection}
                                           getCheckboxState={getCheckboxState}
