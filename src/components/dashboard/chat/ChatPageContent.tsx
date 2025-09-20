@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, ListChecks, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2 } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, ListChecks, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2, ListFilter } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -222,7 +222,7 @@ const TaskDisplayItem: React.FC<{
 };
 
 
-const truncateTitle = (title: string | undefined, maxLength: number = 40): string => {
+const truncateTitle = (title: string | undefined, maxLength: number = 20): string => {
   if (!title) return "New Chat";
   if (title.length <= maxLength) return title;
   return title.substring(0, maxLength - 3) + "...";
@@ -1401,9 +1401,9 @@ export default function ChatPageContent() {
   
   const headerTitle = (
       <div className="flex items-center gap-2 flex-grow min-w-0">
-           <div className="flex items-center gap-2 min-w-0 md:hidden">
-               <ListChecks className="h-6 w-6 text-primary flex-shrink-0" />
-           </div>
+          <div className="flex items-center gap-2 min-w-0">
+              <ListChecks className="h-6 w-6 text-primary flex-shrink-0" />
+          </div>
           <div className="flex items-center gap-2 min-w-0">
               {isEditingTitle && activeSessionId ? (
                   <Input
@@ -1415,16 +1415,16 @@ export default function ChatPageContent() {
                         if (e.key === 'Enter') { e.preventDefault(); handleSaveSessionTitle(); }
                         if (e.key === 'Escape') handleCancelEditTitle();
                       }}
-                      className="text-lg sm:text-xl font-semibold font-headline h-9 flex-grow"
+                      className="text-xl font-semibold font-headline h-9 flex-grow"
                       autoFocus
                   />
               ) : (
                   <h2
-                      className="text-lg sm:text-xl font-semibold font-headline truncate cursor-pointer hover:text-primary/80 flex-grow"
+                      className="text-xl font-semibold font-headline truncate cursor-pointer hover:text-primary/80 flex-grow"
                       onClick={activeSessionId ? handleEditTitleClick : undefined}
                       title={currentSessionTitle}
                   >
-                      {truncateTitle(currentSessionTitle, isTabletOrMobile ? 20 : 40)}
+                      {truncateTitle(currentSessionTitle)}
                   </h2>
               )}
               {!isEditingTitle && activeSessionId && (
@@ -1465,7 +1465,7 @@ export default function ChatPageContent() {
              <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <Button variant="outline" size="sm" className="h-8">
-                        <ListChecks className="mr-2 h-4 w-4"/>
+                        <ListFilter className="mr-2 h-4 w-4"/>
                         {suggestionFilters.find(f => f.key === suggestionFilter)?.label}
                     </Button>
                 </DropdownMenuTrigger>
@@ -1542,7 +1542,7 @@ export default function ChatPageContent() {
                                           onViewDetails={handleViewDetails}
                                           isProcessing={isProcessingAiAction}
                                           level={1}
-                                          isSelected={selectedTaskIds.has(subtask.id)}
+                                          isSelected={currentSelectedIds.has(subtask.id)}
                                           isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
                                           onToggleSelection={handleToggleSelection}
                                           getCheckboxState={getCheckboxState}
@@ -1618,8 +1618,8 @@ export default function ChatPageContent() {
                     <PlusCircle className="h-4 w-4"/>
                 </Button>
                 {suggestedTasksPanel.length > 0 && (
-                    <Button onClick={() => setIsSuggestionsPanelOpen(prev => !prev)} variant="outline" size="sm" className="gem-button bg-background h-9 w-9 p-0 relative">
-                      <ListChecks className="h-4 w-4"/>
+                    <Button onClick={() => setIsSuggestionsPanelOpen(prev => !prev)} variant="outline" size="sm" className="gem-button bg-background h-9 px-3 relative">
+                      <ListChecks className="mr-2 h-4 w-4"/>
                        <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">
                           {unaddedTasksInPanel}
                        </span>

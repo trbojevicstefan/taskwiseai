@@ -35,17 +35,24 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
     }, []);
 
     const updateSelection = useCallback(() => {
-        if (!trailRef.current) return;
         const scrollContainer = document.getElementById('suggestion-scroll-area');
-        if (!scrollContainer) return;
-
+        if (!trailRef.current || !scrollContainer) return;
+    
+        const containerRect = scrollContainer.getBoundingClientRect();
         const trailRect = trailRef.current.getBoundingClientRect();
+    
+        // The trailRect's top/bottom are absolute viewport positions.
+        // We need to compare them to the task elements' absolute viewport positions.
+        const selectionTop = trailRect.top;
+        const selectionBottom = trailRect.bottom;
+    
         const newSelectedIds = new Set<string>();
-
+    
         const taskElements = scrollContainer.querySelectorAll('[data-task-id]');
         taskElements.forEach(taskEl => {
             const taskRect = taskEl.getBoundingClientRect();
-            if (taskRect.top < trailRect.bottom && taskRect.bottom > trailRect.top) {
+            // Check for vertical overlap between the trail and the task element
+            if (taskRect.top < selectionBottom && taskRect.bottom > selectionTop) {
                 const taskId = (taskEl as HTMLElement).getAttribute('data-task-id');
                 if (taskId) {
                     newSelectedIds.add(taskId);
@@ -76,15 +83,19 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
                 trailRef.current.style.height = `${trailHeight}px`;
             }
             
-            const scrollContainer = document.getElementById('suggestion-scroll-area')?.querySelector('div:first-child') as HTMLElement;
-            if (scrollContainer) {
-                const containerRect = scrollContainer.getBoundingClientRect();
-                const scrollThreshold = 60;
-                stopScrolling();
-                if (clientY < containerRect.top + scrollThreshold) {
-                    scrollIntervalRef.current = setInterval(() => { scrollContainer.scrollTop -= 20; updateSelection(); }, 20);
-                } else if (clientY > containerRect.bottom - scrollThreshold) {
-                    scrollIntervalRef.current = setInterval(() => { scrollContainer.scrollTop += 20; updateSelection(); }, 20);
+            // Auto-scroll logic
+            const scrollArea = document.getElementById('suggestion-scroll-area');
+            if (scrollArea) {
+                const scrollContainer = scrollArea.querySelector('div:first-child') as HTMLElement;
+                if (scrollContainer) {
+                    const containerRect = scrollContainer.getBoundingClientRect();
+                    const scrollThreshold = 60;
+                    stopScrolling();
+                    if (clientY < containerRect.top + scrollThreshold) {
+                        scrollIntervalRef.current = setInterval(() => { scrollContainer.scrollTop -= 20; updateSelection(); }, 20);
+                    } else if (clientY > containerRect.bottom - scrollThreshold) {
+                        scrollIntervalRef.current = setInterval(() => { scrollContainer.scrollTop += 20; updateSelection(); }, 20);
+                    }
                 }
             }
             updateSelection();
