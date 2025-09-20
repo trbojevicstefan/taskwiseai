@@ -185,7 +185,7 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
                 ref={trailRef}
                 className="absolute left-1/2 -translate-x-1/2 w-2 rounded-full hidden"
                 style={{ 
-                    background: 'hsl(var(--chart-2))',
+                    backgroundColor: 'hsl(var(--chart-2))',
                     boxShadow: '0 0 12px hsl(var(--chart-2)/0.7)'
                 }}
             />
