@@ -11,9 +11,6 @@ import {
   getTrelloToken,
   deleteTrelloToken,
   type TrelloTokenInfo,
-  getSlackToken,
-  deleteSlackToken,
-  type SlackTokenInfo,
 } from '@/lib/firebase/firestore';
 import { getFunctions, httpsCallable, type HttpsCallableResult }from 'firebase/functions';
 import { getFirebaseServices } from '@/lib/firebase/config';
@@ -31,11 +28,6 @@ interface IntegrationsContextType {
   trelloToken: TrelloTokenInfo | null;
   connectTrello: () => void;
   disconnectTrello: () => Promise<void>;
-  isSlackConnected: boolean;
-  isLoadingSlackConnection: boolean;
-  slackToken: SlackTokenInfo | null;
-  connectSlack: () => void;
-  disconnectSlack: () => Promise<void>;
 }
 
 const IntegrationsContext = createContext<IntegrationsContextType | undefined>(undefined);
@@ -51,13 +43,9 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
   // Trello State
   const [trelloToken, setTrelloToken] = useState<TrelloTokenInfo | null>(null);
   const [isLoadingTrelloConnection, setIsLoadingTrelloConnection] = useState(true);
-  // Slack State
-  const [slackToken, setSlackToken] = useState<SlackTokenInfo | null>(null);
-  const [isLoadingSlackConnection, setIsLoadingSlackConnection] = useState(true);
 
   const isGoogleTasksConnected = !!googleTokenInfo && !!googleTokenInfo.accessToken && googleTokenInfo.expiryDate > new Date();
   const isTrelloConnected = !!trelloToken;
-  const isSlackConnected = !!slackToken;
 
   const fetchGoogleTokens = useCallback(async () => {
     if (user?.uid) {
@@ -95,36 +83,16 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [user]);
 
-  const fetchSlackToken = useCallback(async () => {
-    if (user?.uid) {
-      setIsLoadingSlackConnection(true);
-      try {
-        const token = await getSlackToken(user.uid);
-        setSlackToken(token);
-      } catch (error) {
-        console.error("Error fetching Slack token:", error);
-        setSlackToken(null);
-      } finally {
-        setIsLoadingSlackConnection(false);
-      }
-    } else {
-      setSlackToken(null);
-      setIsLoadingSlackConnection(false);
-    }
-  }, [user]);
-
 
   useEffect(() => {
     fetchGoogleTokens();
     fetchTrelloToken();
-    fetchSlackToken();
-  }, [fetchGoogleTokens, fetchTrelloToken, fetchSlackToken]);
+  }, [fetchGoogleTokens, fetchTrelloToken]);
 
   const triggerTokenFetch = useCallback(async () => {
     await fetchGoogleTokens();
     await fetchTrelloToken();
-    await fetchSlackToken();
-  }, [fetchGoogleTokens, fetchTrelloToken, fetchSlackToken]);
+  }, [fetchGoogleTokens, fetchTrelloToken]);
 
   const connectGoogleTasks = async () => {
     if (!user?.uid) {
@@ -239,39 +207,6 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       }
   };
 
-  // Slack Methods
-  const connectSlack = async () => {
-    if (!user) return;
-    try {
-        const { app } = getFirebaseServices();
-        if (!app) throw new Error("Firebase not initialized");
-        const functions = getFunctions(app);
-        const getSlackAuthUrl = httpsCallable(functions, 'slack-getRequestToken');
-        const result = await getSlackAuthUrl();
-        const { authUrl } = result.data as { authUrl: string };
-        window.location.href = authUrl;
-    } catch (error) {
-        console.error("Error getting Slack auth URL", error);
-        toast({ title: "Slack Connection Error", description: "Could not initiate connection with Slack.", variant: "destructive" });
-    }
-  };
-
-  const disconnectSlack = async () => {
-      if (!user) return;
-      setIsLoadingSlackConnection(true);
-      try {
-          await deleteSlackToken(user.uid);
-          setSlackToken(null);
-          toast({ title: "Slack Disconnected", description: "Successfully disconnected from Slack." });
-      } catch (error) {
-          console.error("Error disconnecting Slack", error);
-          toast({ title: "Disconnection Error", description: "Could not disconnect Slack.", variant: "destructive" });
-      } finally {
-          setIsLoadingSlackConnection(false);
-      }
-  };
-
-
   return (
     <IntegrationsContext.Provider value={{
       googleTokenInfo,
@@ -286,11 +221,6 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       trelloToken,
       connectTrello,
       disconnectTrello,
-      isSlackConnected,
-      isLoadingSlackConnection,
-      slackToken,
-      connectSlack,
-      disconnectSlack,
     }}>
       {children}
     </IntegrationsContext.Provider>

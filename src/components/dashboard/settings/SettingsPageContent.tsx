@@ -89,10 +89,6 @@ export default function SettingsPageContent() {
     isLoadingTrelloConnection,
     connectTrello,
     disconnectTrello,
-    isSlackConnected,
-    isLoadingSlackConnection,
-    connectSlack,
-    disconnectSlack,
   } = useIntegrations();
   const { toast } = useToast();
 
@@ -295,15 +291,6 @@ export default function SettingsPageContent() {
                             isLoading={isLoadingTrelloConnection}
                             onConnect={connectTrello}
                             onDisconnect={disconnectTrello}
-                        />
-                        <IntegrationCard
-                            icon={Slack}
-                            title="Slack"
-                            description="Share tasks and get updates in Slack."
-                            isConnected={isSlackConnected}
-                            isLoading={isLoadingSlackConnection}
-                            onConnect={connectSlack}
-                            onDisconnect={disconnectSlack}
                         />
                         <div className="p-4 rounded-lg bg-card border border-border/50">
                             <div className="flex items-center gap-4">

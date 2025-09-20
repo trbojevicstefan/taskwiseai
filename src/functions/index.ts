@@ -49,35 +49,3 @@ export const generateWebhookToken = onCall(async (req) => {
 // Import the existing generalWebhook logic and re-export it
 import { generalWebhook as generalWebhookV2 } from "./generalWebhook";
 export const generalWebhook = generalWebhookV2;
-
-// Slack integration
-export const slackGetRequestToken = onCall(async (req) => {
-    const userId = req.auth?.uid;
-    if (!userId) {
-        throw new functions.https.HttpsError("unauthenticated", "You must be logged in.");
-    }
-    
-    const slackClientId = process.env.SLACK_CLIENT_ID;
-    if (!slackClientId) {
-        logger.error("SLACK_CLIENT_ID not set in environment variables.");
-        throw new functions.https.HttpsError("internal", "Slack integration is not configured.");
-    }
-
-    const state = userId; // Use user's UID to map the callback to the user
-    const redirectUri = `https://us-central1-${process.env.GCLOUD_PROJECT}.cloudfunctions.net/slackOAuthCallback`;
-    
-    // Scopes required to get user list and send messages
-    const scopes = [
-        'users:read',
-        'users:read.email',
-        'chat:write'
-    ];
-
-    const authUrl = `https://slack.com/oauth/v2/authorize?client_id=${slackClientId}&scope=${scopes.join(',')}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}`;
-
-    return { authUrl };
-});
-
-// Import and export the new Slack OAuth callback function
-import { slackOAuthCallback } from "./slack-oauth-callback";
-export { slackOAuthCallback };

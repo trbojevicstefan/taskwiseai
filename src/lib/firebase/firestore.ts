@@ -424,15 +424,10 @@ export interface TrelloTokenInfo {
     tokenSecret: string;
     lastUpdated: Timestamp;
 }
-export interface SlackTokenInfo {
-    accessToken: string;
-    lastUpdated: Timestamp;
-}
 
 const integrationsPath = (userId: string) => `users/${userId}/integrations`;
 const GOOGLE_TASKS_DOC_ID = "googleTasks";
 const TRELLO_DOC_ID = "trello";
-const SLACK_DOC_ID = "slack";
 
 export const getGoogleUserTokens = async (userId: string): Promise<ClientSideGoogleTokenInfo | null> => {
   const { db } = getFirebaseServices();
@@ -475,24 +470,6 @@ export const deleteTrelloToken = async (userId: string): Promise<void> => {
     const { db } = getFirebaseServices();
     if (!db) throw new Error("Firestore not initialized.");
     const docRef = doc(db, integrationsPath(userId), TRELLO_DOC_ID);
-    await deleteDoc(docRef);
-};
-
-export const getSlackToken = async (userId: string): Promise<SlackTokenInfo | null> => {
-    const { db } = getFirebaseServices();
-    if (!db) return null;
-    const docRef = doc(db, integrationsPath(userId), SLACK_DOC_ID);
-    const docSnap = await getDoc(docRef);
-    if (docSnap.exists()) {
-        return docSnap.data() as SlackTokenInfo;
-    }
-    return null;
-};
-
-export const deleteSlackToken = async (userId: string): Promise<void> => {
-    const { db } = getFirebaseServices();
-    if (!db) throw new Error("Firestore not initialized.");
-    const docRef = doc(db, integrationsPath(userId), SLACK_DOC_ID);
     await deleteDoc(docRef);
 };
 

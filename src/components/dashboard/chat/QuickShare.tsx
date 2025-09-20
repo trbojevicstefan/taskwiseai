@@ -4,7 +4,7 @@
 import React from 'react';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import { Button } from '@/components/ui/button';
-import { MessageSquare, Mail, Phone, Share2, Zap } from 'lucide-react';
+import { Mail, Phone, Share2, Zap } from 'lucide-react';
 import {
   Popover,
   PopoverContent,
@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 
-type ShareDestination = 'slack' | 'email' | 'sms' | 'n8n';
+type ShareDestination = 'email' | 'sms' | 'n8n';
 
 interface QuickShareProps {
   task: ExtractedTaskSchema;
@@ -23,7 +23,6 @@ interface QuickShareProps {
 }
 
 const shareOptions: { destination: ShareDestination, icon: React.ElementType, label: string, className: string }[] = [
-    { destination: 'slack', icon: MessageSquare, label: 'Share to Slack', className: 'gem-icon-button-slack' },
     { destination: 'email', icon: Mail, label: 'Share via Email', className: 'gem-icon-button-email' },
     { destination: 'sms', icon: Phone, label: 'Send as SMS', className: 'gem-icon-button-sms' },
     { destination: 'n8n', icon: Zap, label: 'Trigger n8n Workflow', className: 'gem-icon-button-n8n' },
