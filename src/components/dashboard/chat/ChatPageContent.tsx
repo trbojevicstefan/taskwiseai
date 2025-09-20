@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, ListChecks, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2, ListFilter, Link as LinkIcon } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, ListChecks, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -1465,7 +1465,7 @@ export default function ChatPageContent() {
              <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <Button variant="outline" size="sm" className="h-8">
-                        <ListFilter className="mr-2 h-4 w-4"/>
+                        <ListChecks className="mr-2 h-4 w-4"/>
                         {suggestionFilters.find(f => f.key === suggestionFilter)?.label}
                     </Button>
                 </DropdownMenuTrigger>
@@ -1542,7 +1542,7 @@ export default function ChatPageContent() {
                                           onViewDetails={handleViewDetails}
                                           isProcessing={isProcessingAiAction}
                                           level={1}
-                                          isSelected={currentSelectedIds.has(subtask.id)}
+                                          isSelected={selectedTaskIds.has(subtask.id)}
                                           isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
                                           onToggleSelection={handleToggleSelection}
                                           getCheckboxState={getCheckboxState}
