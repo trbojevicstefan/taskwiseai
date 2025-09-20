@@ -189,7 +189,7 @@ const TaskDisplayItem: React.FC<{
                 </DropdownMenu>
         </div>
       </div>
-      {task.description && <p className={cn("text-xs text-muted-foreground mt-0.5 pl-12 pr-1 cursor-pointer hover:underline", task.addedToProjectId && "line-through text-muted-foreground/70")} onClick={() => onViewDetails(task)}>{task.description}</p>}
+      {task.description && <p className={cn("text-xs text-muted-foreground mt-0.5 pl-12 pr-1 cursor-pointer hover:underline whitespace-pre-wrap break-words", task.addedToProjectId && "line-through text-muted-foreground/70")} onClick={() => onViewDetails(task)}>{task.description}</p>}
 
       {isExpanded && hasSubtasks && (
         <div className="mt-1">
@@ -386,6 +386,7 @@ export default function ChatPageContent() {
   const [expandedSuggestionSections, setExpandedSuggestionSections] = useState<Set<string>>(new Set());
   
   const [radialMenuState, setRadialMenuState] = useState<{ open: boolean; x: number; y: number }>({ open: false, x: 0, y: 0 });
+  const [isSelectionDragging, setIsSelectionDragging] = useState(false);
 
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -1460,14 +1461,16 @@ export default function ChatPageContent() {
         <div className="flex-1 flex min-h-0">
           <DragSelectSlider 
             onSelectionChange={(ids) => setSelectedTaskIds(ids)} 
+            onDragStart={() => setIsSelectionDragging(true)}
             onDragEnd={(e) => {
+              setIsSelectionDragging(false);
               if (selectedTaskIds.size > 0) {
                 setRadialMenuState({ open: true, x: e.clientX, y: e.clientY });
               }
             }}
           />
           <ScrollArea className="flex-1" id="suggestion-scroll-area">
-            <div className="p-2 space-y-2 overflow-hidden rounded-lg">
+            <div className={cn("p-2 space-y-2 overflow-hidden rounded-lg", isSelectionDragging && 'select-none')}>
               {filteredSuggestions.length > 0 ? (
                   filteredSuggestions.map(task => (
                       <Card key={task.id} className="shadow-lg border text-left w-full rounded-xl bg-background/50 overflow-hidden">
@@ -1638,11 +1641,11 @@ export default function ChatPageContent() {
                 <div className="flex w-full items-center gap-2">
                     <Popover>
                         <PopoverTrigger asChild>
-                            <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary flex-shrink-0">
-                                <CurrentStyleIcon className="h-5 w-5" />
+                           <Button variant="ghost" size="icon" className="group text-muted-foreground hover:text-primary flex-shrink-0 w-10 h-10">
+                                <CurrentStyleIcon className="h-5 w-5 transition-transform group-hover:scale-110" />
                             </Button>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-1" align="start">
+                        <PopoverContent className="w-auto p-1 bg-background/80 backdrop-blur-sm" align="start">
                            <div className="grid grid-cols-2 gap-1">
                              {styleOptions.map(opt => (
                                 <Button

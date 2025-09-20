@@ -5,10 +5,20 @@ import { GripVertical } from 'lucide-react';
 
 interface DragSelectSliderProps {
     onSelectionChange: (selectedIds: Set<string>) => void;
+    onDragStart: () => void;
     onDragEnd: (event: React.MouseEvent | React.TouchEvent | MouseEvent) => void;
 }
 
-export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionChange, onDragEnd }) => {
+const SliderHandleIcon = () => (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-orange-400">
+        <path d="M12 5C12.5523 5 13 5.44772 13 6V18C13 18.5523 12.5523 19 12 19C11.4477 19 11 18.5523 11 18V6C11 5.44772 11.4477 5 12 5Z" fill="currentColor" fillOpacity="0.5"/>
+        <path d="M5 10V14C5 14.5523 5.44772 15 6 15H8C8.55228 15 9 14.5523 9 14V10C9 9.44772 8.55228 9 8 9H6C5.44772 9 5 9.44772 5 10Z" fill="currentColor"/>
+        <path d="M15 10V14C15 14.5523 15.4477 15 16 15H18C18.5523 15 19 14.5523 19 14V10C19 9.44772 18.5523 9 18 9H16C15.4477 9 15 9.44772 15 10Z" fill="currentColor"/>
+    </svg>
+);
+
+
+export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionChange, onDragStart, onDragEnd }) => {
     const [isDragging, setIsDragging] = useState(false);
     const [handlePosition, setHandlePosition] = useState(0);
     const [dragStartPosition, setDragStartPosition] = useState(0);
@@ -17,12 +27,13 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
 
     const handleMouseDown = useCallback((e: React.MouseEvent) => {
         if (!sliderRef.current) return;
+        onDragStart();
         setIsDragging(true);
         const startY = e.clientY - sliderRef.current.getBoundingClientRect().top;
         setHandlePosition(startY);
         setDragStartPosition(startY);
         onSelectionChange(new Set()); // Clear selection on new drag
-    }, [onSelectionChange]);
+    }, [onSelectionChange, onDragStart]);
 
     const handleMouseMove = useCallback((e: React.MouseEvent | MouseEvent) => {
         if (!isDragging || !sliderRef.current) return;
@@ -63,8 +74,8 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
     useEffect(() => {
         const handleMouseUpGlobal = (e: MouseEvent) => {
             if (isDragging) {
-                setIsDragging(false);
                 onDragEnd(e as any);
+                setIsDragging(false);
             }
         };
 
@@ -80,7 +91,7 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
             window.removeEventListener('mousemove', handleMouseMoveGlobal);
             window.removeEventListener('mouseup', handleMouseUpGlobal);
         };
-    }, [isDragging, handleMouseMove, handleMouseUp, onDragEnd]);
+    }, [isDragging, handleMouseMove, onDragEnd]);
     
     const trailTop = Math.min(dragStartPosition, handlePosition);
     const trailHeight = Math.abs(handlePosition - dragStartPosition);
@@ -102,7 +113,7 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
                         className="absolute left-0 w-full h-8 flex items-center justify-center cursor-grabbing handle"
                         style={{ transform: `translateY(${handlePosition - 16}px)`}}
                     >
-                        <GripVertical className="text-orange-400"/>
+                        <SliderHandleIcon />
                     </div>
                 </>
             )}
