@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, LayoutPanelLeft, ListFilter, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2 } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, LayoutPanelLeft, ListFilter, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2, ListChecks as ListChecksIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -1465,8 +1465,8 @@ export default function ChatPageContent() {
         </div>
         
         <div className="flex-1 flex min-h-0">
-          <DragSelectSlider 
-            onSelectionChange={(ids) => setSelectedTaskIds(ids)} 
+          <DragSelectSlider
+            onSelectionChange={setSelectedTaskIds}
             onDragStart={() => setIsSelectionDragging(true)}
             onDragEnd={(e) => {
               setIsSelectionDragging(false);
@@ -1577,8 +1577,7 @@ export default function ChatPageContent() {
             </Button>
             {suggestedTasksPanel.length > 0 && (
                 <Button onClick={() => setIsSuggestionsPanelOpen(prev => !prev)} variant="outline" size="sm" className="gem-button bg-background">
-                <LayoutPanelLeft className="mr-2 h-4 w-4"/>
-                Tasks
+                <ListChecksIcon className="mr-2 h-4 w-4"/>
                 <span className="ml-2 bg-accent text-accent-foreground text-xs font-bold px-2 py-0.5 rounded-full">
                     {unaddedTasksInPanel}
                 </span>

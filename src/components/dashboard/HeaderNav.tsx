@@ -62,7 +62,6 @@ export default function HeaderNav() {
 
   return (
     <div className="flex items-center gap-2 sm:gap-4">
-        <SidebarTrigger className="md:hidden"/>
         
         {/* Help Button - Hidden on Mobile */}
         <div className="hidden sm:flex">
