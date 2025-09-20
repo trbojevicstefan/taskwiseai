@@ -1,4 +1,3 @@
-
 // src/lib/exportUtils.ts
 import type { ExtractedTaskSchema } from '@/types/chat';
 import jsPDF from 'jspdf';
@@ -15,6 +14,7 @@ const flattenTasksForCSV = (tasks: ExtractedTaskSchema[], parentPath: string = '
       'Description': task.description || '',
       'Priority': task.priority,
       'Due Date': task.dueAt ? new Date(task.dueAt).toLocaleDateString() : '',
+      'Assignee': task.assignee?.name || '',
       'Research Brief': task.researchBrief || '',
       'AI Assistance': task.aiAssistanceText || '',
     });
@@ -45,7 +45,11 @@ const formatTasksToMarkdown = (tasks: ExtractedTaskSchema[], level = 0): string 
 
   tasks.forEach(task => {
     // Main task item
-    markdown += `${indent}- [ ] **${task.title}**\n`;
+    markdown += `${indent}- [ ] **${task.title}**`;
+    if (task.assignee?.name) {
+      markdown += ` (@${task.assignee.name})`;
+    }
+    markdown += `\n`;
     
     // Nested details with proper indentation and bullet points
     const detailIndent = '  '.repeat(level + 1);
@@ -74,6 +78,7 @@ const formatTasksToMarkdown = (tasks: ExtractedTaskSchema[], level = 0): string 
     if (task.subtasks) {
       markdown += formatTasksToMarkdown(task.subtasks, level + 1);
     }
+    markdown += `\n`; // Add a blank line between tasks for better readability
   });
   return markdown;
 };
@@ -81,7 +86,7 @@ const formatTasksToMarkdown = (tasks: ExtractedTaskSchema[], level = 0): string 
 // Export to Markdown
 export const exportTasksToMarkdown = (tasks: ExtractedTaskSchema[], filename: string) => {
   const markdownContent = formatTasksToMarkdown(tasks);
-  const blob = new Blob([markdownContent], { type: 'text/markdown;charset=utf-8;' });
+  const blob = new Blob([markdownContent], { type: 'text/markdown;charset=utf-t8;' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
   link.setAttribute('download', filename);
@@ -256,4 +261,37 @@ export const formatTasksToText = (tasks: ExtractedTaskSchema[], level = 0): stri
     }
   });
   return text;
+};
+
+// New function for native sharing
+export const shareTasksNative = async (tasks: ExtractedTaskSchema[], title: string): Promise<{ success: boolean; method: 'native' | 'clipboard' | 'none' }> => {
+  const textToShare = formatTasksToText(tasks);
+  const shareData = {
+    title: `Tasks from: ${title}`,
+    text: textToShare,
+  };
+
+  if (navigator.share) {
+    try {
+      await navigator.share(shareData);
+      return { success: true, method: 'native' };
+    } catch (err) {
+      // User cancelled the share, not necessarily an error
+      if ((err as Error).name === 'AbortError') {
+        console.log('Share was cancelled by the user.');
+        return { success: false, method: 'native' };
+      }
+      console.error('Web Share API error:', err);
+      return { success: false, method: 'native' };
+    }
+  } else {
+    // Fallback for desktop/unsupported browsers: copy to clipboard
+    try {
+      await navigator.clipboard.writeText(textToShare);
+      return { success: true, method: 'clipboard' };
+    } catch (err) {
+      console.error('Clipboard fallback error:', err);
+      return { success: false, method: 'clipboard' };
+    }
+  }
 };

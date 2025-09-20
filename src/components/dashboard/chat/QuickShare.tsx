@@ -4,31 +4,24 @@
 import React from 'react';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import { Button } from '@/components/ui/button';
-import { Mail, Phone, Share2, Zap } from 'lucide-react';
+import { Share2, Copy, FileText, Link as LinkIcon } from 'lucide-react';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from '@/lib/utils';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-
-
-type ShareDestination = 'email' | 'sms' | 'n8n';
+import { Separator } from '@/components/ui/separator';
 
 interface QuickShareProps {
   task: ExtractedTaskSchema;
-  onShare: (destination: ShareDestination, task: ExtractedTaskSchema) => void;
+  onShare: () => Promise<void>; // Native share
+  onCopy: () => void; // Copy as text
+  onLinkShare?: () => void; // Optional: For magic link
   className?: string;
 }
 
-const shareOptions: { destination: ShareDestination, icon: React.ElementType, label: string, className: string }[] = [
-    { destination: 'email', icon: Mail, label: 'Share via Email', className: 'gem-icon-button-email' },
-    { destination: 'sms', icon: Phone, label: 'Send as SMS', className: 'gem-icon-button-sms' },
-    { destination: 'n8n', icon: Zap, label: 'Trigger n8n Workflow', className: 'gem-icon-button-n8n' },
-];
-
-export default function QuickShare({ task, onShare, className }: QuickShareProps) {
+export default function QuickShare({ task, onShare, onCopy, onLinkShare, className }: QuickShareProps) {
   return (
     <Popover>
         <PopoverTrigger asChild>
@@ -36,26 +29,20 @@ export default function QuickShare({ task, onShare, className }: QuickShareProps
                 <Share2 className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors"/>
             </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-auto p-2 bg-background/70 backdrop-blur-sm border-border/50">
-            <div className="flex items-center gap-2">
-                <TooltipProvider>
-                    {shareOptions.map(({ destination, icon: Icon, label, className: btnClass }) => (
-                        <Tooltip key={destination}>
-                            <TooltipTrigger asChild>
-                                <button
-                                    onClick={() => onShare(destination, task)}
-                                    title={label}
-                                    className={cn("gem-icon-button", btnClass)}
-                                >
-                                    <Icon className="h-5 w-5" />
-                                </button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <p>{label}</p>
-                            </TooltipContent>
-                        </Tooltip>
-                    ))}
-                </TooltipProvider>
+        <PopoverContent className="w-auto p-1" align="end">
+            <div className="flex flex-col">
+                <Button variant="ghost" className="w-full justify-start" onClick={() => onShare()}>
+                    <Share2 className="mr-2 h-4 w-4" /> Share via...
+                </Button>
+                <Separator className="my-1" />
+                <Button variant="ghost" className="w-full justify-start" onClick={() => onCopy()}>
+                    <Copy className="mr-2 h-4 w-4" /> Copy as Text
+                </Button>
+                {onLinkShare && (
+                    <Button variant="ghost" className="w-full justify-start" onClick={onLinkShare}>
+                        <LinkIcon className="mr-2 h-4 w-4" /> Copy Magic Link
+                    </Button>
+                )}
             </div>
         </PopoverContent>
     </Popover>

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, ListChecks, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2, ListFilter, SlidersHorizontal, Share, GitCommitVertical } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, ListChecks, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2, ListFilter, Link as LinkIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -80,7 +80,7 @@ import {
 } from "@/components/ui/popover";
 import { Logo } from '@/components/ui/logo';
 import { sanitizeTaskForFirestore, addPerson, onPeopleSnapshot, type Person } from '@/lib/firebase/firestore';
-import { exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF, formatTasksToText } from '@/lib/exportUtils';
+import { exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF, formatTasksToText, shareTasksNative } from '@/lib/exportUtils';
 import type { StyleOption } from '@/types/paste-options';
 import AssignPersonDialog from '../planning/AssignPersonDialog';
 import SetDueDateDialog from '../planning/SetDueDateDialog';
@@ -610,58 +610,15 @@ export default function ChatPageContent() {
   
     // Keyboard shortcut for copying selected tasks
     const handleCopySelected = () => {
-        if (selectedTaskIds.size > 0) {
-            const getSelectedTasksRecursive = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
-                return tasks.reduce((acc, task) => {
-                    if (selectedTaskIds.has(task.id)) {
-                        acc.push(task);
-                    } else if (task.subtasks) {
-                        const selectedSubtasks = getSelectedTasksRecursive(task.subtasks);
-                        if (selectedSubtasks.length > 0) {
-                            acc.push({ ...task, subtasks: selectedSubtasks });
-                        }
-                    }
-                    return acc;
-                }, [] as ExtractedTaskSchema[]);
-            };
-
-            const tasksToCopy = getSelectedTasksRecursive(suggestedTasksPanel);
-            const textToCopy = formatTasksToText(tasksToCopy);
-            
-            navigator.clipboard.writeText(textToCopy).then(() => {
-                toast({ title: "Copied!", description: `${selectedTaskIds.size} tasks copied to clipboard.` });
-            }).catch(err => {
-                console.error('Failed to copy tasks: ', err);
-                toast({ title: "Copy Failed", variant: "destructive" });
-            });
-        }
-    };
-    
-    useEffect(() => {
-        const handleKeyDown = (event: KeyboardEvent) => {
-            if ((event.ctrlKey || event.metaKey) && event.key === 'c') {
-                event.preventDefault();
-                handleCopySelected();
-            }
-        };
-
-        window.addEventListener('keydown', handleKeyDown);
-        return () => {
-            window.removeEventListener('keydown', handleKeyDown);
-        };
-    }, [selectedTaskIds, suggestedTasksPanel, toast]);
-
-    const handleExport = (format: 'csv' | 'md' | 'pdf') => {
         if (selectedTaskIds.size === 0) {
-            toast({ title: "No tasks selected", description: "Please select tasks to export.", variant: "destructive" });
+            toast({ title: "No tasks selected", description: "Please select tasks to copy.", variant: "destructive" });
             return;
         }
-
+        
         const getSelectedTasksRecursive = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
             return tasks.reduce((acc, task) => {
                 if (selectedTaskIds.has(task.id)) {
-                    // If parent is selected, include all its children
-                    acc.push(task); 
+                    acc.push(task);
                 } else if (task.subtasks) {
                     const selectedSubtasks = getSelectedTasksRecursive(task.subtasks);
                     if (selectedSubtasks.length > 0) {
@@ -672,17 +629,67 @@ export default function ChatPageContent() {
             }, [] as ExtractedTaskSchema[]);
         };
 
-        const tasksToExport = getSelectedTasksRecursive(suggestedTasksPanel);
-        const filename = `${currentSessionTitle.replace(/\s+/g, '_')}_export`;
+        const tasksToCopy = getSelectedTasksRecursive(suggestedTasksPanel);
+        const textToCopy = formatTasksToText(tasksToCopy);
+        
+        navigator.clipboard.writeText(textToCopy).then(() => {
+            toast({ title: "Copied!", description: `${selectedTaskIds.size} tasks copied to clipboard.` });
+        }).catch(err => {
+            console.error('Failed to copy tasks: ', err);
+            toast({ title: "Copy Failed", variant: "destructive" });
+        });
+    };
+    
+    useEffect(() => {
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if ((event.ctrlKey || event.metaKey) && event.key === 'c') {
+                handleCopySelected();
+            }
+        };
 
-        if (format === 'csv') {
-            exportTasksToCSV(tasksToExport, `${filename}.csv`);
-        } else if (format === 'md') {
-            exportTasksToMarkdown(tasksToExport, `${filename}.md`);
-        } else if (format === 'pdf') {
-            exportTasksToPDF(tasksToExport, currentSessionTitle);
+        window.addEventListener('keydown', handleKeyDown);
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [selectedTaskIds, suggestedTasksPanel, toast]);
+
+    const getSelectedTasks = (): ExtractedTaskSchema[] => {
+        const getSelectedTasksRecursive = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+            return tasks.reduce((acc, task) => {
+                if (selectedTaskIds.has(task.id)) {
+                    acc.push(task); 
+                } else if (task.subtasks) {
+                    const selectedSubtasks = getSelectedTasksRecursive(task.subtasks);
+                    if (selectedSubtasks.length > 0) {
+                        acc.push({ ...task, subtasks: selectedSubtasks });
+                    }
+                }
+                return acc;
+            }, [] as ExtractedTaskSchema[]);
+        };
+        return getSelectedTasksRecursive(suggestedTasksPanel);
+    };
+
+
+    const handleShareSelected = async () => {
+        if (selectedTaskIds.size === 0) {
+            toast({ title: "No tasks selected", description: "Please select tasks to share.", variant: "destructive" });
+            return;
         }
-        setRadialMenuState({ open: false, x: 0, y: 0 });
+        const tasksToShare = getSelectedTasks();
+        const { success, method } = await shareTasksNative(tasksToShare, currentSessionTitle);
+        
+        if (success) {
+            if(method === 'native') {
+              toast({ title: "Shared!", description: "Your tasks have been sent." });
+            } else {
+              toast({ title: "Copied to Clipboard", description: "Sharing not available, tasks copied instead." });
+            }
+        } else if (method === 'native') {
+            toast({ title: "Share Cancelled", description: "The share action was cancelled.", variant: "default" });
+        } else {
+            toast({ title: "Share Failed", description: "Could not share or copy tasks.", variant: "destructive" });
+        }
     };
 
 
@@ -1394,6 +1401,9 @@ export default function ChatPageContent() {
   
   const headerTitle = (
       <div className="flex items-center gap-2 flex-grow min-w-0">
+           <div className="flex items-center gap-2 min-w-0 md:hidden">
+               <ListChecks className="h-6 w-6 text-primary flex-shrink-0" />
+           </div>
           <div className="flex items-center gap-2 min-w-0">
               {isEditingTitle && activeSessionId ? (
                   <Input
@@ -1515,7 +1525,8 @@ export default function ChatPageContent() {
                               </div>
                               <QuickShare
                                   task={task}
-                                  onShare={(destination, taskToShare) => toast({ title: `Sharing task "${taskToShare.title}" to ${destination}...`})}
+                                  onShare={handleShareSelected}
+                                  onCopy={handleCopySelected}
                               />
                           </CardHeader>
                           {expandedSuggestionSections.has(task.title) && (
@@ -1531,7 +1542,7 @@ export default function ChatPageContent() {
                                           onViewDetails={handleViewDetails}
                                           isProcessing={isProcessingAiAction}
                                           level={1}
-                                          isSelected={selectedTaskIds.has(subtask.id)}
+                                          isSelected={currentSelectedIds.has(subtask.id)}
                                           isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
                                           onToggleSelection={handleToggleSelection}
                                           getCheckboxState={getCheckboxState}
@@ -1556,13 +1567,13 @@ export default function ChatPageContent() {
         {selectedTaskIds.size > 0 && !isSelectionDragging && (
           <div className="p-2 border-t bg-background/90 backdrop-blur-sm z-10">
              {isTabletOrMobile ? (
-                <div className="fixed bottom-0 left-0 right-0 p-4 bg-background/95 backdrop-blur-sm border-t z-50">
-                    <div className="flex flex-col gap-2">
-                        <Button onClick={handleOpenAssignDialog} className="w-full justify-start h-12 text-base bg-blue-600 hover:bg-blue-500"><UserPlus size={18} className="mr-3"/> Assign to Person</Button>
-                        <Button onClick={handleOpenDueDateDialog} className="w-full justify-start h-12 text-base bg-purple-600 hover:bg-purple-500"><CalendarDays size={18} className="mr-3"/> Set Due Date</Button>
-                        <div className="grid grid-cols-2 gap-2">
-                            <Button onClick={handleCopySelected} variant="outline" className="w-full justify-center h-12 text-base"><Copy size={18} className="mr-3"/> Copy</Button>
-                            <Button onClick={() => handleExport('md')} variant="outline" className="w-full justify-center h-12 text-base"><Share size={18} className="mr-3"/> Share / Export</Button>
+                <div className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t z-50 shadow-[0_-4px_12px_rgba(0,0,0,0.1)] rounded-t-2xl">
+                    <div className="flex flex-col gap-3">
+                        <Button onClick={handleOpenAssignDialog} className="w-full justify-start h-14 text-base bg-blue-600 hover:bg-blue-500 shadow-lg gem-button"><UserPlus size={20} className="mr-4"/> Assign to Person</Button>
+                        <Button onClick={handleOpenDueDateDialog} className="w-full justify-start h-14 text-base bg-purple-600 hover:bg-purple-500 shadow-lg gem-button"><CalendarDays size={20} className="mr-4"/> Set Due Date</Button>
+                        <div className="grid grid-cols-2 gap-3 mt-1">
+                            <Button onClick={handleCopySelected} variant="outline" className="w-full justify-center h-12 text-base"><Copy size={18} className="mr-2"/> Copy Text</Button>
+                            <Button onClick={handleShareSelected} variant="outline" className="w-full justify-center h-12 text-base"><Share2 size={18} className="mr-2"/> Share via...</Button>
                         </div>
                     </div>
                 </div>
@@ -1576,8 +1587,8 @@ export default function ChatPageContent() {
                     <Button variant="ghost" size="xs" onClick={handleOpenDueDateDialog}>
                       <CalendarDays size={14} className="mr-1.5" /> Due Date
                     </Button>
-                    <Button variant="ghost" size="xs" onClick={() => handleExport('md')}>
-                      <ExternalLink size={14} className="mr-1.5" /> Export
+                    <Button variant="ghost" size="xs" onClick={handleShareSelected}>
+                      <Share2 size={14} className="mr-1.5" /> Share
                     </Button>
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setSelectedTaskIds(new Set())}>
                       <X size={14} />
@@ -1801,7 +1812,7 @@ export default function ChatPageContent() {
           onAssign={handleOpenAssignDialog}
           onSetDueDate={handleOpenDueDateDialog}
           onDelete={handleDeleteSelected}
-          onShare={() => handleExport('md')}
+          onShare={handleShareSelected}
           onBreakDown={() => {
             const tasksToProcess = Array.from(selectedTaskIds).map(id => findTaskById(suggestedTasksPanel, id)).filter(Boolean) as ExtractedTaskSchema[];
             tasksToProcess.forEach(handleBreakDownTask);
@@ -1840,5 +1851,3 @@ export default function ChatPageContent() {
     </>
   );
 }
-
-    
