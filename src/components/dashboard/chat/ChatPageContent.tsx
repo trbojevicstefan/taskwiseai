@@ -1388,7 +1388,6 @@ export default function ChatPageContent() {
       <div className="flex items-center gap-2 flex-grow min-w-0">
           <div className="flex-grow min-w-0 flex items-center gap-2 sm:gap-4">
               <div className="md:hidden">
-                {/* This space is intentionally left blank on mobile where sidebar trigger is the only thing on the left */}
               </div>
               <div className="flex items-center gap-2 min-w-0">
                   {isEditingTitle && activeSessionId ? (
@@ -1585,8 +1584,8 @@ export default function ChatPageContent() {
               </Button>
               {suggestedTasksPanel.length > 0 && (
                   <Button onClick={() => setIsSuggestionsPanelOpen(prev => !prev)} variant="outline" size="sm" className="gem-button bg-background">
-                  <ListChecks className="mr-2 h-4 w-4"/>
-                  <span className="bg-accent text-accent-foreground text-xs font-bold px-2 py-0.5 rounded-full">
+                  <ListChecks className="h-4 w-4"/>
+                  <span className="ml-2 bg-primary text-primary-foreground text-xs font-bold px-2 py-0.5 rounded-full">
                       {unaddedTasksInPanel}
                   </span>
                   </Button>
@@ -1707,7 +1706,7 @@ export default function ChatPageContent() {
               <Sheet open={isSuggestionsPanelOpen} onOpenChange={setIsSuggestionsPanelOpen}>
                   <SheetContent side="right" className="w-[88vw] max-w-md p-0">
                       <SheetHeader className="sr-only">
-                         <SheetTitle>AI Tasks</SheetTitle>
+                         <SheetTitle>Tasks</SheetTitle>
                          <SheetDescription>A list of tasks and items suggested by the AI based on the conversation.</SheetDescription>
                       </SheetHeader>
                       {suggestionsPanelContent}
