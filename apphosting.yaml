@@ -27,3 +27,7 @@ env:
     value: "325905015293"
   - variable: NEXT_PUBLIC_FIREBASE_APP_ID
     value: "1:325905015293:web:fce30eb1aa9e181a343994"
+  - variable: SLACK_CLIENT_ID
+    secret: SLACK_CLIENT_ID
+  - variable: SLACK_CLIENT_SECRET
+    secret: SLACK_CLIENT_SECRET
