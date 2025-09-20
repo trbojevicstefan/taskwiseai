@@ -28,7 +28,7 @@ import { Label } from '@/components/ui/label';
 import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog';
 import QuickShare from '@/components/dashboard/chat/QuickShare';
 import PeopleDiscoveryDialog from '@/components/dashboard/people/PeopleDiscoveryDialog';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
   Dialog,
@@ -1557,21 +1557,21 @@ export default function ChatPageContent() {
                                 <CurrentStyleIcon className="h-5 w-5" />
                             </Button>
                         </PopoverTrigger>
-                        <PopoverContent className="w-auto p-2" align="start">
-                            <div className="grid grid-cols-2 gap-2">
-                                {styleOptions.map(opt => (
-                                    <Button
-                                        key={opt.id}
-                                        variant={generationStyle === opt.id ? "secondary" : "ghost"}
-                                        size="sm"
-                                        onClick={() => setGenerationStyle(opt.id)}
-                                        className="justify-start px-3 py-2 h-auto"
-                                    >
-                                        <opt.icon className="mr-2 h-4 w-4"/>
-                                        {opt.label}
-                                    </Button>
-                                ))}
-                            </div>
+                        <PopoverContent className="w-auto p-1" align="start">
+                           <div className="grid grid-cols-2 gap-1">
+                             {styleOptions.map(opt => (
+                                <Button
+                                    key={opt.id}
+                                    variant={generationStyle === opt.id ? "secondary" : "ghost"}
+                                    size="sm"
+                                    onClick={() => setGenerationStyle(opt.id)}
+                                    className="justify-start px-3 py-2 h-auto"
+                                >
+                                    <opt.icon className="mr-2 h-4 w-4"/>
+                                    {opt.label}
+                                </Button>
+                             ))}
+                           </div>
                         </PopoverContent>
                     </Popover>
                     <div className="animated-gradient-border-wrapper flex-1">
@@ -1601,6 +1601,10 @@ export default function ChatPageContent() {
           {isTabletOrMobile ? (
               <Sheet open={isSuggestionsPanelOpen} onOpenChange={setIsSuggestionsPanelOpen}>
                   <SheetContent side="right" className="w-[88vw] max-w-md p-0">
+                      <SheetHeader className="p-4 border-b">
+                         <SheetTitle className="sr-only">AI Suggestions</SheetTitle>
+                         <SheetDescription className="sr-only">A list of tasks and items suggested by the AI based on the conversation.</SheetDescription>
+                      </SheetHeader>
                       {suggestionsPanelContent}
                   </SheetContent>
               </Sheet>
