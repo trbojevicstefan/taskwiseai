@@ -199,7 +199,7 @@ const TaskDisplayItem: React.FC<{
               level={level + 1}
               isSelected={currentSelectedIds.has(subtask.id)}
               isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
-              onToggleSelection={onToggleSelection}
+              onToggleSelection={handleToggleSelection}
               getCheckboxState={getCheckboxState}
               currentSelectedIds={currentSelectedIds}
             />
@@ -1415,10 +1415,10 @@ export default function ChatPageContent() {
                  </Button>
             </div>
         </div>
-        <ScrollArea className="flex-1 p-2">
+        <ScrollArea className="flex-1">
+          <div className="p-2 space-y-2">
             {filteredSuggestions.length > 0 ? (
-            <div className="space-y-2 p-2">
-                {filteredSuggestions.map(task => (
+                filteredSuggestions.map(task => (
                     <Card key={task.id} className="shadow-lg border text-left w-full rounded-xl bg-background/50 overflow-hidden">
                         <CardHeader 
                           className="p-3 border-b flex flex-row items-center justify-between cursor-pointer"
@@ -1461,13 +1461,13 @@ export default function ChatPageContent() {
                             </CardContent>
                         )}
                     </Card>
-                ))}
-            </div>
+                ))
             ) : (
             <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
                 <Network size={40} className="mb-3 opacity-50" /><p className="text-sm">No active AI suggestions.</p><p className="text-xs">Tasks suggested by AI will appear here.</p>
             </div>
             )}
+          </div>
         </ScrollArea>
     </div>
   );
