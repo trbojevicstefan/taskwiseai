@@ -1,3 +1,4 @@
+
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -194,7 +195,7 @@ const TaskDisplayItem: React.FC<{
               onBreakDown={onBreakDown}
               onSimplify={onSimplify}
               onViewDetails={onViewDetails}
-              isProcessing={isProcessingAiAction}
+              isProcessing={isProcessing}
               level={level + 1}
               isSelected={currentSelectedIds.has(subtask.id)}
               isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
@@ -1449,7 +1450,7 @@ export default function ChatPageContent() {
                                         level={1}
                                         isSelected={selectedTaskIds.has(subtask.id)}
                                         isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
-                                        onToggleSelection={onToggleSelection}
+                                        onToggleSelection={handleToggleSelection}
                                         getCheckboxState={getCheckboxState}
                                         currentSelectedIds={selectedTaskIds}
                                     />
