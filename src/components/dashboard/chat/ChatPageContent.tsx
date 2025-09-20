@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, LayoutPanelLeft } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, LayoutPanelLeft, ListFilter, ChevronsRight, ChevronsLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -71,6 +71,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuPortal,
   DropdownMenuSubContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
 } from "@/components/ui/dropdown-menu";
 import {
   Popover,
@@ -137,7 +139,7 @@ const TaskDisplayItem: React.FC<{
             id={`task-select-${task.id}`}
             checked={isIndeterminate ? 'indeterminate' : isSelected}
             onCheckedChange={handleCheckboxChange}
-            className={cn("mr-2 shrink-0 border-accent data-[state=checked]:bg-accent data-[state=checked]:text-primary-foreground data-[state=indeterminate]:bg-accent/50 data-[state=indeterminate]:text-primary-foreground",
+            className={cn("mr-2 shrink-0 glowing-checkbox",
                          task.addedToProjectId && "opacity-50 cursor-not-allowed")}
             aria-label={`Select task ${task.title}`}
             disabled={!!task.addedToProjectId || isProcessing}
@@ -312,6 +314,13 @@ const styleOptions: { id: StyleOption, label: string, icon: React.ElementType }[
     { id: 'ai_gemini', label: 'Gemini', icon: Bot },
 ];
 
+type SuggestionFilter = "all" | "people" | "general" | "selected";
+const suggestionFilters: { key: SuggestionFilter; label: string }[] = [
+    { key: "all", label: "View All" },
+    { key: "people", label: "People Tasks" },
+    { key: "general", label: "General Tasks" },
+];
+
 
 export default function ChatPageContent() {
   const { user } = useAuth();
@@ -364,6 +373,10 @@ export default function ChatPageContent() {
   const [discoveredPeople, setDiscoveredPeople] = useState<any[]>([]);
 
   const [isSuggestionsPanelOpen, setIsSuggestionsPanelOpen] = useState(true);
+  
+  const [suggestionFilter, setSuggestionFilter] = useState<SuggestionFilter>("all");
+  const [expandedSuggestionSections, setExpandedSuggestionSections] = useState<Set<string>>(new Set());
+
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const currentMessages = getActiveSession()?.messages || [];
@@ -429,10 +442,15 @@ export default function ChatPageContent() {
       } else if (currentActiveSession.messages.length === 0) {
          setLastMessageForTaskGeneration(null);
       }
+       // When session changes, pre-expand all sections
+      const allSectionTitles = (currentActiveSession.suggestedTasks || []).map(t => t.title);
+      setExpandedSuggestionSections(new Set(allSectionTitles));
+
     } else {
       setSuggestedTasksPanel([]);
       setLastMessageForTaskGeneration(null);
       setEditableTitle("New Chat");
+      setExpandedSuggestionSections(new Set());
     }
     setSelectedTaskIds(new Set());
     setIsEditingTitle(false);
@@ -1244,6 +1262,42 @@ export default function ChatPageContent() {
 
   const currentSessionTitle = getActiveSession()?.title || "New Chat";
   const currentFolderId = getActiveSession()?.folderId;
+  
+  const filteredSuggestions = useMemo(() => {
+    if (suggestionFilter === 'all') {
+      return suggestedTasksPanel;
+    }
+    if (suggestionFilter === 'people') {
+      return suggestedTasksPanel.filter(task => task.title !== 'General Tasks');
+    }
+    if (suggestionFilter === 'general') {
+      return suggestedTasksPanel.filter(task => task.title === 'General Tasks');
+    }
+    return [];
+  }, [suggestionFilter, suggestedTasksPanel]);
+
+  const handleFilterChange = (filter: SuggestionFilter) => {
+      setSuggestionFilter(filter);
+      const allSectionTitles = (suggestedTasksPanel || []).map(t => t.title);
+      setExpandedSuggestionSections(new Set(allSectionTitles));
+  };
+  
+  const toggleSectionExpansion = (title: string) => {
+    setExpandedSuggestionSections(prev => {
+        const newSet = new Set(prev);
+        if (newSet.has(title)) {
+            newSet.delete(title);
+        } else {
+            newSet.add(title);
+        }
+        return newSet;
+    })
+  };
+  
+  const countCheckedSubtasks = (task: ExtractedTaskSchema): number => {
+    if (!task.subtasks) return 0;
+    return task.subtasks.filter(sub => selectedTaskIds.has(sub.id)).length;
+  };
 
 
   const DetailLevelButton = ({ level, label }: {level: 'light' | 'medium' | 'detailed', label: string}) => (
@@ -1333,82 +1387,79 @@ export default function ChatPageContent() {
                     checked={areAllUnaddedSuggestionsSelected}
                     onCheckedChange={(checked) => handleSelectAllSuggestions(Boolean(checked))}
                     disabled={unaddedTasksInPanel === 0 || isProcessingAiAction}
+                    className="glowing-checkbox"
                 />
                 <Label htmlFor="select-all-suggestions" className="text-sm font-medium">
-                    {areAllUnaddedSuggestionsSelected ? "Deselect" : "Select"} All ({unaddedTasksInPanel})
+                    Select All ({unaddedTasksInPanel})
                 </Label>
             </div>
-            <div className="flex items-center gap-1 text-xs">
-                {selectedTaskIds.size > 0 ? (
-                <>
-                    <Button onClick={handleOpenAssignDialog} size="sm" variant="outline" disabled={isProcessingAiAction || isLoadingPeople}>
-                    <UserPlus size={14} className="mr-1"/> Assign
-                    </Button>
-                    <DropdownMenu>
+             <div className="flex items-center gap-1">
+                <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm" disabled={isProcessingAiAction} className="h-8">
-                        <FileDown className="mr-2 h-4 w-4" /> Export
+                        <Button variant="outline" size="sm" className="h-8">
+                            <ListFilter className="mr-2 h-4 w-4"/>
+                            {suggestionFilters.find(f => f.key === suggestionFilter)?.label}
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
-                        <DropdownMenuItem onSelect={() => handleExport('md')}>Markdown (.md)</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => handleExport('csv')}>CSV (.csv)</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => handleExport('pdf')}>PDF (.pdf)</DropdownMenuItem>
+                        <DropdownMenuRadioGroup value={suggestionFilter} onValueChange={(v) => handleFilterChange(v as SuggestionFilter)}>
+                            {suggestionFilters.map(f => (
+                                <DropdownMenuRadioItem key={f.key} value={f.key}>{f.label}</DropdownMenuRadioItem>
+                            ))}
+                        </DropdownMenuRadioGroup>
                     </DropdownMenuContent>
-                    </DropdownMenu>
-                </>
-                ) : (
-                <>
-                    <DetailLevelButton level="light" label="Light" />
-                    <DetailLevelButton level="medium" label="Medium"/>
-                    <DetailLevelButton level="detailed" label="Detailed" />
-                </>
-                )}
+                </DropdownMenu>
+                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleFilterChange(suggestionFilters[(suggestionFilters.findIndex(f => f.key === suggestionFilter) + 1) % suggestionFilters.length].key)}>
+                     <ChevronsRight className="h-4 w-4" />
+                 </Button>
             </div>
         </div>
         <ScrollArea className="flex-1 p-2">
-            {suggestedTasksPanel.length > 0 ? (
+            {filteredSuggestions.length > 0 ? (
             <div className="space-y-2 p-2">
-                {suggestedTasksPanel.map(task => (
-                    <div key={task.id} className="text-left">
-                    <Card className="shadow-sm border text-left max-w-full rounded-xl">
-                        <CardHeader className="p-3 border-b">
-                            <div className="flex items-center justify-between">
-                                <CardTitle className="flex items-center text-base gap-2">
-                                    <UserIcon className="h-5 w-5 text-muted-foreground" />
-                                    <span className="truncate">{task.title}</span>
-                                </CardTitle>
-                                <QuickShare
-                                    task={task}
-                                    onShare={(destination, taskToShare) => toast({ title: `Sharing task "${taskToShare.title}" to ${destination}...`})}
-                                />
+                {filteredSuggestions.map(task => (
+                    <Card key={task.id} className="shadow-lg border text-left max-w-full rounded-xl bg-background/50 overflow-hidden">
+                        <CardHeader 
+                          className="p-3 border-b flex flex-row items-center justify-between cursor-pointer"
+                          onClick={() => toggleSectionExpansion(task.title)}
+                        >
+                            <div className="flex items-center gap-2 flex-grow min-w-0">
+                                <ChevronDown className={cn("h-5 w-5 text-muted-foreground transition-transform", !expandedSuggestionSections.has(task.title) && "-rotate-90")} />
+                                <UserIcon className="h-5 w-5 text-muted-foreground" />
+                                <CardTitle className="text-base truncate">{task.title}</CardTitle>
+                                <Badge variant="secondary" className="font-mono text-xs">{countCheckedSubtasks(task)}/{task.subtasks?.length || 0}</Badge>
                             </div>
+                            <QuickShare
+                                task={task}
+                                onShare={(destination, taskToShare) => toast({ title: `Sharing task "${taskToShare.title}" to ${destination}...`})}
+                            />
                         </CardHeader>
-                        <CardContent className="p-3 text-sm">
-                        {task.subtasks && task.subtasks.length > 0 ? (
-                            task.subtasks.map(subtask => (
-                                <TaskDisplayItem
-                                    key={subtask.id}
-                                    task={subtask}
-                                    onDismissSuggestion={dismissSuggestion}
-                                    onBreakDown={handleBreakDownTask}
-                                    onSimplify={handleSimplifyTask}
-                                    onViewDetails={handleViewDetails}
-                                    isProcessing={isProcessingAiAction}
-                                    level={1}
-                                    isSelected={selectedTaskIds.has(subtask.id)}
-                                    isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
-                                    onToggleSelection={handleToggleSelection}
-                                    getCheckboxState={getCheckboxState}
-                                    currentSelectedIds={selectedTaskIds}
-                                />
-                            ))
-                        ) : (
-                            <p className="text-muted-foreground text-xs px-4 py-2">No specific action items found for this topic.</p>
+                        {expandedSuggestionSections.has(task.title) && (
+                            <CardContent className="p-3 text-sm">
+                            {task.subtasks && task.subtasks.length > 0 ? (
+                                task.subtasks.map(subtask => (
+                                    <TaskDisplayItem
+                                        key={subtask.id}
+                                        task={subtask}
+                                        onDismissSuggestion={dismissSuggestion}
+                                        onBreakDown={handleBreakDownTask}
+                                        onSimplify={handleSimplifyTask}
+                                        onViewDetails={handleViewDetails}
+                                        isProcessing={isProcessingAiAction}
+                                        level={1}
+                                        isSelected={selectedTaskIds.has(subtask.id)}
+                                        isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
+                                        onToggleSelection={handleToggleSelection}
+                                        getCheckboxState={getCheckboxState}
+                                        currentSelectedIds={selectedTaskIds}
+                                    />
+                                ))
+                            ) : (
+                                <p className="text-muted-foreground text-xs px-4 py-2">No specific action items found for this topic.</p>
+                            )}
+                            </CardContent>
                         )}
-                        </CardContent>
                     </Card>
-                    </div>
                 ))}
             </div>
             ) : (

@@ -439,6 +439,23 @@
   .gem-icon-button-n8n {
     @apply bg-gradient-to-br from-purple-600 to-indigo-700;
   }
+  
+  /* Glowing checkbox */
+  .glowing-checkbox[data-state=checked] {
+      background-color: hsl(var(--chart-2));
+      border-color: hsl(var(--chart-2) / 0.8);
+      box-shadow: 0 0 8px hsl(var(--chart-2) / 0.5), 0 0 12px hsl(var(--chart-2) / 0.3);
+      animation: pulse-glow 2s infinite ease-in-out;
+  }
+  @keyframes pulse-glow {
+    0%, 100% {
+      box-shadow: 0 0 8px hsl(var(--chart-2) / 0.5), 0 0 12px hsl(var(--chart-2) / 0.3);
+    }
+    50% {
+       box-shadow: 0 0 16px hsl(var(--chart-2) / 0.7), 0 0 24px hsl(var(--chart-2) / 0.5);
+    }
+  }
+
 }
 
     
