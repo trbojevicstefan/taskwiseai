@@ -10,10 +10,30 @@ interface DragSelectSliderProps {
 }
 
 const SliderHandleIcon = () => (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-orange-400">
-        <path d="M12 5C12.5523 5 13 5.44772 13 6V18C13 18.5523 12.5523 19 12 19C11.4477 19 11 18.5523 11 18V6C11 5.44772 11.4477 5 12 5Z" fill="currentColor" fillOpacity="0.5"/>
-        <path d="M5 10V14C5 14.5523 5.44772 15 6 15H8C8.55228 15 9 14.5523 9 14V10C9 9.44772 8.55228 9 8 9H6C5.44772 9 5 9.44772 5 10Z" fill="currentColor"/>
-        <path d="M15 10V14C15 14.5523 15.4477 15 16 15H18C18.5523 15 19 14.5523 19 14V10C19 9.44772 18.5523 9 18 9H16C15.4477 9 15 9.44772 15 10Z" fill="currentColor"/>
+    <svg width="32" height="48" viewBox="0 0 32 48" fill="none" xmlns="http://www.w3.org/2000/svg" className="cursor-ns-resize">
+      <defs>
+        <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+          <feMerge>
+            <feMergeNode in="coloredBlur"/>
+            <feMergeNode in="SourceGraphic"/>
+          </feMerge>
+        </filter>
+      </defs>
+      <path d="M16 4C18.2091 4 20 5.79086 20 8V40C20 42.2091 18.2091 44 16 44C13.7909 44 12 42.2091 12 40V8C12 5.79086 13.7909 4 16 4Z" fill="url(#paint0_linear_81_2)"/>
+      <path d="M16 4C18.2091 4 20 5.79086 20 8V40C20 42.2091 18.2091 44 16 44C13.7909 44 12 42.2091 12 40V8C12 5.79086 13.7909 4 16 4Z" stroke="white" strokeOpacity="0.2" strokeWidth="1"/>
+      <g filter="url(#glow)" fill="hsl(var(--chart-2))">
+         <circle cx="8" cy="18" r="2"/>
+         <circle cx="24" cy="18" r="2"/>
+         <circle cx="8" cy="30" r="2"/>
+         <circle cx="24" cy="30" r="2"/>
+      </g>
+      <defs>
+        <linearGradient id="paint0_linear_81_2" x1="16" y1="4" x2="16" y2="44" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#4A4A4A"/>
+          <stop offset="1" stopColor="#2C2C2C"/>
+        </linearGradient>
+      </defs>
     </svg>
 );
 
@@ -23,7 +43,6 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
     const [handlePosition, setHandlePosition] = useState(0);
     const [dragStartPosition, setDragStartPosition] = useState(0);
     const sliderRef = useRef<HTMLDivElement>(null);
-    const trailRef = useRef<HTMLDivElement>(null);
 
     const handleMouseDown = useCallback((e: React.MouseEvent) => {
         if (!sliderRef.current) return;
@@ -99,24 +118,35 @@ export const DragSelectSlider: React.FC<DragSelectSliderProps> = ({ onSelectionC
     return (
         <div 
             ref={sliderRef}
-            className="w-8 bg-muted/20 border-r relative cursor-ns-resize"
+            className="w-8 flex-shrink-0 relative cursor-ns-resize"
             onMouseDown={handleMouseDown}
         >
+             {/* Slider Track */}
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-1 h-full bg-border/20 rounded-full" />
+            
+            {/* Trail */}
             {isDragging && (
-                 <>
-                    <div 
-                        ref={trailRef}
-                        className="absolute left-0 w-full bg-orange-400/20"
-                        style={{ top: `${trailTop}px`, height: `${trailHeight}px` }}
-                    />
-                    <div 
-                        className="absolute left-0 w-full h-8 flex items-center justify-center cursor-grabbing handle"
-                        style={{ transform: `translateY(${handlePosition - 16}px)`}}
-                    >
-                        <SliderHandleIcon />
-                    </div>
-                </>
+                 <div 
+                    className="absolute left-1/2 -translate-x-1/2 w-2 rounded-full"
+                    style={{ 
+                        top: `${trailTop}px`, 
+                        height: `${trailHeight}px`,
+                        background: 'radial-gradient(circle at top, hsl(var(--chart-2)), hsl(var(--chart-3)/0.8), hsl(var(--chart-4)/0.7))',
+                        boxShadow: '0 0 8px hsl(var(--chart-2)/0.6)'
+                    }}
+                />
             )}
+            {/* Handle */}
+             <div 
+                className="absolute left-1/2 -translate-x-1/2 h-12 w-8 flex items-center justify-center handle"
+                style={{ 
+                    transform: `translateY(${handlePosition - 24}px)`,
+                    opacity: isDragging ? 1 : 0,
+                    transition: 'opacity 0.2s ease-in-out'
+                }}
+            >
+                <SliderHandleIcon />
+            </div>
         </div>
     );
 };

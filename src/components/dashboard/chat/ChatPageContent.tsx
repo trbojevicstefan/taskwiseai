@@ -189,7 +189,7 @@ const TaskDisplayItem: React.FC<{
                 </DropdownMenu>
         </div>
       </div>
-      {task.description && <p className={cn("text-xs text-muted-foreground mt-0.5 pl-12 pr-1 cursor-pointer hover:underline whitespace-pre-wrap break-words", task.addedToProjectId && "line-through text-muted-foreground/70")} onClick={() => onViewDetails(task)}>{task.description}</p>}
+      {task.description && <p className={cn("text-xs text-muted-foreground mt-0.5 pl-12 pr-1 cursor-pointer hover:underline", task.addedToProjectId && "line-through text-muted-foreground/70")} onClick={() => onViewDetails(task)}>{task.description}</p>}
 
       {isExpanded && hasSubtasks && (
         <div className="mt-1">
@@ -1470,7 +1470,7 @@ export default function ChatPageContent() {
             }}
           />
           <ScrollArea className="flex-1" id="suggestion-scroll-area">
-            <div className={cn("p-2 space-y-2 overflow-hidden rounded-lg", isSelectionDragging && 'select-none')}>
+            <div className={cn("p-2 space-y-2 rounded-lg", isSelectionDragging && 'select-none')}>
               {filteredSuggestions.length > 0 ? (
                   filteredSuggestions.map(task => (
                       <Card key={task.id} className="shadow-lg border text-left w-full rounded-xl bg-background/50 overflow-hidden">
