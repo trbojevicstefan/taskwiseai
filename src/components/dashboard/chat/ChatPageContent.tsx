@@ -28,6 +28,8 @@ import { Label } from '@/components/ui/label';
 import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog';
 import QuickShare from '@/components/dashboard/chat/QuickShare';
 import PeopleDiscoveryDialog from '@/components/dashboard/people/PeopleDiscoveryDialog';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { useIsMobile } from '@/hooks/use-mobile';
 import {
   Dialog,
   DialogContent,
@@ -135,7 +137,7 @@ const TaskDisplayItem: React.FC<{
             id={`task-select-${task.id}`}
             checked={isIndeterminate ? 'indeterminate' : isSelected}
             onCheckedChange={handleCheckboxChange}
-            className={cn("mr-2 shrink-0 border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:bg-primary/50 data-[state=indeterminate]:text-primary-foreground",
+            className={cn("mr-2 shrink-0 border-accent data-[state=checked]:bg-accent data-[state=checked]:text-primary-foreground data-[state=indeterminate]:bg-accent/50 data-[state=indeterminate]:text-primary-foreground",
                          task.addedToProjectId && "opacity-50 cursor-not-allowed")}
             aria-label={`Select task ${task.title}`}
             disabled={!!task.addedToProjectId || isProcessing}
@@ -365,6 +367,7 @@ export default function ChatPageContent() {
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const currentMessages = getActiveSession()?.messages || [];
+  const isTabletOrMobile = useIsMobile();
   
   useEffect(() => {
     if (scrollAreaRef.current) {
@@ -434,8 +437,14 @@ export default function ChatPageContent() {
     setSelectedTaskIds(new Set());
     setIsEditingTitle(false);
     setPastedContent('');
-    setIsSuggestionsPanelOpen(currentActiveSession?.suggestedTasks?.length > 0);
-  }, [activeSessionId, getActiveSession]);
+    // Logic to show/hide panel based on screen size and content
+    const shouldShow = currentActiveSession?.suggestedTasks?.length > 0;
+    if (shouldShow && !isTabletOrMobile) {
+        setIsSuggestionsPanelOpen(true);
+    } else {
+        setIsSuggestionsPanelOpen(false);
+    }
+  }, [activeSessionId, getActiveSession, isTabletOrMobile]);
 
 
   useEffect(() => {
@@ -1315,6 +1324,102 @@ export default function ChatPageContent() {
     </div>
   );
 
+  const suggestionsPanelContent = (
+    <div className="flex flex-col h-full bg-card/80 backdrop-blur-sm border-l border-border">
+        <div className="p-4 border-b flex-wrap flex sm:flex-nowrap items-center justify-between gap-2 sticky top-0 bg-background/80 z-10">
+            <div className="flex items-center space-x-2">
+                <Checkbox
+                    id="select-all-suggestions"
+                    checked={areAllUnaddedSuggestionsSelected}
+                    onCheckedChange={(checked) => handleSelectAllSuggestions(Boolean(checked))}
+                    disabled={unaddedTasksInPanel === 0 || isProcessingAiAction}
+                />
+                <Label htmlFor="select-all-suggestions" className="text-sm font-medium">
+                    {areAllUnaddedSuggestionsSelected ? "Deselect" : "Select"} All ({unaddedTasksInPanel})
+                </Label>
+            </div>
+            <div className="flex items-center gap-1 text-xs">
+                {selectedTaskIds.size > 0 ? (
+                <>
+                    <Button onClick={handleOpenAssignDialog} size="sm" variant="outline" disabled={isProcessingAiAction || isLoadingPeople}>
+                    <UserPlus size={14} className="mr-1"/> Assign
+                    </Button>
+                    <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" disabled={isProcessingAiAction} className="h-8">
+                        <FileDown className="mr-2 h-4 w-4" /> Export
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        <DropdownMenuItem onSelect={() => handleExport('md')}>Markdown (.md)</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => handleExport('csv')}>CSV (.csv)</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => handleExport('pdf')}>PDF (.pdf)</DropdownMenuItem>
+                    </DropdownMenuContent>
+                    </DropdownMenu>
+                </>
+                ) : (
+                <>
+                    <DetailLevelButton level="light" label="Light" />
+                    <DetailLevelButton level="medium" label="Medium"/>
+                    <DetailLevelButton level="detailed" label="Detailed" />
+                </>
+                )}
+            </div>
+        </div>
+        <ScrollArea className="flex-1 p-2">
+            {suggestedTasksPanel.length > 0 ? (
+            <div className="space-y-2 p-2">
+                {suggestedTasksPanel.map(task => (
+                    <div key={task.id} className="text-left">
+                    <Card className="shadow-sm border text-left max-w-full rounded-xl">
+                        <CardHeader className="p-3 border-b">
+                            <div className="flex items-center justify-between">
+                                <CardTitle className="flex items-center text-base gap-2">
+                                    <UserIcon className="h-5 w-5 text-muted-foreground" />
+                                    <span className="truncate">{task.title}</span>
+                                </CardTitle>
+                                <QuickShare
+                                    task={task}
+                                    onShare={(destination, taskToShare) => toast({ title: `Sharing task "${taskToShare.title}" to ${destination}...`})}
+                                />
+                            </div>
+                        </CardHeader>
+                        <CardContent className="p-3 text-sm">
+                        {task.subtasks && task.subtasks.length > 0 ? (
+                            task.subtasks.map(subtask => (
+                                <TaskDisplayItem
+                                    key={subtask.id}
+                                    task={subtask}
+                                    onDismissSuggestion={dismissSuggestion}
+                                    onBreakDown={handleBreakDownTask}
+                                    onSimplify={handleSimplifyTask}
+                                    onViewDetails={handleViewDetails}
+                                    isProcessing={isProcessingAiAction}
+                                    level={1}
+                                    isSelected={selectedTaskIds.has(subtask.id)}
+                                    isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
+                                    onToggleSelection={handleToggleSelection}
+                                    getCheckboxState={getCheckboxState}
+                                    currentSelectedIds={selectedTaskIds}
+                                />
+                            ))
+                        ) : (
+                            <p className="text-muted-foreground text-xs px-4 py-2">No specific action items found for this topic.</p>
+                        )}
+                        </CardContent>
+                    </Card>
+                    </div>
+                ))}
+            </div>
+            ) : (
+            <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
+                <Sparkles size={40} className="mb-3 opacity-50" /><p className="text-sm">No active AI suggestions.</p><p className="text-xs">Tasks suggested by AI will appear here.</p>
+            </div>
+            )}
+        </ScrollArea>
+    </div>
+  );
+
   return (
     <>
       <div className="flex flex-col h-full">
@@ -1322,18 +1427,18 @@ export default function ChatPageContent() {
             <Button onClick={handleNewChat} variant="outline" size="sm" disabled={isSendingMessage || isProcessingAiAction} className="gem-button bg-background">
                 <PlusCircle className="mr-2 h-4 w-4"/> New Chat
             </Button>
-            <Button onClick={() => setIsSuggestionsPanelOpen(!isSuggestionsPanelOpen)} variant="outline" size="sm" disabled={!suggestedTasksPanel.length} className="gem-button bg-background">
-              <LayoutPanelLeft className="mr-2 h-4 w-4"/>
-              Suggestions
-              {suggestedTasksPanel.length > 0 && (
-                <span className="ml-2 bg-primary text-primary-foreground text-xs font-bold px-2 py-0.5 rounded-full">
-                  {unaddedTasksInPanel}
+            {suggestedTasksPanel.length > 0 && (
+                <Button onClick={() => setIsSuggestionsPanelOpen(prev => !prev)} variant="outline" size="sm" className="gem-button bg-background">
+                <LayoutPanelLeft className="mr-2 h-4 w-4"/>
+                Suggestions
+                <span className="ml-2 bg-accent text-accent-foreground text-xs font-bold px-2 py-0.5 rounded-full">
+                    {unaddedTasksInPanel}
                 </span>
-              )}
-            </Button>
+                </Button>
+            )}
         </DashboardHeader>
 
-        <div className="flex-1 flex min-h-0 relative">
+        <div className="flex-1 flex min-h-0">
           <div className="flex-1 flex flex-col bg-transparent">
             <ScrollArea className="flex-1" ref={scrollAreaRef}>
                 <div className="p-4 space-y-6">
@@ -1442,105 +1547,19 @@ export default function ChatPageContent() {
             </div>
           </div>
           
-          <div className={cn(
-              "flex flex-col bg-card/80 backdrop-blur-sm border-l border-border transition-all duration-300 ease-in-out absolute right-0 top-0 h-full z-10",
-              isSuggestionsPanelOpen ? "w-full max-w-sm md:max-w-md lg:max-w-lg" : "w-0",
-              isSuggestionsPanelOpen ? "translate-x-0" : "translate-x-full"
-          )}>
-            <div className={cn("flex flex-col h-full", !isSuggestionsPanelOpen && "hidden")}>
-                <div className="p-4 border-b flex-wrap flex sm:flex-nowrap items-center justify-between gap-2">
-                    <div className="flex items-center space-x-2">
-                        <Checkbox
-                            id="select-all-suggestions"
-                            checked={areAllUnaddedSuggestionsSelected}
-                            onCheckedChange={(checked) => handleSelectAllSuggestions(Boolean(checked))}
-                            disabled={unaddedTasksInPanel === 0 || isProcessingAiAction}
-                        />
-                        <Label htmlFor="select-all-suggestions" className="text-sm font-medium">
-                            {areAllUnaddedSuggestionsSelected ? "Deselect" : "Select"} All ({unaddedTasksInPanel})
-                        </Label>
-                    </div>
-                    <div className="flex items-center gap-1 text-xs">
-                        {selectedTaskIds.size > 0 ? (
-                        <>
-                            <Button onClick={handleOpenAssignDialog} size="sm" variant="outline" disabled={isProcessingAiAction || isLoadingPeople}>
-                            <UserPlus size={14} className="mr-1"/> Assign
-                            </Button>
-                            <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="outline" size="sm" disabled={isProcessingAiAction} className="h-8">
-                                <FileDown className="mr-2 h-4 w-4" /> Export
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent>
-                                <DropdownMenuItem onSelect={() => handleExport('md')}>Markdown (.md)</DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => handleExport('csv')}>CSV (.csv)</DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => handleExport('pdf')}>PDF (.pdf)</DropdownMenuItem>
-                            </DropdownMenuContent>
-                            </DropdownMenu>
-                        </>
-                        ) : (
-                        <>
-                            <DetailLevelButton level="light" label="Light" />
-                            <DetailLevelButton level="medium" label="Medium"/>
-                            <DetailLevelButton level="detailed" label="Detailed" />
-                        </>
-                        )}
-                    </div>
-                </div>
-                <ScrollArea className="flex-1 p-2">
-                    {suggestedTasksPanel.length > 0 ? (
-                    <div className="space-y-2">
-                        {suggestedTasksPanel.map(task => (
-                            <div key={task.id} className="text-left">
-                            <Card className="shadow-lg border text-left max-w-full">
-                                <CardHeader className="p-3 border-b">
-                                    <div className="flex items-center justify-between">
-                                        <CardTitle className="flex items-center text-base gap-2">
-                                            <UserIcon className="h-5 w-5 text-muted-foreground" />
-                                            <span className="truncate">{task.title}</span>
-                                        </CardTitle>
-                                        <QuickShare
-                                            task={task}
-                                            onShare={(destination, taskToShare) => toast({ title: `Sharing task "${taskToShare.title}" to ${destination}...`})}
-                                        />
-                                    </div>
-                                </CardHeader>
-                                <CardContent className="p-3 text-sm">
-                                {task.subtasks && task.subtasks.length > 0 ? (
-                                    task.subtasks.map(subtask => (
-                                        <TaskDisplayItem
-                                            key={subtask.id}
-                                            task={subtask}
-                                            onDismissSuggestion={dismissSuggestion}
-                                            onBreakDown={handleBreakDownTask}
-                                            onSimplify={handleSimplifyTask}
-                                            onViewDetails={handleViewDetails}
-                                            isProcessing={isProcessingAiAction}
-                                            level={1}
-                                            isSelected={selectedTaskIds.has(subtask.id)}
-                                            isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
-                                            onToggleSelection={handleToggleSelection}
-                                            getCheckboxState={getCheckboxState}
-                                            currentSelectedIds={selectedTaskIds}
-                                        />
-                                    ))
-                                ) : (
-                                    <p className="text-muted-foreground text-xs px-4 py-2">No specific action items found for this topic.</p>
-                                )}
-                                </CardContent>
-                            </Card>
-                            </div>
-                        ))}
-                    </div>
-                    ) : (
-                    <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
-                        <Sparkles size={40} className="mb-3 opacity-50" /><p className="text-sm">No active AI suggestions.</p><p className="text-xs">Tasks suggested by AI will appear here.</p>
-                    </div>
-                    )}
-                </ScrollArea>
-            </div>
-          </div>
+          {isTabletOrMobile ? (
+              <Sheet open={isSuggestionsPanelOpen} onOpenChange={setIsSuggestionsPanelOpen}>
+                  <SheetContent side="right" className="w-[88vw] max-w-md p-0">
+                      {suggestionsPanelContent}
+                  </SheetContent>
+              </Sheet>
+          ) : (
+              isSuggestionsPanelOpen && (
+                  <aside className="w-full max-w-sm md:max-w-md lg:max-w-lg">
+                      {suggestionsPanelContent}
+                  </aside>
+              )
+          )}
         </div>
       </div>
 
