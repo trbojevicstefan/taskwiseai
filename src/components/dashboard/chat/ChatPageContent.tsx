@@ -1531,7 +1531,7 @@ export default function ChatPageContent() {
                                           onViewDetails={handleViewDetails}
                                           isProcessing={isProcessingAiAction}
                                           level={1}
-                                          isSelected={currentSelectedIds.has(subtask.id)}
+                                          isSelected={selectedTaskIds.has(subtask.id)}
                                           isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
                                           onToggleSelection={handleToggleSelection}
                                           getCheckboxState={getCheckboxState}
@@ -1840,3 +1840,5 @@ export default function ChatPageContent() {
     </>
   );
 }
+
+    
