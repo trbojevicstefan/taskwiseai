@@ -96,7 +96,7 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
       yOffsetsByLevel[level] += subtreeHeight + VERTICAL_GAP;
 
       if (parentX !== null && parentY !== null) {
-        const parentNodeElement = nodeRefs.current.get(positionedNodes.find(p => p.node.id === node.id)?.node.parentId || "");
+        const parentNodeElement = nodeRefs.current.get(positionedNodes.find(p => p.node.id === node.id)?.parentId || "");
         const parentRenderedHeight = parentNodeElement?.offsetHeight || NODE_BASE_HEIGHT;
         const startX = parentX + NODE_WIDTH;
         const startY = parentY + parentRenderedHeight / 2;
@@ -226,12 +226,14 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
                   ))}
                   {taskForDetailView && selectedNodeLayout && (
                     <div
-                      className="absolute z-40"
+                      className="absolute z-40 transition-all duration-300"
                       style={{
                         top: selectedNodeLayout.y - 40,
                         left: selectedNodeLayout.x + 256 + 24,
                         width: DETAIL_PANEL_WIDTH,
                         pointerEvents: detailedNodeId ? 'auto' : 'none',
+                        opacity: detailedNodeId ? 1 : 0,
+                        transform: detailedNodeId ? 'translateX(0)' : 'translateX(-20px)',
                       }}
                     >
                       <ExploreDetailPanel
@@ -253,3 +255,5 @@ const ExploreDisplay = React.forwardRef<HTMLDivElement, ExploreDisplayProps>(({
 ExploreDisplay.displayName = "ExploreDisplay";
 
 export default ExploreDisplay;
+
+    

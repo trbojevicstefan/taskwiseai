@@ -141,7 +141,7 @@ const SidebarProvider = React.forwardRef<
               } as React.CSSProperties
             }
             className={cn(
-              "group/sidebar-wrapper min-h-svh",
+              "group/sidebar-wrapper",
               className
             )}
             ref={ref}
@@ -287,8 +287,8 @@ SidebarTrigger.displayName = "SidebarTrigger"
 
 const SidebarRail = React.forwardRef<
   HTMLButtonElement,
-  React.ComponentProps<"button">
->(({ className, ...props }, ref) => {
+  React.ComponentProps<"button"> & { withhandle?: boolean }
+>(({ className, withhandle = false, ...props }, ref) => {
   const { toggleSidebar } = useSidebar()
 
   return (
@@ -309,7 +309,31 @@ const SidebarRail = React.forwardRef<
         className
       )}
       {...props}
-    />
+    >
+      {withhandle && (
+        <div className="z-10 flex h-4 w-3 items-center justify-center rounded-sm border bg-border">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="lucide lucide-grip-vertical h-2.5 w-2.5"
+          >
+            <circle cx="9" cy="12" r="1"></circle>
+            <circle cx="9" cy="5" r="1"></circle>
+            <circle cx="9" cy="19" r="1"></circle>
+            <circle cx="15" cy="12" r="1"></circle>
+            <circle cx="15" cy="5" r="1"></circle>
+            <circle cx="15" cy="19" r="1"></circle>
+          </svg>
+        </div>
+      )}
+    </button>
   )
 })
 SidebarRail.displayName = "SidebarRail"
@@ -763,3 +787,5 @@ export {
   SidebarTrigger,
   useSidebar,
 }
+
+    

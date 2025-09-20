@@ -56,19 +56,19 @@ Mark: You got it.
 
 const birthdayPlanTasks: ExtractedTaskSchema[] = [
     { id: 'bp-1', title: 'Guest List & Invitations', priority: 'high', subtasks: [
-        { id: 'bp-1-1', title: 'Finalize guest list', priority: 'high', subtasks: null },
-        { id: 'bp-1-2', title: 'Design and send out invitations', priority: 'medium', dueAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(), subtasks: null },
-        { id: 'bp-1-3', title: 'Track RSVPs', priority: 'low', subtasks: null },
+        { id: 'bp-1-1', title: 'Finalize guest list', priority: 'high', subtasks: null, description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null, assignee: null, assigneeName: null },
+        { id: 'bp-1-2', title: 'Design and send out invitations', priority: 'medium', dueAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(), subtasks: null, description: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null, assignee: null, assigneeName: null },
+        { id: 'bp-1-3', title: 'Track RSVPs', priority: 'low', subtasks: null, description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null, assignee: null, assigneeName: null },
     ], description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null, assignee: null, assigneeName: null },
     { id: 'bp-2', title: 'Venue & Decorations', priority: 'high', subtasks: [
-        { id: 'bp-2-1', title: 'Book party venue', priority: 'high', subtasks: null },
-        { id: 'bp-2-2', title: 'Plan theme and decorations', priority: 'medium', subtasks: null },
-        { id: 'bp-2-3', title: 'Purchase or make decorations', priority: 'medium', subtasks: null },
+        { id: 'bp-2-1', title: 'Book party venue', priority: 'high', subtasks: null, description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null, assignee: null, assigneeName: null },
+        { id: 'bp-2-2', title: 'Plan theme and decorations', priority: 'medium', subtasks: null, description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null, assignee: null, assigneeName: null },
+        { id: 'bp-2-3', title: 'Purchase or make decorations', priority: 'medium', subtasks: null, description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null, assignee: null, assigneeName: null },
     ], description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null, assignee: null, assigneeName: null },
     { id: 'bp-3', title: 'Food & Drinks', priority: 'medium', subtasks: [
-        { id: 'bp-3-1', title: 'Plan the menu', priority: 'medium', subtasks: null },
-        { id: 'bp-3-2', title: 'Order the birthday cake', priority: 'high', subtasks: null },
-        { id: 'bp-3-3', title: 'Buy drinks and snacks', priority: 'low', subtasks: null },
+        { id: 'bp-3-1', title: 'Plan the menu', priority: 'medium', subtasks: null, description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null, assignee: null, assigneeName: null },
+        { id: 'bp-3-2', title: 'Order the birthday cake', priority: 'high', subtasks: null, description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null, assignee: null, assigneeName: null },
+        { id: 'bp-3-3', title: 'Buy drinks and snacks', priority: 'low', subtasks: null, description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null, assignee: null, assigneeName: null },
     ], description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null, assignee: null, assigneeName: null },
 ];
 
@@ -169,6 +169,15 @@ const OnboardingWizard = () => {
                         ...task,
                         id: `${parentId}-${Math.random().toString(16).slice(2,6)}`,
                         subtasks: task.subtasks ? task.subtasks.map((sub:any, index:number) => assignUniqueIds(sub, `${parentId}-${index}`)) : null,
+                        description: task.description || null,
+                        dueAt: task.dueAt || null,
+                        aiAssistanceText: task.aiAssistanceText || null,
+                        firestoreTaskId: task.firestoreTaskId || null,
+                        addedToProjectId: task.addedToProjectId || null,
+                        addedToProjectName: task.addedToProjectName || null,
+                        researchBrief: task.researchBrief || null,
+                        assignee: task.assignee || null,
+                        assigneeName: task.assigneeName || null,
                       });
                     const rootTask = assignUniqueIds(result.rootTask);
                     await createNewExploreSession(cakeTopic, [sanitizeTaskForFirestore(rootTask)], result.rootTask.title);
@@ -308,3 +317,5 @@ const OnboardingWizard = () => {
 };
 
 export default OnboardingWizard;
+
+    
