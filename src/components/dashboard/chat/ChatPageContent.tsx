@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, LayoutPanelLeft, ListFilter, ChevronsRight, ChevronsLeft } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, LayoutPanelLeft, ListFilter, ChevronsRight, ChevronsLeft, Network } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -427,7 +427,7 @@ export default function ChatPageContent() {
 
 
   const getInitials = (name: string | null | undefined) => (name ? name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) : 'U');
-  const userAvatar = user?.photoURL || `https://placehold.co/40x40.png?text=${getInitials(user?.displayName)}`;
+  const userAvatar = user?.photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${user?.displayName || user?.email}`;
   const userName = user?.displayName || 'User';
   const aiName = "TaskWise AI";
 
@@ -1464,7 +1464,7 @@ export default function ChatPageContent() {
             </div>
             ) : (
             <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">
-                <Sparkles size={40} className="mb-3 opacity-50" /><p className="text-sm">No active AI suggestions.</p><p className="text-xs">Tasks suggested by AI will appear here.</p>
+                <Network size={40} className="mb-3 opacity-50" /><p className="text-sm">No active AI suggestions.</p><p className="text-xs">Tasks suggested by AI will appear here.</p>
             </div>
             )}
         </ScrollArea>
@@ -1520,7 +1520,7 @@ export default function ChatPageContent() {
                             />
                             {msg.sender === 'user' && (
                                 <Avatar className="h-9 w-9 border shrink-0">
-                                    <AvatarImage src={msg.avatar} alt={msg.name || 'User'} data-ai-hint="profile picture" />
+                                    <AvatarImage src={msg.avatar} alt={msg.name || 'User'} data-ai-hint="profile user"/>
                                     <AvatarFallback>{getInitials(msg.name)}</AvatarFallback>
                                 </Avatar>
                             )}
@@ -1552,27 +1552,27 @@ export default function ChatPageContent() {
                   )}
                 <div className="flex w-full items-center gap-2">
                     <Popover>
-                      <PopoverTrigger asChild>
-                        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary">
-                          <CurrentStyleIcon className="h-5 w-5" />
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-1">
-                         <div className="grid grid-cols-2 gap-1">
-                           {styleOptions.map(opt => (
-                              <Button
-                                  key={opt.id}
-                                  variant={generationStyle === opt.id ? "secondary" : "ghost"}
-                                  size="sm"
-                                  onClick={() => setGenerationStyle(opt.id)}
-                                  className="justify-start"
-                              >
-                                  <opt.icon className="mr-2 h-4 w-4"/>
-                                  {opt.label}
-                              </Button>
-                           ))}
-                         </div>
-                      </PopoverContent>
+                        <PopoverTrigger asChild>
+                            <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary flex-shrink-0">
+                                <CurrentStyleIcon className="h-5 w-5" />
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-2" align="start">
+                            <div className="grid grid-cols-2 gap-2">
+                                {styleOptions.map(opt => (
+                                    <Button
+                                        key={opt.id}
+                                        variant={generationStyle === opt.id ? "secondary" : "ghost"}
+                                        size="sm"
+                                        onClick={() => setGenerationStyle(opt.id)}
+                                        className="justify-start px-3 py-2 h-auto"
+                                    >
+                                        <opt.icon className="mr-2 h-4 w-4"/>
+                                        {opt.label}
+                                    </Button>
+                                ))}
+                            </div>
+                        </PopoverContent>
                     </Popover>
                     <div className="animated-gradient-border-wrapper flex-1">
                         <Input
