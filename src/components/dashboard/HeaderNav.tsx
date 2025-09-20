@@ -20,6 +20,7 @@ import { usePasteAction } from '@/contexts/PasteActionContext';
 import { useUIState } from '@/contexts/UIStateContext';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useToast } from '@/hooks/use-toast';
+import { useIsMobile } from '@/hooks/use-mobile'; // Import the hook
 
 export default function HeaderNav() {
   const { user, logout, updateUserProfile } = useAuth();
@@ -28,6 +29,7 @@ export default function HeaderNav() {
   const { openPasteDialog } = usePasteAction();
   const { showCopyHint } = useUIState();
   const { toast } = useToast();
+  const isMobile = useIsMobile(); // Use the hook
 
 
   const getInitials = (name: string | null | undefined) => {
@@ -61,59 +63,64 @@ export default function HeaderNav() {
   return (
     <div className="flex items-center gap-2 sm:gap-4">
         <SidebarTrigger className="md:hidden"/>
-        <TooltipProvider>
-        <Tooltip open={showCopyHint}>
-            <TooltipTrigger asChild>
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Help"
-                    className="h-9 w-9"
-                >
-                    <HelpCircle className="h-5 w-5" />
-                </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent className="w-64" align="end">
-                    <DropdownMenuLabel>Quick Help & Tips</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => openPasteDialog('')}>
-                        <ClipboardPaste className="mr-2 h-4 w-4" />
-                        <span>Paste Content (Ctrl+V)</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem>
-                        <Copy className="mr-2 h-4 w-4" />
-                        <span>Copy Selected (Ctrl+C)</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={handleResetOnboarding}>
-                        <RefreshCw className="mr-2 h-4 w-4" />
-                        <span>Reset Onboarding Wizard</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                        You can paste content from anywhere in the app to get started. Select tasks in Chat or Planning to copy them.
-                    </DropdownMenuLabel>
-                </DropdownMenuContent>
-            </DropdownMenu>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" align="center" className="flex items-center gap-2 bg-primary text-primary-foreground">
-                <Command size={14} />
-                <p>+ C to copy selected</p>
-            </TooltipContent>
-        </Tooltip>
-        </TooltipProvider>
+        
+        {/* Help Button - Hidden on Mobile */}
+        <div className="hidden sm:flex">
+            <TooltipProvider>
+            <Tooltip open={showCopyHint}>
+                <TooltipTrigger asChild>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Help"
+                        className="h-9 w-9"
+                    >
+                        <HelpCircle className="h-5 w-5" />
+                    </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent className="w-64" align="end">
+                        <DropdownMenuLabel>Quick Help & Tips</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => openPasteDialog('')}>
+                            <ClipboardPaste className="mr-2 h-4 w-4" />
+                            <span>Paste Content (Ctrl+V)</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem>
+                            <Copy className="mr-2 h-4 w-4" />
+                            <span>Copy Selected (Ctrl+C)</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={handleResetOnboarding}>
+                            <RefreshCw className="mr-2 h-4 w-4" />
+                            <span>Reset Onboarding Wizard</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                            You can paste content from anywhere in the app to get started. Select tasks in Chat or Planning to copy them.
+                        </DropdownMenuLabel>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" align="center" className="flex items-center gap-2 bg-primary text-primary-foreground">
+                    <Command size={14} />
+                    <p>+ C to copy selected</p>
+                </TooltipContent>
+            </Tooltip>
+            </TooltipProvider>
+        </div>
 
+        {/* Theme Toggle - Hidden on Mobile */}
         <Button
-        variant="ghost"
-        size="icon"
-        onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-        aria-label="Toggle theme"
-        className="h-9 w-9"
+            variant="ghost"
+            size="icon"
+            onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+            aria-label="Toggle theme"
+            className="h-9 w-9 hidden sm:inline-flex"
         >
-        <Sun className="h-5 w-5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-        <Moon className="absolute h-5 w-5 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+            <Sun className="h-5 w-5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+            <Moon className="absolute h-5 w-5 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
         </Button>
 
         {user && (
@@ -147,6 +154,22 @@ export default function HeaderNav() {
                 <Building className="mr-2 h-4 w-4" />
                 <span>Workspace settings</span>
             </DropdownMenuItem>
+            
+            {/* Mobile-only menu items */}
+            {isMobile && (
+                <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
+                        {theme === 'light' ? <Moon className="mr-2 h-4 w-4" /> : <Sun className="mr-2 h-4 w-4" />}
+                        <span>Toggle Theme</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => openPasteDialog('')}>
+                        <HelpCircle className="mr-2 h-4 w-4" />
+                        <span>Help & Tips</span>
+                    </DropdownMenuItem>
+                </>
+            )}
+
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => router.push('/settings')}>
                 <Settings className="mr-2 h-4 w-4" />
