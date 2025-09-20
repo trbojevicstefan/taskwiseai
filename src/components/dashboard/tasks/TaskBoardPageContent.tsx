@@ -89,13 +89,15 @@ export default function TaskBoardPageContent() {
         const activeTask = allTasks.find(t => t.id === active.id);
         const overTask = allTasks.find(t => t.id === over.id);
 
-        if (!activeTask || !overTask) return;
+        if (!activeTask) return;
 
-        // Change status if dropped in a new column
-        if (activeTask.status !== overTask.status) {
-            await updateTask(active.id as string, { status: overTask.status });
+        // Determine the new status from the column the task was dropped into.
+        const overColumnStatus = (over.data.current?.sortable.containerId || overTask?.status) as Task['status'];
+        
+        if (activeTask.status !== overColumnStatus) {
+            await updateTask(active.id as string, { status: overColumnStatus });
+            toast({ title: "Task Moved", description: `Task status updated to "${overColumnStatus}".`});
         }
-        toast({ title: "Task Moved", description: `Task status updated to "${overTask.status}".`})
     }
   };
 

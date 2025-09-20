@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, MessageSquare as MessageSquareIcon, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, ListChecks, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2, ListFilter, SlidersHorizontal, Share, GitCommitVertical } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, ListChecks, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2, ListFilter, SlidersHorizontal, Share, GitCommitVertical } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -160,7 +160,7 @@ const TaskDisplayItem: React.FC<{
                 </Button>
               )}
               {!hasSubtasks && <div className="w-7 h-6 mr-1 shrink-0" />} {/* Placeholder for alignment */}
-              <span className={cn("text-sm cursor-pointer hover:underline min-w-0 whitespace-pre-wrap break-words", level === 0 ? "font-semibold text-card-foreground" : "font-normal text-muted-foreground", task.addedToProjectId && "line-through text-muted-foreground/70")} onClick={() => onViewDetails(task)}>{task.title}</span>
+              <span className={cn("text-sm cursor-pointer hover:underline min-w-0", level === 0 ? "font-semibold text-card-foreground" : "font-normal text-muted-foreground", task.addedToProjectId && "line-through text-muted-foreground/70")} onClick={() => onViewDetails(task)}>{task.title}</span>
             </div>
             {task.description && <p className={cn("text-xs text-muted-foreground mt-0.5 ml-8 pr-1 cursor-pointer hover:underline", isSelected && "text-foreground", task.addedToProjectId && "line-through text-muted-foreground/70")} onClick={() => onViewDetails(task)}>{task.description}</p>}
           </div>
@@ -206,11 +206,11 @@ const TaskDisplayItem: React.FC<{
               onBreakDown={onBreakDown}
               onSimplify={onSimplify}
               onViewDetails={onViewDetails}
-              isProcessing={isProcessingAiAction}
+              isProcessing={isProcessing}
               level={level + 1}
               isSelected={currentSelectedIds.has(subtask.id)}
               isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
-              onToggleSelection={handleToggleSelection}
+              onToggleSelection={onToggleSelection}
               getCheckboxState={getCheckboxState}
               currentSelectedIds={currentSelectedIds}
             />
@@ -609,37 +609,39 @@ export default function ChatPageContent() {
 };
   
     // Keyboard shortcut for copying selected tasks
+    const handleCopySelected = () => {
+        if (selectedTaskIds.size > 0) {
+            const getSelectedTasksRecursive = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+                return tasks.reduce((acc, task) => {
+                    if (selectedTaskIds.has(task.id)) {
+                        acc.push(task);
+                    } else if (task.subtasks) {
+                        const selectedSubtasks = getSelectedTasksRecursive(task.subtasks);
+                        if (selectedSubtasks.length > 0) {
+                            acc.push({ ...task, subtasks: selectedSubtasks });
+                        }
+                    }
+                    return acc;
+                }, [] as ExtractedTaskSchema[]);
+            };
+
+            const tasksToCopy = getSelectedTasksRecursive(suggestedTasksPanel);
+            const textToCopy = formatTasksToText(tasksToCopy);
+            
+            navigator.clipboard.writeText(textToCopy).then(() => {
+                toast({ title: "Copied!", description: `${selectedTaskIds.size} tasks copied to clipboard.` });
+            }).catch(err => {
+                console.error('Failed to copy tasks: ', err);
+                toast({ title: "Copy Failed", variant: "destructive" });
+            });
+        }
+    };
+    
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
             if ((event.ctrlKey || event.metaKey) && event.key === 'c') {
-                if (selectedTaskIds.size > 0) {
-                    event.preventDefault();
-                    
-                    const getSelectedTasksRecursive = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
-                        return tasks.reduce((acc, task) => {
-                            if (selectedTaskIds.has(task.id)) {
-                                acc.push(task);
-                            } else if (task.subtasks) {
-                                const selectedSubtasks = getSelectedTasksRecursive(task.subtasks);
-                                if (selectedSubtasks.length > 0) {
-                                    // If only subtasks are selected, we might want to represent the parent context
-                                    acc.push({ ...task, subtasks: selectedSubtasks });
-                                }
-                            }
-                            return acc;
-                        }, [] as ExtractedTaskSchema[]);
-                    };
-                    
-                    const tasksToCopy = getSelectedTasksRecursive(suggestedTasksPanel);
-                    const textToCopy = formatTasksToText(tasksToCopy);
-                    
-                    navigator.clipboard.writeText(textToCopy).then(() => {
-                        toast({ title: "Copied!", description: `${selectedTaskIds.size} tasks copied to clipboard.` });
-                    }).catch(err => {
-                        console.error('Failed to copy tasks: ', err);
-                        toast({ title: "Copy Failed", variant: "destructive" });
-                    });
-                }
+                event.preventDefault();
+                handleCopySelected();
             }
         };
 
@@ -1392,8 +1394,6 @@ export default function ChatPageContent() {
   
   const headerTitle = (
       <div className="flex items-center gap-2 flex-grow min-w-0">
-          <div className="md:hidden">
-          </div>
           <div className="flex items-center gap-2 min-w-0">
               {isEditingTitle && activeSessionId ? (
                   <Input
@@ -1480,7 +1480,7 @@ export default function ChatPageContent() {
             onDragStart={() => setIsSelectionDragging(true)}
             onDragEnd={(e) => {
               setIsSelectionDragging(false);
-              if (selectedTaskIds.size > 0) {
+              if (selectedTaskIds.size > 0 && !isTabletOrMobile) {
                 const clientX = (e as MouseEvent).clientX ?? (e as TouchEvent).touches[0]?.clientX;
                 const clientY = (e as MouseEvent).clientY ?? (e as TouchEvent).touches[0]?.clientY;
                 setRadialMenuState({ open: true, x: clientX, y: clientY });
@@ -1531,7 +1531,7 @@ export default function ChatPageContent() {
                                           onViewDetails={handleViewDetails}
                                           isProcessing={isProcessingAiAction}
                                           level={1}
-                                          isSelected={selectedTaskIds.has(subtask.id)}
+                                          isSelected={currentSelectedIds.has(subtask.id)}
                                           isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
                                           onToggleSelection={handleToggleSelection}
                                           getCheckboxState={getCheckboxState}
@@ -1556,11 +1556,14 @@ export default function ChatPageContent() {
         {selectedTaskIds.size > 0 && !isSelectionDragging && (
           <div className="p-2 border-t bg-background/90 backdrop-blur-sm z-10">
              {isTabletOrMobile ? (
-                <div className="fixed bottom-0 left-0 right-0 p-4 bg-background/90 backdrop-blur-sm border-t z-50">
+                <div className="fixed bottom-0 left-0 right-0 p-4 bg-background/95 backdrop-blur-sm border-t z-50">
                     <div className="flex flex-col gap-2">
                         <Button onClick={handleOpenAssignDialog} className="w-full justify-start h-12 text-base bg-blue-600 hover:bg-blue-500"><UserPlus size={18} className="mr-3"/> Assign to Person</Button>
                         <Button onClick={handleOpenDueDateDialog} className="w-full justify-start h-12 text-base bg-purple-600 hover:bg-purple-500"><CalendarDays size={18} className="mr-3"/> Set Due Date</Button>
-                         <Button onClick={() => handleExport('md')} className="w-full justify-start h-12 text-base bg-gray-700 hover:bg-gray-600"><Share size={18} className="mr-3"/> Share / Export</Button>
+                        <div className="grid grid-cols-2 gap-2">
+                            <Button onClick={handleCopySelected} variant="outline" className="w-full justify-center h-12 text-base"><Copy size={18} className="mr-3"/> Copy</Button>
+                            <Button onClick={() => handleExport('md')} variant="outline" className="w-full justify-center h-12 text-base"><Share size={18} className="mr-3"/> Share / Export</Button>
+                        </div>
                     </div>
                 </div>
              ) : (
@@ -1589,24 +1592,22 @@ export default function ChatPageContent() {
 
   return (
     <>
-      <div className="flex flex-col h-full">
+      <div className="flex flex-col h-full bg-transparent">
          <motion.div
             className="flex flex-col h-full bg-transparent overflow-hidden"
             onPanEnd={(event, info) => {
-              if (info.offset.x > 100 && Math.abs(info.offset.y) < 50) {
-                // Open sidebar logic here
-              } else if (info.offset.x < -100 && Math.abs(info.offset.y) < 50) {
+              if (info.offset.x < -100 && Math.abs(info.offset.y) < 50) { // Swipe Left
                 if (suggestedTasksPanel.length > 0) setIsSuggestionsPanelOpen(true);
               }
             }}
         >
-          <DashboardHeader pageIcon={MessageSquareIcon} pageTitle={headerTitle}>
+          <DashboardHeader pageIcon={ListChecks} pageTitle={headerTitle}>
               <div className="flex items-center gap-2">
                 <Button onClick={handleNewChat} variant="outline" size="icon" disabled={isSendingMessage || isProcessingAiAction} className="gem-button bg-background">
                     <PlusCircle className="h-4 w-4"/>
                 </Button>
                 {suggestedTasksPanel.length > 0 && (
-                    <Button onClick={() => setIsSuggestionsPanelOpen(prev => !prev)} variant="outline" size="sm" className="gem-button bg-background h-9 w-9 p-0">
+                    <Button onClick={() => setIsSuggestionsPanelOpen(prev => !prev)} variant="outline" size="sm" className="gem-button bg-background h-9 w-9 p-0 relative">
                       <ListChecks className="h-4 w-4"/>
                        <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">
                           {unaddedTasksInPanel}
