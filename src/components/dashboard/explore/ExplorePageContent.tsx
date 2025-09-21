@@ -14,6 +14,9 @@ import DashboardHeader from '../DashboardHeader';
 import DayColumn from './DayColumn';
 import type { ChatSession, ExtractedTaskSchema } from '@/types/chat';
 import SelectionToolbar from './SelectionToolbar';
+import { cn } from '@/lib/utils';
+import type { DayData } from './types';
+
 
 const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
   const ids = [task.id];
@@ -67,7 +70,7 @@ export default function ExplorePageContent() {
     let currentEmptyGroup: any[] = [];
 
     daysWithData.forEach(day => {
-        if (day.isEmpty && !isSameDay(day.date, new Date())) {
+        if (day.isEmpty) {
             currentEmptyGroup.push(day);
         } else {
             if (currentEmptyGroup.length > 0) {
@@ -127,6 +130,19 @@ export default function ExplorePageContent() {
         allTaskIdsInSession.forEach(id => newSet.delete(id));
       }
       return newSet;
+    });
+  }, []);
+
+  const handleToggleDaySelection = useCallback((day: DayData, isSelected: boolean) => {
+    setSelectedTaskIds(prev => {
+        const newSet = new Set(prev);
+        const allTaskIdsInDay = day.sessions.flatMap(session => session.suggestedTasks.flatMap(getTaskAndAllDescendantIds));
+        if (isSelected) {
+            allTaskIdsInDay.forEach(id => newSet.add(id));
+        } else {
+            allTaskIdsInDay.forEach(id => newSet.delete(id));
+        }
+        return newSet;
     });
   }, []);
 
@@ -209,6 +225,7 @@ export default function ExplorePageContent() {
                                 selectedTaskIds={selectedTaskIds}
                                 onToggleTask={handleToggleTaskSelection}
                                 onToggleSession={handleToggleSessionSelection}
+                                onToggleDay={handleToggleDaySelection}
                                 isExpanded={expandedDay?.getTime() === item.date?.getTime()}
                             />
                         </motion.div>
@@ -218,14 +235,16 @@ export default function ExplorePageContent() {
                          <motion.div
                             layout
                             key={`empty-${index}`}
-                            className="h-full flex flex-col justify-center items-center flex-grow-0 flex-shrink-0 bg-muted/20 border border-dashed border-border/30 rounded-lg opacity-60 transition-all duration-300 w-12"
+                            className={cn(
+                                "h-full flex flex-col justify-center items-center flex-grow-0 flex-shrink-0 bg-muted/20 border border-dashed border-border/30 rounded-lg opacity-60 transition-all duration-300",
+                                item.days.length > 1 ? "w-16" : "w-12"
+                            )}
                             onHoverStart={() => setExpandedDay(null)}
                         >
                            <div className="flex flex-col items-center text-center -rotate-90 whitespace-nowrap">
-                               <p className="text-xs font-semibold text-muted-foreground tracking-wider uppercase">
+                               <p className="text-[10px] font-semibold text-muted-foreground tracking-wider uppercase">
                                 {format(item.days[0].date, 'E')} - {format(item.days[item.days.length - 1].date, 'E')}
                                </p>
-                                <p className="text-[10px] text-muted-foreground/80">No Activity</p>
                            </div>
                         </motion.div>
                     )

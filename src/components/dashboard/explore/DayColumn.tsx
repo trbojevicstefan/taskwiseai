@@ -11,7 +11,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import TaskItem from './TaskItem';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Flame } from 'lucide-react';
 
 const getTaskAndAllDescendantIds = (task: any): string[] => {
   const ids = [task.id];
@@ -26,6 +26,7 @@ interface DayColumnProps {
   selectedTaskIds: Set<string>;
   onToggleTask: (taskId: string, isSelected: boolean) => void;
   onToggleSession: (session: any, isSelected: boolean) => void;
+  onToggleDay: (day: DayData, isSelected: boolean) => void;
   isExpanded: boolean;
 }
 
@@ -51,7 +52,7 @@ const SessionCard: React.FC<{
         onClick={() => setIsTasksVisible(!isTasksVisible)}
       >
         <div className="flex items-center gap-2 min-w-0">
-            <ChevronDown className={cn("h-4 w-4 transition-transform text-muted-foreground", isTasksVisible && "rotate-180")} />
+            <ChevronDown className={cn("h-4 w-4 transition-transform text-muted-foreground", !isTasksVisible && "-rotate-90")} />
             <CardTitle className="text-sm font-semibold truncate" title={session.title}>
               {`Chat: ${session.title}`}
             </CardTitle>
@@ -97,10 +98,13 @@ const SessionCard: React.FC<{
 };
 
 
-const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTask, onToggleSession, isExpanded }) => {
+const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTask, onToggleSession, onToggleDay, isExpanded }) => {
   const isFutureDay = isFuture(day.date) && !isSameDay(day.date, new Date());
   const isTodayDay = isToday(day.date);
-  
+
+  const allTaskIdsInDay = day.sessions.flatMap(session => session.suggestedTasks.flatMap(getTaskAndAllDescendantIds));
+  const areAllTasksInDaySelected = allTaskIdsInDay.length > 0 && allTaskIdsInDay.every(id => selectedTaskIds.has(id));
+
   return (
     <motion.div
       layout
@@ -108,7 +112,7 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
       className={cn(
         "h-full flex flex-col rounded-lg transition-all duration-300 group relative border",
         isTodayDay ? "border-primary/60 shadow-lg" : "border-border/50",
-        isFutureDay ? "bg-muted/30" : "bg-card/50",
+        day.isEmpty ? "bg-muted/10" : "bg-card/50",
         isExpanded && "shadow-2xl z-10 scale-105"
       )}
     >
@@ -120,8 +124,17 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
               <h3 className={cn("font-semibold text-sm", isFutureDay && "text-muted-foreground", isExpanded && "text-base")}>{format(day.date, 'E')}</h3>
               <p className={cn("text-2xl font-bold", isFutureDay && "text-muted-foreground", isExpanded && "text-3xl")}>{format(day.date, 'd')}</p>
             </div>
-            {day.totalTasks > 0 && <Badge variant={isTodayDay ? "default" : "secondary"} className="transition-opacity">{day.totalTasks} Tasks</Badge>}
+            {day.totalTasks > 0 && <Badge variant={isTodayDay ? "default" : "secondary"} className="transition-opacity bg-chart-2/20 text-chart-2 border-chart-2/30 hover:bg-chart-2/30">{day.totalTasks} Tasks</Badge>}
         </div>
+         {day.totalTasks > 0 && (
+            <button
+                onClick={() => onToggleDay(day, !areAllTasksInDaySelected)}
+                className={cn("flame-button", areAllTasksInDaySelected && "is-lit")}
+                aria-label="Select all tasks in day"
+            >
+                <Flame className="flame-icon" />
+            </button>
+        )}
       </div>
       <ScrollArea className="flex-1 overflow-hidden">
           <div className="p-3 space-y-4">
