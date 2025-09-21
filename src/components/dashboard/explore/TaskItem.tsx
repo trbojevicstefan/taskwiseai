@@ -4,6 +4,7 @@ import type { ExtractedTaskSchema } from '@/types/chat';
 import { cn } from '@/lib/utils';
 import { Flame, Share2, UserPlus, CalendarDays, Trash2, MoreVertical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { motion, AnimatePresence } from 'framer-motion';
 
 interface TaskItemProps {
   task: ExtractedTaskSchema;
