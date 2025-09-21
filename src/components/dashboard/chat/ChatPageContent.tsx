@@ -1616,7 +1616,7 @@ export default function ChatPageContent() {
               }
             }}
         >
-          <DashboardHeader pageIcon={ListChecks} pageTitle={headerTitle}>
+          <DashboardHeader pageIcon={Icon} pageTitle={headerTitle}>
               <div className="flex items-center gap-2">
                 <Button onClick={handleNewChat} variant="outline" size="icon" disabled={isSendingMessage || isProcessingAiAction} className="gem-button bg-background">
                     <PlusCircle className="h-4 w-4"/>
