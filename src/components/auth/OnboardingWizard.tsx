@@ -170,6 +170,7 @@ const OnboardingWizard = () => {
                     await updateChatSession(newSession.id, { 
                         title: "Meeting Summary Example",
                         suggestedTasks: tasksWithIds,
+                        people: people, // Save the discovered people
                         messages: [
                             ...newSession.messages,
                             { id: `ai-msg-${Date.now()}`, text: chatResponseText, sender: 'ai', timestamp: Date.now(), name: "TaskWise AI" }
@@ -179,7 +180,8 @@ const OnboardingWizard = () => {
                 setCurrentStep(4);
 
             } else if (template === 'plan') {
-                await createNewPlanningSession("Plan a Birthday Party", birthdayPlanTasks.map(t => sanitizeTaskForFirestore(t)), "Birthday Party Plan");
+                const tasksWithIds = assignUniqueIds(birthdayPlanTasks);
+                await createNewPlanningSession("Plan a Birthday Party", tasksWithIds.map(t => sanitizeTaskForFirestore(t)), "Birthday Party Plan");
                 setCurrentStep(4);
                 // No need to route here, the final step will handle it.
 

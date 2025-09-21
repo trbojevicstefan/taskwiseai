@@ -326,6 +326,13 @@ export default function ChatPageContent() {
       if(activeSession) {
         const allMessageIds = activeSession.messages.map(m => m.id);
         setAnimatedMessages(new Set(allMessageIds));
+         if ((activeSession.people || []).length > 0 && activeSession.id === activeSessionId) {
+            const hasSeenPopup = sessionStorage.getItem(`seen-people-popup-${activeSessionId}`);
+            if (!hasSeenPopup) {
+                setIsDiscoveryDialogOpen(true);
+                sessionStorage.setItem(`seen-people-popup-${activeSessionId}`, 'true');
+            }
+        }
       }
     } else {
         setAnimatedMessages(new Set());
@@ -689,8 +696,7 @@ export default function ChatPageContent() {
           setIsSuggestionsPanelOpen(true);
         }
 
-
-        if (generationStyle === 'meeting_transcript' && peopleFromAI && peopleFromAI.length > 0 && activeSessionId) {
+        if (peopleFromAI && peopleFromAI.length > 0 && activeSessionId) {
             await updateSession(activeSessionId, { people: peopleFromAI });
             toast({
               title: "Meeting Summary Complete",
@@ -700,7 +706,6 @@ export default function ChatPageContent() {
         } else {
            toast({ title: "AI Suggestions Updated", description: "New suggestions are available in the panel." });
         }
-
 
       } catch (error) {
         console.error("Error extracting tasks:", error);
@@ -1295,21 +1300,31 @@ export default function ChatPageContent() {
   const suggestionsPanelContent = (
     <div className="flex flex-col h-full bg-card/80 backdrop-blur-sm border-l border-border relative">
         <div className="p-4 border-b flex-wrap flex sm:flex-nowrap items-center justify-between gap-2 sticky top-0 bg-background/80 z-10">
-             <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-8">
-                        <ListFilter className="mr-2 h-4 w-4"/>
-                        {suggestionFilters.find(f => f.key === suggestionFilter)?.label}
+             <div className="flex items-center gap-2">
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="h-8">
+                            <ListFilter className="mr-2 h-4 w-4"/>
+                            {suggestionFilters.find(f => f.key === suggestionFilter)?.label}
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        <DropdownMenuRadioGroup value={suggestionFilter} onValueChange={(v) => handleFilterChange(v as SuggestionFilter)}>
+                            {suggestionFilters.map(f => (
+                                <DropdownMenuRadioItem key={f.key} value={f.key}>{f.label}</DropdownMenuRadioItem>
+                            ))}
+                        </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                {currentSessionPeople.length > 0 && (
+                    <Button onClick={() => setIsDiscoveryDialogOpen(true)} variant="outline" size="sm" className="h-8 relative">
+                       <Users className="mr-2 h-4 w-4"/> People
+                       <span className="absolute -top-1 -right-1 flex h-3 w-3 items-center justify-center rounded-full bg-primary text-primary-foreground text-[8px] font-bold">
+                          {currentSessionPeople.length}
+                       </span>
                     </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                    <DropdownMenuRadioGroup value={suggestionFilter} onValueChange={(v) => handleFilterChange(v as SuggestionFilter)}>
-                        {suggestionFilters.map(f => (
-                            <DropdownMenuRadioItem key={f.key} value={f.key}>{f.label}</DropdownMenuRadioItem>
-                        ))}
-                    </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-            </DropdownMenu>
+                )}
+             </div>
             <div className="flex items-center gap-1">
                 <DetailLevelButton level="light" label="Light" />
                 <DetailLevelButton level="medium" label="Medium" />
@@ -1408,16 +1423,8 @@ export default function ChatPageContent() {
         >
           <DashboardHeader pageIcon={Icon} pageTitle={headerTitle}>
               <div className="flex items-center gap-2">
-                {currentSessionPeople.length > 0 && (
-                    <Button onClick={() => setIsDiscoveryDialogOpen(true)} variant="outline" size="sm" className="gem-button bg-background h-9 px-3 relative">
-                       <Users className="mr-2 h-4 w-4"/> People
-                       <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">
-                          {currentSessionPeople.length}
-                       </span>
-                    </Button>
-                )}
-                <Button onClick={handleNewChat} variant="outline" size="icon" disabled={isSendingMessage || isProcessingAiAction} className="gem-button bg-background">
-                    <PlusCircle className="h-4 w-4"/>
+                <Button onClick={handleNewChat} variant="outline" size="sm" disabled={isSendingMessage || isProcessingAiAction} className="gem-button bg-background h-9 px-3">
+                    <PlusCircle className="mr-2 h-4 w-4"/> New Chat
                 </Button>
                 {suggestedTasksPanel.length > 0 && (
                     <Button onClick={() => setIsSuggestionsPanelOpen(prev => !prev)} variant="outline" size="sm" className="gem-button bg-background h-9 px-3 relative">

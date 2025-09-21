@@ -51,7 +51,7 @@ export default function PeopleDiscoveryDialog({
       setPeopleToCreate(new Set(newPeople.map(p => p.name)));
       
       // Handle auto-close logic
-      if (newPeople.length === 0) {
+      if (newPeople.length === 0 && discoveredPeople.length > 0) {
         setIsAutoClosing(true);
         let count = 5;
         const interval = setInterval(() => {
@@ -69,7 +69,7 @@ export default function PeopleDiscoveryDialog({
         };
       }
     }
-  }, [isOpen, discoveredPeople, existingPeople]); // Rerun when dialog opens or data changes
+  }, [isOpen, newPeople.length, discoveredPeople.length]);
 
   const handleTogglePerson = (name: string) => {
     setPeopleToCreate(prev => {
@@ -89,13 +89,14 @@ export default function PeopleDiscoveryDialog({
   };
   
   if (!isOpen) return null;
-
-  if (newPeople.length === 0) {
+  
+  // This state is hit when the dialog auto-closes because everyone already exists.
+  if (isAutoClosing) {
     return (
         <Dialog open={isOpen} onOpenChange={() => onClose([])}>
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
-                    <DialogTitle>People Discovery</DialogTitle>
+                    <DialogTitle>People Synced</DialogTitle>
                 </DialogHeader>
                 <Alert>
                     <UserCheck className="h-4 w-4" />
@@ -111,6 +112,10 @@ export default function PeopleDiscoveryDialog({
         </Dialog>
     );
   }
+  
+  // This state handles if the dialog was opened but there are no people.
+  if (discoveredPeople.length === 0) return null;
+
 
   return (
     <Dialog open={isOpen} onOpenChange={() => onClose([])}>
@@ -156,7 +161,7 @@ export default function PeopleDiscoveryDialog({
         </ScrollArea>
         <DialogFooter>
           <Button variant="outline" onClick={() => onClose([])}>Cancel</Button>
-          <Button onClick={handleConfirm}>
+          <Button onClick={handleConfirm} disabled={peopleToCreate.size === 0}>
             <UserPlus className="mr-2 h-4 w-4" />
             Add {peopleToCreate.size} New People
           </Button>
