@@ -1,4 +1,3 @@
-
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -332,7 +331,7 @@ export default function ChatPageContent() {
         }
       }
     }
-  }, [activeSessionId, user?.onboardingCompleted]);
+  }, [activeSessionId, user?.onboardingCompleted, getActiveSession]);
 
 
   useEffect(() => {
@@ -1247,9 +1246,6 @@ export default function ChatPageContent() {
 
   const headerTitle = (
       <div className="flex items-center gap-2 flex-grow min-w-0">
-          <div className="flex items-center gap-2 min-w-0 md:hidden">
-              <Icon className="h-6 w-6 text-primary flex-shrink-0" />
-          </div>
           <div className="flex items-center gap-2 min-w-0">
               {isEditingTitle && activeSessionId ? (
                   <Input
