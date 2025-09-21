@@ -1,3 +1,4 @@
+
 // src/components/dashboard/chat/TaskDisplayItem.tsx
 "use client";
 
@@ -24,9 +25,6 @@ const TaskDisplayItem: React.FC<{
   onBreakDown: (task: ExtractedTaskSchema) => void;
   onSimplify: (task: ExtractedTaskSchema) => void;
   onViewDetails: (task: ExtractedTaskSchema) => void;
-  onSelectAll: (tasks: ExtractedTaskSchema[], select: boolean) => void;
-  onCopySelected: () => void;
-  onShareSelected: () => void;
   isProcessing: boolean;
   level?: number;
   isSelected: boolean;
@@ -40,9 +38,6 @@ const TaskDisplayItem: React.FC<{
   onBreakDown,
   onSimplify,
   onViewDetails,
-  onSelectAll,
-  onCopySelected,
-  onShareSelected,
   isProcessing,
   level = 0,
   isSelected,
@@ -58,11 +53,14 @@ const TaskDisplayItem: React.FC<{
      onToggleSelection(task.id, checked as boolean);
   };
   
-  const countCheckedSubtasks = (task: ExtractedTaskSchema): number => {
-    if (!task.subtasks) return 0;
-    return task.subtasks.filter(sub => currentSelectedIds.has(sub.id)).length;
+  const handleSelectAllSubtasks = () => {
+    if (!task.subtasks) return;
+    const allSubtaskIds = task.subtasks.map(sub => sub.id);
+    const areAllSelected = allSubtaskIds.every(id => currentSelectedIds.has(id));
+    allSubtaskIds.forEach(id => onToggleSelection(id, !areAllSelected));
   };
-  
+
+
   const areAllSubtasksInSectionSelected = (task: ExtractedTaskSchema): boolean => {
     if (!task.subtasks || task.subtasks.length === 0) return false;
     return task.subtasks.every(sub => currentSelectedIds.has(sub.id));
@@ -81,7 +79,7 @@ const TaskDisplayItem: React.FC<{
                     <button
                         onClick={(e) => {
                             e.stopPropagation();
-                            onSelectAll(task.subtasks || [], !areAllSubtasksInSectionSelected(task))
+                            handleSelectAllSubtasks();
                         }}
                         className={cn(
                             "flame-button",
@@ -93,12 +91,8 @@ const TaskDisplayItem: React.FC<{
                     </button>
                     <UserIcon className="h-5 w-5 text-muted-foreground" />
                     <CardTitle className="text-base truncate">{task.title}</CardTitle>
-                    <Badge variant="secondary" className="font-mono text-xs">{countCheckedSubtasks(task)}/{task.subtasks?.length || 0}</Badge>
+                    <Badge variant="secondary" className="font-mono text-xs">{task.subtasks?.length || 0}</Badge>
                 </div>
-                <QuickShare
-                    onShare={onShareSelected}
-                    onCopy={onCopySelected}
-                />
             </CardHeader>
             {isExpanded && (
                 <CardContent className="p-3 text-sm">
@@ -111,9 +105,6 @@ const TaskDisplayItem: React.FC<{
                             onBreakDown={onBreakDown}
                             onSimplify={onSimplify}
                             onViewDetails={onViewDetails}
-                            onSelectAll={onSelectAll}
-                            onCopySelected={onCopySelected}
-                            onShareSelected={onShareSelected}
                             isProcessing={isProcessing}
                             level={level + 1}
                             isSelected={currentSelectedIds.has(subtask.id)}
@@ -206,9 +197,6 @@ const TaskDisplayItem: React.FC<{
               onBreakDown={onBreakDown}
               onSimplify={onSimplify}
               onViewDetails={onViewDetails}
-              onSelectAll={onSelectAll}
-              onCopySelected={onCopySelected}
-              onShareSelected={onShareSelected}
               isProcessing={isProcessing}
               level={level + 1}
               isSelected={currentSelectedIds.has(subtask.id)}
