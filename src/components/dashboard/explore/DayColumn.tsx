@@ -24,6 +24,7 @@ interface DayColumnProps {
   onToggleTask: (taskId: string, isSelected: boolean) => void;
   onToggleSession: (session: any, isSelected: boolean) => void;
   onToggleDay: (day: DayData, isSelected: boolean) => void;
+  onHover: (date: Date | null) => void;
   isExpanded: boolean;
 }
 
@@ -54,6 +55,7 @@ const SessionCard: React.FC<{
             <CardTitle className="text-sm font-semibold truncate" title={session.title}>
               {`Chat: ${session.title}`}
             </CardTitle>
+            <Badge variant="secondary">{allTaskIdsInSession.length}</Badge>
         </div>
         <div className="flex items-center space-x-2" onClick={handleToggleSession}>
           <button
@@ -107,7 +109,7 @@ const getHeatLevel = (taskCount: number) => {
 };
 
 
-const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTask, onToggleSession, onToggleDay, isExpanded }) => {
+const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTask, onToggleSession, onToggleDay, onHover, isExpanded }) => {
   const isFutureDay = isFuture(day.date) && !isSameDay(day.date, new Date());
   const isTodayDay = isToday(day.date);
 
@@ -119,13 +121,15 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
   return (
     <motion.div
       layout
-      transition={{ type: "spring", stiffness: 400, damping: 40 }}
+      onHoverStart={() => onHover(day.date)}
+      onHoverEnd={() => onHover(null)}
+      animate={{ flexGrow: isExpanded ? 3 : 1 }}
+      transition={{ type: "spring", stiffness: 400, damping: 30 }}
       className={cn(
         "h-full flex flex-col rounded-lg transition-all duration-300 group relative border",
         isTodayDay ? "border-primary/60 shadow-lg" : "border-border/50",
         day.isEmpty && "bg-muted/10 opacity-70",
-        !day.isEmpty && "bg-card/50",
-        isExpanded && "shadow-2xl z-20 scale-105" // Increased z-index
+        !day.isEmpty && "bg-card/50"
       )}
     >
       <div 
