@@ -1,5 +1,6 @@
 // src/types/chat.ts
 import type { AppUser } from '@/contexts/AuthContext';
+import type { PersonSchema } from '@/ai/flows/process-pasted-content';
 
 
 // Task schema extracted from AI flow
@@ -41,6 +42,7 @@ export interface BaseSession {
 export interface ChatSession extends BaseSession {
   messages: Message[]; 
   suggestedTasks: ExtractedTaskSchema[];
+  people?: PersonSchema[]; // Added to store discovered people
 }
 
 export interface PlanningSession extends BaseSession {

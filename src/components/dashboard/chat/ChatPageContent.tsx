@@ -692,6 +692,7 @@ export default function ChatPageContent() {
 
 
         if (generationStyle === 'meeting_transcript' && peopleFromAI && peopleFromAI.length > 0) {
+            await updateSession(activeSessionId!, { people: peopleFromAI });
             setDiscoveredPeople(peopleFromAI);
             setIsDiscoveryDialogOpen(true);
         } else {
@@ -1186,6 +1187,7 @@ export default function ChatPageContent() {
 
   const currentSessionTitle = getActiveSession()?.title || "New Chat";
   const currentFolderId = getActiveSession()?.folderId;
+  const currentSessionPeople = getActiveSession()?.people || [];
   
   const filteredSuggestions = useMemo(() => {
     if (suggestionFilter === 'all') {
@@ -1327,7 +1329,7 @@ export default function ChatPageContent() {
             }}
           />
           <ScrollArea className="flex-1" id="suggestion-scroll-area">
-             <div className={cn("p-2 space-y-2 rounded-lg", isSelectionDragging && 'select-none')}>
+             <div className={cn("p-2 space-y-1 rounded-lg", isSelectionDragging && 'select-none')}>
               {filteredSuggestions.length > 0 ? (
                   filteredSuggestions.map(task => (
                     <TaskDisplayItem
@@ -1404,6 +1406,14 @@ export default function ChatPageContent() {
         >
           <DashboardHeader pageIcon={Icon} pageTitle={headerTitle}>
               <div className="flex items-center gap-2">
+                {currentSessionPeople.length > 0 && (
+                    <Button onClick={() => setIsDiscoveryDialogOpen(true)} variant="outline" size="sm" className="gem-button bg-background h-9 px-3 relative">
+                       <Users className="mr-2 h-4 w-4"/>
+                       <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">
+                          {currentSessionPeople.length}
+                       </span>
+                    </Button>
+                )}
                 <Button onClick={handleNewChat} variant="outline" size="icon" disabled={isSendingMessage || isProcessingAiAction} className="gem-button bg-background">
                     <PlusCircle className="h-4 w-4"/>
                 </Button>
@@ -1588,7 +1598,7 @@ export default function ChatPageContent() {
        <PeopleDiscoveryDialog
         isOpen={isDiscoveryDialogOpen}
         onClose={handleDiscoveryDialogClose}
-        discoveredPeople={discoveredPeople}
+        discoveredPeople={currentSessionPeople}
         existingPeople={people}
       />
       <SetDueDateDialog

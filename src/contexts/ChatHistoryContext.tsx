@@ -63,7 +63,8 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
           ...s,
           suggestedTasks: (s.suggestedTasks || []).map(sanitizeTaskForFirestore), // Sanitize on load too
           createdAt: s.createdAt, 
-          lastActivityAt: s.lastActivityAt, 
+          lastActivityAt: s.lastActivityAt,
+          people: s.people || [], // Ensure people is an array
         }));
         setSessions(sanitizedSessions);
 
@@ -99,6 +100,7 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
       title: initialMessage?.text.substring(0, 30).split('\n')[0] || `Chat ${now.toLocaleTimeString()}`,
       messages: initialMessage ? [initialMessage] : [],
       suggestedTasks: [], // Initially empty, no need to sanitize yet
+      people: [],
       folderId: null,
     };
     try {
