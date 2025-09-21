@@ -321,18 +321,26 @@ export default function ChatPageContent() {
   }, []);
 
   useEffect(() => {
+    const activeSession = getActiveSession();
+    if (activeSession) {
+      // Don't auto-open dialog if onboarding is not complete
+      if (user?.onboardingCompleted && (activeSession.people || []).length > 0) {
+        const hasSeenPopup = sessionStorage.getItem(`seen-people-popup-${activeSession.id}`);
+        if (!hasSeenPopup) {
+          setIsDiscoveryDialogOpen(true);
+          sessionStorage.setItem(`seen-people-popup-${activeSession.id}`, 'true');
+        }
+      }
+    }
+  }, [activeSessionId, user?.onboardingCompleted]);
+
+
+  useEffect(() => {
     if (activeSessionId) {
       const activeSession = getActiveSession();
       if(activeSession) {
         const allMessageIds = activeSession.messages.map(m => m.id);
         setAnimatedMessages(new Set(allMessageIds));
-         if ((activeSession.people || []).length > 0 && activeSession.id === activeSessionId) {
-            const hasSeenPopup = sessionStorage.getItem(`seen-people-popup-${activeSessionId}`);
-            if (!hasSeenPopup) {
-                setIsDiscoveryDialogOpen(true);
-                sessionStorage.setItem(`seen-people-popup-${activeSessionId}`, 'true');
-            }
-        }
       }
     } else {
         setAnimatedMessages(new Set());
@@ -344,6 +352,7 @@ export default function ChatPageContent() {
   const userAvatar = user?.photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${user?.displayName || user?.email}`;
   const userName = user?.displayName || 'User';
   const aiName = "TaskWise AI";
+  const CurrentStyleIcon = styleOptions.find(opt => opt.id === generationStyle)?.icon || Sparkles;
 
   useEffect(() => {
     const currentActiveSession = getActiveSession();
@@ -700,7 +709,7 @@ export default function ChatPageContent() {
             await updateSession(activeSessionId, { people: peopleFromAI });
             toast({
               title: "Meeting Summary Complete",
-              description: `Found ${peopleFromAI.length} people. Click the 'People' button to sync.`,
+              description: chatResponseText,
             });
             setIsDiscoveryDialogOpen(true); // Automatically open the dialog on discovery
         } else {
@@ -1235,7 +1244,6 @@ export default function ChatPageContent() {
   );
 
   const Icon = ListChecks;
-  const CurrentStyleIcon = styleOptions.find(opt => opt.id === generationStyle)?.icon || Sparkles;
 
   const headerTitle = (
       <div className="flex items-center gap-2 flex-grow min-w-0">

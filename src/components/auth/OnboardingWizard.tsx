@@ -1,3 +1,4 @@
+
 // src/components/auth/OnboardingWizard.tsx
 "use client";
 
@@ -15,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Loader2, Building, FolderPlus, Sparkles, Check, PartyPopper, MessageSquare, Brain, MousePointer, Share2, MoveHorizontal } from 'lucide-react';
 import { Logo } from '@/components/ui/logo';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { extractTasksFromChat } from '@/ai/flows/extract-tasks';
 import { generateMindMap } from '@/ai/flows/generate-mind-map-flow';
 import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
@@ -29,6 +31,7 @@ const Step = ({ step, currentStep, children }: { step: number; currentStep: numb
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: -20 }}
         transition={{ type: 'spring', stiffness: 400, damping: 30, duration: 0.3 }}
+        className="h-full"
       >
         {children}
       </motion.div>
@@ -301,44 +304,50 @@ const OnboardingWizard = () => {
             case 4:
                 return (
                     <Step key={4} step={4} currentStep={currentStep}>
-                         <div className="animated-gradient-border-wrapper--active">
-                            <div className="text-center p-8 bg-card rounded-xl shadow-2xl">
-                                <div className="flex justify-center mb-6">
-                                  <Logo size="md" />
-                               </div>
-                                <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
-                                   <PartyPopper size={28} />
-                               </div>
-                               <h2 className="text-2xl font-bold font-headline mb-2">You're All Set!</h2>
-                               <p className="text-muted-foreground mb-6">Here are a couple of tips to get you started:</p>
+                         <div className="animated-gradient-border-wrapper--active h-full">
+                            <div className="text-center p-6 md:p-8 bg-card rounded-xl shadow-2xl flex flex-col h-full">
+                                <div className="flex-shrink-0">
+                                    <div className="flex justify-center mb-4">
+                                      <Logo size="md" />
+                                    </div>
+                                    <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-2">
+                                       <PartyPopper size={28} />
+                                    </div>
+                                    <h2 className="text-2xl font-bold font-headline mb-1">You're All Set!</h2>
+                                    <p className="text-muted-foreground mb-4">Here are a couple of tips to get you started:</p>
+                                </div>
                                
-                               <div className="space-y-4 text-left">
-                                   <div className="flex items-start gap-4 p-3 bg-background rounded-lg border">
-                                       <MoveHorizontal className="h-8 w-8 text-orange-400 mt-1 flex-shrink-0"/>
-                                       <div>
-                                           <h3 className="font-semibold">Swipe to Navigate</h3>
-                                           <p className="text-xs text-muted-foreground">On mobile, swipe from the right edge to open tasks, and from the left to open the main menu.</p>
+                               <ScrollArea className="flex-grow my-4 text-left">
+                                   <div className="space-y-4 pr-2">
+                                       <div className="flex items-start gap-4 p-3 bg-background rounded-lg border">
+                                           <MoveHorizontal className="h-8 w-8 text-orange-400 mt-1 flex-shrink-0"/>
+                                           <div>
+                                               <h3 className="font-semibold">Swipe to Navigate</h3>
+                                               <p className="text-xs text-muted-foreground">On mobile, swipe from the right edge to open tasks, and from the left to open the main menu.</p>
+                                           </div>
+                                       </div>
+                                       <div className="flex items-start gap-4 p-3 bg-background rounded-lg border">
+                                           <MousePointer className="h-8 w-8 text-blue-400 mt-1 flex-shrink-0"/>
+                                           <div>
+                                               <h3 className="font-semibold">Drag to Select</h3>
+                                               <p className="text-xs text-muted-foreground">In the Tasks panel, click and drag on the thin slider to the left of the tasks to select multiple items at once.</p>
+                                           </div>
+                                       </div>
+                                        <div className="flex items-start gap-4 p-3 bg-background rounded-lg border">
+                                           <Share2 className="h-8 w-8 text-green-400 mt-1 flex-shrink-0"/>
+                                           <div>
+                                               <h3 className="font-semibold">Share Your Plan</h3>
+                                               <p className="text-xs text-muted-foreground">After selecting tasks, a mobile menu will appear, letting you share via your phone's native share menu.</p>
+                                           </div>
                                        </div>
                                    </div>
-                                   <div className="flex items-start gap-4 p-3 bg-background rounded-lg border">
-                                       <MousePointer className="h-8 w-8 text-blue-400 mt-1 flex-shrink-0"/>
-                                       <div>
-                                           <h3 className="font-semibold">Drag to Select</h3>
-                                           <p className="text-xs text-muted-foreground">In the Tasks panel, click and drag on the thin slider to the left of the tasks to select multiple items at once.</p>
-                                       </div>
-                                   </div>
-                                    <div className="flex items-start gap-4 p-3 bg-background rounded-lg border">
-                                       <Share2 className="h-8 w-8 text-green-400 mt-1 flex-shrink-0"/>
-                                       <div>
-                                           <h3 className="font-semibold">Share Your Plan</h3>
-                                           <p className="text-xs text-muted-foreground">After selecting tasks, a mobile menu will appear, letting you share via your phone's native share menu.</p>
-                                       </div>
-                                   </div>
-                               </div>
+                               </ScrollArea>
 
-                               <Button size="lg" className="w-full mt-8" onClick={handleFinishOnboarding}>
-                                   Let's Go!
-                               </Button>
+                               <div className="flex-shrink-0 mt-4">
+                                   <Button size="lg" className="w-full" onClick={handleFinishOnboarding}>
+                                       Let's Go!
+                                   </Button>
+                               </div>
                            </div>
                          </div>
                     </Step>
@@ -350,7 +359,7 @@ const OnboardingWizard = () => {
 
     return (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
-            <div className="w-full max-w-md mx-auto">
+            <div className="w-full max-w-md mx-auto h-[90vh] max-h-[600px]">
                  <AnimatePresence mode="wait">
                     {renderStepContent()}
                  </AnimatePresence>
