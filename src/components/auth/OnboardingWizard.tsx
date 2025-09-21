@@ -1,3 +1,4 @@
+
 // src/components/auth/OnboardingWizard.tsx
 "use client";
 
@@ -13,7 +14,7 @@ import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Loader2, Building, FolderPlus, Sparkles, Check, PartyPopper, MessageSquare, Brain } from 'lucide-react';
+import { Loader2, Building, FolderPlus, Sparkles, Check, PartyPopper, MessageSquare, Brain, MousePointer, Share2, MoveLeftRight } from 'lucide-react';
 import { Logo } from '@/components/ui/logo';
 import { extractTasksFromChat } from '@/ai/flows/extract-tasks';
 import { generateMindMap } from '@/ai/flows/generate-mind-map-flow';
@@ -109,7 +110,7 @@ const OnboardingWizard = () => {
         // Optimistically update UI
         setCurrentStep(2); 
         try {
-            // Save in the background, avoid global loading state
+            // Save in the background, avoid global loader
             await updateUserProfile({ workspace: { name: workspaceName.trim() } }, true); 
             toast({ title: "Workspace updated!" });
         } catch (error) {
@@ -138,6 +139,11 @@ const OnboardingWizard = () => {
             setIsLoading(false);
         }
     };
+
+    const handleFinishOnboarding = async () => {
+        await completeOnboarding();
+        toast({ title: "Welcome to TaskWiseAI!", description: "Let's get started." });
+    }
     
     const handleTemplateSelection = async (template: 'chat' | 'plan' | 'explore') => {
         setIsLoading(true);
@@ -145,10 +151,11 @@ const OnboardingWizard = () => {
 
         try {
             if (template === 'chat') {
-                const { tasks, chatResponseText } = await extractTasksFromChat({ message: meetingTranscriptExample });
+                const { tasks, chatResponseText, people } = await extractTasksFromChat({ message: meetingTranscriptExample, isFirstMessage: true });
                 const newSession = await createNewChatSession({ text: "Here is a meeting transcript, can you pull out the action items?", sender: 'user', id: 'onboarding-msg-1', name: 'You', timestamp: Date.now(), attachedContent: meetingTranscriptExample });
                 if (newSession) {
-                    await updateChatSession(newSession.id, { 
+                    await updateSession(newSession.id, { 
+                        title: "Meeting Summary Example",
                         suggestedTasks: tasks,
                         messages: [
                             ...newSession.messages,
@@ -156,11 +163,12 @@ const OnboardingWizard = () => {
                         ]
                     });
                 }
-                router.push('/chat');
+                setCurrentStep(4);
 
             } else if (template === 'plan') {
                 await createNewPlanningSession("Plan a Birthday Party", birthdayPlanTasks.map(t => sanitizeTaskForFirestore(t)), "Birthday Party Plan");
-                router.push('/planning');
+                setCurrentStep(4);
+                // No need to route here, the final step will handle it.
 
             } else if (template === 'explore') {
                 const result = await generateMindMap({ topic: cakeTopic });
@@ -182,11 +190,8 @@ const OnboardingWizard = () => {
                     const rootTask = assignUniqueIds(result.rootTask);
                     await createNewExploreSession(cakeTopic, [sanitizeTaskForFirestore(rootTask)], result.rootTask.title);
                 }
-                router.push('/explore');
+                setCurrentStep(4);
             }
-
-            await completeOnboarding();
-            toast({ title: "Welcome to TaskWiseAI!", description: "Your first example is ready." });
 
         } catch (error) {
              console.error("Onboarding template error:", error);
@@ -293,6 +298,51 @@ const OnboardingWizard = () => {
                          </div>
                      </Step>
                 );
+            case 4:
+                return (
+                    <Step key={4} step={4} currentStep={currentStep}>
+                         <div className="animated-gradient-border-wrapper--active">
+                            <div className="text-center p-8 bg-card rounded-xl shadow-2xl">
+                                <div className="flex justify-center mb-6">
+                                  <Logo size="md" />
+                               </div>
+                                <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
+                                   <PartyPopper size={28} />
+                               </div>
+                               <h2 className="text-2xl font-bold font-headline mb-2">You're All Set!</h2>
+                               <p className="text-muted-foreground mb-6">Here are a couple of tips to get you started:</p>
+                               
+                               <div className="space-y-4 text-left">
+                                   <div className="flex items-start gap-4 p-3 bg-background rounded-lg border">
+                                       <MoveLeftRight className="h-8 w-8 text-orange-400 mt-1 flex-shrink-0"/>
+                                       <div>
+                                           <h3 className="font-semibold">Swipe to Navigate</h3>
+                                           <p className="text-xs text-muted-foreground">On mobile, swipe from the right edge to open tasks, and from the left to open the main menu.</p>
+                                       </div>
+                                   </div>
+                                   <div className="flex items-start gap-4 p-3 bg-background rounded-lg border">
+                                       <MousePointer className="h-8 w-8 text-blue-400 mt-1 flex-shrink-0"/>
+                                       <div>
+                                           <h3 className="font-semibold">Drag to Select</h3>
+                                           <p className="text-xs text-muted-foreground">In the Tasks panel, click and drag on the thin slider to the left of the tasks to select multiple items at once.</p>
+                                       </div>
+                                   </div>
+                                    <div className="flex items-start gap-4 p-3 bg-background rounded-lg border">
+                                       <Share2 className="h-8 w-8 text-green-400 mt-1 flex-shrink-0"/>
+                                       <div>
+                                           <h3 className="font-semibold">Share Your Plan</h3>
+                                           <p className="text-xs text-muted-foreground">After selecting tasks, a mobile menu will appear, letting you share via your phone's native share menu.</p>
+                                       </div>
+                                   </div>
+                               </div>
+
+                               <Button size="lg" className="w-full mt-8" onClick={handleFinishOnboarding}>
+                                   Let's Go!
+                               </Button>
+                           </div>
+                         </div>
+                    </Step>
+                )
             default:
                 return null;
         }
@@ -305,7 +355,7 @@ const OnboardingWizard = () => {
                     {renderStepContent()}
                  </AnimatePresence>
                  <div className="flex justify-center gap-2 mt-6">
-                    {[1, 2, 3].map((step) => (
+                    {[1, 2, 3, 4].map((step) => (
                         <div key={step} className={
                             `w-2.5 h-2.5 rounded-full transition-all duration-300 ${currentStep === step ? 'bg-primary scale-125' : 'bg-muted'}`
                         }/>
@@ -317,5 +367,7 @@ const OnboardingWizard = () => {
 };
 
 export default OnboardingWizard;
+
+    
 
     
