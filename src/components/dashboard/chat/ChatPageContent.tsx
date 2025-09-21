@@ -88,6 +88,7 @@ import SetDueDateDialog from '../planning/SetDueDateDialog';
 import DashboardHeader from '../DashboardHeader';
 import { DragSelectSlider } from './DragSelectSlider';
 import { RadialMenu } from './RadialMenu';
+import TaskDisplayItem from './TaskDisplayItem';
 
 
 const findTaskById = (tasks: ExtractedTaskSchema[], taskId: string): ExtractedTaskSchema | null => {
@@ -110,116 +111,6 @@ const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): Set<string> => {
     current.subtasks?.forEach(subTask => queue.push(subTask));
   }
   return ids;
-};
-
-
-const TaskDisplayItem: React.FC<{
-  task: ExtractedTaskSchema;
-  onDismissSuggestion: (suggestionId: string) => void;
-  onBreakDown: (task: ExtractedTaskSchema) => void;
-  onSimplify: (task: ExtractedTaskSchema) => void;
-  onViewDetails: (task: ExtractedTaskSchema) => void;
-  isProcessing: boolean;
-  level?: number;
-  isSelected: boolean;
-  isIndeterminate: boolean;
-  onToggleSelection: (taskId: string, isSelected: boolean) => void;
-  getCheckboxState: (task: ExtractedTaskSchema) => 'checked' | 'unchecked' | 'indeterminate';
-  currentSelectedIds: Set<string>;
-}> = ({ task, onDismissSuggestion, onBreakDown, onSimplify, onViewDetails, isProcessing, level = 0, isSelected, isIndeterminate, onToggleSelection, getCheckboxState, currentSelectedIds }) => {
-  const [isExpanded, setIsExpanded] = useState(true);
-  const hasSubtasks = task.subtasks && task.subtasks.length > 0;
-
-  const handleCheckboxChange = (checked: boolean | 'indeterminate') => {
-     onToggleSelection(task.id, checked as boolean);
-  };
-
-  return (
-    <div className={cn("py-1", level > 0 && "ml-4 pl-3 border-l-2 border-border/30")} data-task-id={task.id}>
-      <div className={cn("flex items-start justify-between group p-1 rounded-md transition-colors",
-        isSelected ? "bg-gradient-to-r from-amber-500/10 via-orange-500/20 to-red-500/10" : "hover:bg-muted/50"
-      )}>
-        <div className="flex items-start flex-1 min-w-0">
-          <button
-              onClick={() => handleCheckboxChange(!isSelected)}
-              className={cn(
-                  "mr-2 mt-1 shrink-0 flame-button",
-                  isSelected && "is-lit",
-                  task.addedToProjectId && "opacity-50 cursor-not-allowed"
-              )}
-              aria-label={`Select task ${task.title}`}
-              disabled={!!task.addedToProjectId || isProcessing}
-          >
-              <Flame className="flame-icon" />
-          </button>
-          
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center">
-              {hasSubtasks && (
-                <Button variant="ghost" size="icon" className="h-6 w-6 mr-1 shrink-0" onClick={() => setIsExpanded(!isExpanded)}>
-                  {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                </Button>
-              )}
-              {!hasSubtasks && <div className="w-7 h-6 mr-1 shrink-0" />} {/* Placeholder for alignment */}
-              <span className={cn("text-sm cursor-pointer hover:underline min-w-0", level === 0 ? "font-semibold text-card-foreground" : "font-normal text-muted-foreground", isSelected && "text-foreground", task.addedToProjectId && "line-through text-muted-foreground/70")} onClick={() => onViewDetails(task)}>{task.title}</span>
-            </div>
-            {task.description && <p className={cn("text-xs text-muted-foreground mt-0.5 ml-8 pr-1 cursor-pointer hover:underline", isSelected && "text-foreground", task.addedToProjectId && "line-through text-muted-foreground/70")} onClick={() => onViewDetails(task)}>{task.description}</p>}
-          </div>
-
-        </div>
-        <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center shrink-0">
-             <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 ml-1" disabled={isProcessing}>
-                       <MoreVertical size={16} />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => onViewDetails(task)} disabled={isProcessing}>
-                      <Edit3 className="mr-2 h-4 w-4" />
-                      View/Edit Details
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => onBreakDown(task)} disabled={isProcessing}>
-                      <Brain className="mr-2 h-4 w-4" />
-                      Break Down
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => onSimplify(task)} disabled={isProcessing}>
-                      <SimplifyIcon className="mr-2 h-4 w-4" />
-                      Simplify
-                    </DropdownMenuItem>
-                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => onDismissSuggestion(task.id)} disabled={isProcessing} className="text-destructive focus:text-destructive">
-                      <XCircle className="mr-2 h-4 w-4" />
-                      Dismiss
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-        </div>
-      </div>
-      {isExpanded && hasSubtasks && (
-        <div className="mt-1">
-          {task.subtasks.map(subtask => (
-            <TaskDisplayItem
-              key={subtask.id}
-              task={subtask}
-              onDismissSuggestion={onDismissSuggestion}
-              onBreakDown={onBreakDown}
-              onSimplify={onSimplify}
-              onViewDetails={onViewDetails}
-              isProcessing={isProcessing}
-              level={level + 1}
-              isSelected={currentSelectedIds.has(subtask.id)}
-              isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
-              onToggleSelection={onToggleSelection}
-              getCheckboxState={getCheckboxState}
-              currentSelectedIds={currentSelectedIds}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
 };
 
 
@@ -389,7 +280,6 @@ export default function ChatPageContent() {
   const [isSuggestionsPanelOpen, setIsSuggestionsPanelOpen] = useState(true);
   
   const [suggestionFilter, setSuggestionFilter] = useState<SuggestionFilter>("all");
-  const [expandedSuggestionSections, setExpandedSuggestionSections] = useState<Set<string>>(new Set());
   
   const [radialMenuState, setRadialMenuState] = useState<{ open: boolean; x: number; y: number }>({ open: false, x: 0, y: 0 });
   const [isSelectionDragging, setIsSelectionDragging] = useState(false);
@@ -460,15 +350,11 @@ export default function ChatPageContent() {
       } else if (currentActiveSession.messages.length === 0) {
          setLastMessageForTaskGeneration(null);
       }
-       // When session changes, pre-expand all sections
-      const allSectionTitles = (currentActiveSession.suggestedTasks || []).map(t => t.title);
-      setExpandedSuggestionSections(new Set(allSectionTitles));
 
     } else {
       setSuggestedTasksPanel([]);
       setLastMessageForTaskGeneration(null);
       setEditableTitle("New Chat");
-      setExpandedSuggestionSections(new Set());
     }
     setSelectedTaskIds(new Set());
     setIsEditingTitle(false);
@@ -584,31 +470,6 @@ export default function ChatPageContent() {
       return count;
   };
 
-  const handleSelectAllInSection = (tasks: ExtractedTaskSchema[], select: boolean) => {
-    const allUnaddedTaskIds = new Set<string>();
-     const collectUnaddedIds = (tasksToScan: ExtractedTaskSchema[]) => {
-        for (const task of tasksToScan) {
-            if (!task.addedToProjectId) {
-                allUnaddedTaskIds.add(task.id);
-            }
-            if (task.subtasks) {
-                collectUnaddedIds(task.subtasks);
-            }
-        }
-    };
-    collectUnaddedIds(tasks);
-    
-    setSelectedTaskIds(prev => {
-        const newSet = new Set(prev);
-        if (select) {
-            allUnaddedTaskIds.forEach(id => newSet.add(id));
-        } else {
-            allUnaddedTaskIds.forEach(id => newSet.delete(id));
-        }
-        return newSet;
-    });
-};
-  
     const handleCopySelected = () => {
         if (selectedTaskIds.size === 0) {
             toast({ title: "No tasks selected", description: "Please select tasks to copy.", variant: "destructive" });
@@ -1353,33 +1214,8 @@ export default function ChatPageContent() {
 
   const handleFilterChange = (filter: SuggestionFilter) => {
       setSuggestionFilter(filter);
-      const allSectionTitles = (suggestedTasksPanel || []).map(t => t.title);
-      setExpandedSuggestionSections(new Set(allSectionTitles));
   };
   
-  const toggleSectionExpansion = (title: string) => {
-    setExpandedSuggestionSections(prev => {
-        const newSet = new Set(prev);
-        if (newSet.has(title)) {
-            newSet.delete(title);
-        } else {
-            newSet.add(title);
-        }
-        return newSet;
-    })
-  };
-  
-  const countCheckedSubtasks = (task: ExtractedTaskSchema): number => {
-    if (!task.subtasks) return 0;
-    return task.subtasks.filter(sub => selectedTaskIds.has(sub.id)).length;
-  };
-  
-  const areAllSubtasksInSectionSelected = (task: ExtractedTaskSchema): boolean => {
-    if (!task.subtasks || task.subtasks.length === 0) return false;
-    return task.subtasks.every(sub => selectedTaskIds.has(sub.id));
-  }
-
-
   const DetailLevelButton = ({ level, label }: {level: 'light' | 'medium' | 'detailed', label: string}) => (
     <TooltipProvider>
       <Tooltip>
@@ -1401,7 +1237,6 @@ export default function ChatPageContent() {
     </TooltipProvider>
   );
 
-  const CurrentStyleIcon = styleOptions.find(opt => opt.id === generationStyle)?.icon || Sparkles;
   const Icon = ListChecks;
   
   const headerTitle = (
@@ -1503,62 +1338,24 @@ export default function ChatPageContent() {
             }}
           />
           <ScrollArea className="flex-1" id="suggestion-scroll-area">
-            <div className={cn("p-2 space-y-2 rounded-lg", isSelectionDragging && 'select-none')}>
+             <div className={cn("p-2 space-y-2 rounded-lg", isSelectionDragging && 'select-none')}>
               {filteredSuggestions.length > 0 ? (
                   filteredSuggestions.map(task => (
-                      <Card key={task.id} className="w-full overflow-hidden shadow-lg border text-left rounded-xl bg-background/50">
-                          <CardHeader 
-                            className="p-3 border-b flex flex-row items-center justify-between cursor-pointer"
-                          >
-                              <div className="flex items-center gap-2 flex-grow min-w-0" onClick={() => toggleSectionExpansion(task.title)}>
-                                  <ChevronDown className={cn("h-5 w-5 text-muted-foreground transition-transform", !expandedSuggestionSections.has(task.title) && "-rotate-90")} />
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleSelectAllInSection(task.subtasks || [], !areAllSubtasksInSectionSelected(task))
-                                    }}
-                                    className={cn(
-                                        "flame-button",
-                                        areAllSubtasksInSectionSelected(task) && "is-lit",
-                                    )}
-                                  >
-                                    <Flame className="flame-icon" />
-                                  </button>
-                                  <UserIcon className="h-5 w-5 text-muted-foreground" />
-                                  <CardTitle className="text-base truncate">{task.title}</CardTitle>
-                                  <Badge variant="secondary" className="font-mono text-xs">{countCheckedSubtasks(task)}/{task.subtasks?.length || 0}</Badge>
-                              </div>
-                              <QuickShare
-                                  onShare={handleShareSelected}
-                                  onCopy={handleCopySelected}
-                              />
-                          </CardHeader>
-                          {expandedSuggestionSections.has(task.title) && (
-                              <CardContent className="p-3 text-sm">
-                              {task.subtasks && task.subtasks.length > 0 ? (
-                                  task.subtasks.map(subtask => (
-                                      <TaskDisplayItem
-                                          key={subtask.id}
-                                          task={subtask}
-                                          onDismissSuggestion={dismissSuggestion}
-                                          onBreakDown={handleBreakDownTask}
-                                          onSimplify={handleSimplifyTask}
-                                          onViewDetails={handleViewDetails}
-                                          isProcessing={isProcessingAiAction}
-                                          level={1}
-                                          isSelected={selectedTaskIds.has(subtask.id)}
-                                          isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
-                                          onToggleSelection={handleToggleSelection}
-                                          getCheckboxState={getCheckboxState}
-                                          currentSelectedIds={selectedTaskIds}
-                                      />
-                                  ))
-                              ) : (
-                                  <p className="text-muted-foreground text-xs px-4 py-2">No specific action items found for this topic.</p>
-                              )}
-                              </CardContent>
-                          )}
-                      </Card>
+                    <TaskDisplayItem
+                        key={task.id}
+                        task={task}
+                        onDismissSuggestion={dismissSuggestion}
+                        onBreakDown={handleBreakDownTask}
+                        onSimplify={handleSimplifyTask}
+                        onViewDetails={handleViewDetails}
+                        isProcessing={isProcessingAiAction}
+                        level={0}
+                        isSelected={selectedTaskIds.has(task.id)}
+                        isIndeterminate={getCheckboxState(task) === 'indeterminate'}
+                        onToggleSelection={handleToggleSelection}
+                        getCheckboxState={getCheckboxState}
+                        currentSelectedIds={selectedTaskIds}
+                    />
                   ))
               ) : (
               <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground">

@@ -5,7 +5,7 @@ import React, { useState } from 'react';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { ChevronDown, ChevronRight, MoreVertical, XCircle, Brain, Zap as SimplifyIcon, Edit3, Flame } from 'lucide-react';
+import { ChevronDown, ChevronRight, MoreVertical, XCircle, Brain, Zap as SimplifyIcon, Edit3, Flame, UserIcon, CheckCircle2 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,6 +13,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import QuickShare from './QuickShare';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+
 
 const TaskDisplayItem: React.FC<{
   task: ExtractedTaskSchema;
@@ -20,6 +24,9 @@ const TaskDisplayItem: React.FC<{
   onBreakDown: (task: ExtractedTaskSchema) => void;
   onSimplify: (task: ExtractedTaskSchema) => void;
   onViewDetails: (task: ExtractedTaskSchema) => void;
+  onSelectAll: (tasks: ExtractedTaskSchema[], select: boolean) => void;
+  onCopySelected: () => void;
+  onShareSelected: () => void;
   isProcessing: boolean;
   level?: number;
   isSelected: boolean;
@@ -27,14 +34,105 @@ const TaskDisplayItem: React.FC<{
   onToggleSelection: (taskId: string, isSelected: boolean) => void;
   getCheckboxState: (task: ExtractedTaskSchema) => 'checked' | 'unchecked' | 'indeterminate';
   currentSelectedIds: Set<string>;
-}> = ({ task, onDismissSuggestion, onBreakDown, onSimplify, onViewDetails, isProcessing, level = 0, isSelected, isIndeterminate, onToggleSelection, getCheckboxState, currentSelectedIds }) => {
+}> = ({
+  task,
+  onDismissSuggestion,
+  onBreakDown,
+  onSimplify,
+  onViewDetails,
+  onSelectAll,
+  onCopySelected,
+  onShareSelected,
+  isProcessing,
+  level = 0,
+  isSelected,
+  isIndeterminate,
+  onToggleSelection,
+  getCheckboxState,
+  currentSelectedIds,
+}) => {
   const [isExpanded, setIsExpanded] = useState(true);
   const hasSubtasks = task.subtasks && task.subtasks.length > 0;
 
   const handleCheckboxChange = (checked: boolean | 'indeterminate') => {
      onToggleSelection(task.id, checked as boolean);
   };
+  
+  const countCheckedSubtasks = (task: ExtractedTaskSchema): number => {
+    if (!task.subtasks) return 0;
+    return task.subtasks.filter(sub => currentSelectedIds.has(sub.id)).length;
+  };
+  
+  const areAllSubtasksInSectionSelected = (task: ExtractedTaskSchema): boolean => {
+    if (!task.subtasks || task.subtasks.length === 0) return false;
+    return task.subtasks.every(sub => currentSelectedIds.has(sub.id));
+  };
 
+
+  if (level === 0) {
+    // Top-level rendering with Card
+    return (
+        <Card data-task-id={task.id} className={cn("w-full overflow-hidden shadow-lg border text-left rounded-xl bg-background/50", isSelected ? "border-primary" : "")}>
+            <CardHeader 
+                className="p-3 border-b flex flex-row items-center justify-between cursor-pointer"
+            >
+                <div className="flex items-center gap-2 flex-grow min-w-0" onClick={() => setIsExpanded(!isExpanded)}>
+                    <ChevronDown className={cn("h-5 w-5 text-muted-foreground transition-transform", !isExpanded && "-rotate-90")} />
+                    <button
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectAll(task.subtasks || [], !areAllSubtasksInSectionSelected(task))
+                        }}
+                        className={cn(
+                            "flame-button",
+                            areAllSubtasksInSectionSelected(task) && "is-lit",
+                        )}
+                        aria-label='Select all sub-tasks'
+                    >
+                        <Flame className="flame-icon" />
+                    </button>
+                    <UserIcon className="h-5 w-5 text-muted-foreground" />
+                    <CardTitle className="text-base truncate">{task.title}</CardTitle>
+                    <Badge variant="secondary" className="font-mono text-xs">{countCheckedSubtasks(task)}/{task.subtasks?.length || 0}</Badge>
+                </div>
+                <QuickShare
+                    onShare={onShareSelected}
+                    onCopy={onCopySelected}
+                />
+            </CardHeader>
+            {isExpanded && (
+                <CardContent className="p-3 text-sm">
+                {task.subtasks && task.subtasks.length > 0 ? (
+                    task.subtasks.map(subtask => (
+                        <TaskDisplayItem
+                            key={subtask.id}
+                            task={subtask}
+                            onDismissSuggestion={onDismissSuggestion}
+                            onBreakDown={onBreakDown}
+                            onSimplify={onSimplify}
+                            onViewDetails={onViewDetails}
+                            onSelectAll={onSelectAll}
+                            onCopySelected={onCopySelected}
+                            onShareSelected={onShareSelected}
+                            isProcessing={isProcessing}
+                            level={level + 1}
+                            isSelected={currentSelectedIds.has(subtask.id)}
+                            isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
+                            onToggleSelection={onToggleSelection}
+                            getCheckboxState={getCheckboxState}
+                            currentSelectedIds={currentSelectedIds}
+                        />
+                    ))
+                ) : (
+                    <p className="text-muted-foreground text-xs px-4 py-2">No specific action items found for this topic.</p>
+                )}
+                </CardContent>
+            )}
+        </Card>
+    );
+  }
+
+  // Sub-task rendering (without Card)
   return (
     <div className={cn("py-1", level > 0 && "ml-4 pl-3 border-l-2 border-border/30")} data-task-id={task.id}>
       <div className={cn("flex items-start justify-between group p-1 rounded-md transition-colors",
@@ -108,6 +206,9 @@ const TaskDisplayItem: React.FC<{
               onBreakDown={onBreakDown}
               onSimplify={onSimplify}
               onViewDetails={onViewDetails}
+              onSelectAll={onSelectAll}
+              onCopySelected={onCopySelected}
+              onShareSelected={onShareSelected}
               isProcessing={isProcessing}
               level={level + 1}
               isSelected={currentSelectedIds.has(subtask.id)}
