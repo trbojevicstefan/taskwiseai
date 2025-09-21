@@ -1,3 +1,4 @@
+
 // src/components/dashboard/explore/DayColumn.tsx
 import React, { useState } from 'react';
 import type { DayData } from './types';
@@ -37,7 +38,9 @@ const SessionCard: React.FC<{
   const [isTasksVisible, setIsTasksVisible] = useState(false); // Default to collapsed
 
   const allTaskIdsInSession = session.suggestedTasks.flatMap(getTaskAndAllDescendantIds);
-  const areAllTasksInSessionSelected = allTaskIdsInSession.length > 0 && allTaskIdsInSession.every((id: string) => selectedTaskIds.has(id));
+  const selectedTaskCount = allTaskIdsInSession.filter(id => selectedTaskIds.has(id)).length;
+  
+  const areAllTasksInSessionSelected = allTaskIdsInSession.length > 0 && selectedTaskCount === allTaskIdsInSession.length;
 
   const handleToggleSession = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -55,7 +58,11 @@ const SessionCard: React.FC<{
             <CardTitle className="text-sm font-semibold truncate" title={session.title}>
               {`Chat: ${session.title}`}
             </CardTitle>
-            <Badge variant="secondary">{allTaskIdsInSession.length}</Badge>
+            <Badge variant="secondary" className="font-mono text-xs">
+              {selectedTaskCount > 0
+                ? `${selectedTaskCount}/${allTaskIdsInSession.length}`
+                : allTaskIdsInSession.length}
+            </Badge>
         </div>
         <div className="flex items-center space-x-2" onClick={handleToggleSession}>
           <button
@@ -126,8 +133,9 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
       animate={{ flexGrow: isExpanded ? 3 : 1 }}
       transition={{ type: "spring", stiffness: 400, damping: 30 }}
       className={cn(
-        "h-full flex flex-col rounded-lg transition-all duration-300 group relative border",
-        isTodayDay ? "border-primary/60 shadow-lg" : "border-border/50",
+        "h-full flex flex-col rounded-lg transition-all duration-300 group relative border z-10", // Added z-10
+        isExpanded ? "shadow-2xl" : "shadow-md", // Enhanced shadow on expand
+        isTodayDay ? "border-primary/60" : "border-border/50",
         day.isEmpty && "bg-muted/10 opacity-70",
         !day.isEmpty && "bg-card/50"
       )}

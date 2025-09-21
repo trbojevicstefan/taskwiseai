@@ -1,3 +1,4 @@
+
 // src/components/dashboard/explore/ExplorePageContent.tsx
 "use client";
 
@@ -25,6 +26,31 @@ const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
   }
   return ids;
 };
+
+const EmptyDaysBlock: React.FC<{ days: DayData[] }> = ({ days }) => {
+  const startDay = days[0].date;
+  const endDay = days[days.length - 1].date;
+  const isSingleDay = days.length === 1;
+
+  const text = isSingleDay ? format(startDay, 'E') : `${format(startDay, 'E')} - ${format(endDay, 'E')}`;
+
+  return (
+    <motion.div
+      layout
+      transition={{ type: "spring", stiffness: 400, damping: 30 }}
+      className="h-full flex flex-col rounded-lg bg-muted/20 border border-border/20 opacity-60"
+      style={{ flexGrow: days.length * 0.2 }} // Make it take less space
+    >
+        <div className="flex items-center justify-center p-3 border-b border-border/20">
+            <h3 className="font-semibold text-xs text-muted-foreground">{text}</h3>
+        </div>
+        <div className="flex-1 flex items-center justify-center">
+            <p className="text-xs text-muted-foreground -rotate-90 whitespace-nowrap">No Activity</p>
+        </div>
+    </motion.div>
+  );
+};
+
 
 type ContentFilter = 'all' | 'chats' | 'meetings' | 'people';
 
@@ -136,6 +162,38 @@ export default function ExplorePageContent() {
     });
   }, []);
 
+  const renderWeekContent = () => {
+    const content = [];
+    let i = 0;
+    while (i < weekData.length) {
+      if (weekData[i].isEmpty) {
+        let emptyGroup = [];
+        while (i < weekData.length && weekData[i].isEmpty) {
+          emptyGroup.push(weekData[i]);
+          i++;
+        }
+        content.push(<EmptyDaysBlock key={`empty-${emptyGroup[0].date.toString()}`} days={emptyGroup} />);
+      } else {
+        const dayItem = weekData[i];
+        const isExpanded = expandedDay?.getTime() === dayItem.date?.getTime();
+        content.push(
+          <DayColumn
+            key={dayItem.date.toString()}
+            day={dayItem}
+            selectedTaskIds={selectedTaskIds}
+            onToggleTask={handleToggleTaskSelection}
+            onToggleSession={handleToggleSessionSelection}
+            onToggleDay={handleToggleDaySelection}
+            onHover={setExpandedDay}
+            isExpanded={isExpanded}
+          />
+        );
+        i++;
+      }
+    }
+    return content;
+  }
+
   if (isLoadingHistory) {
     return (
       <div className="flex items-center justify-center h-full">
@@ -212,23 +270,9 @@ export default function ExplorePageContent() {
         }}
         >
         <div
-            className="flex h-full cursor-grab active:cursor-grabbing gap-4"
+            className="flex h-full cursor-grab active:cursor-grabbing gap-2" // Reduced gap
         >
-            {weekData.map((dayItem) => {
-                const isExpanded = expandedDay?.getTime() === dayItem.date?.getTime();
-                return (
-                    <DayColumn
-                        key={dayItem.date.toString()}
-                        day={dayItem}
-                        selectedTaskIds={selectedTaskIds}
-                        onToggleTask={handleToggleTaskSelection}
-                        onToggleSession={handleToggleSessionSelection}
-                        onToggleDay={handleToggleDaySelection}
-                        onHover={setExpandedDay}
-                        isExpanded={isExpanded}
-                    />
-                );
-            })}
+            {renderWeekContent()}
         </div>
       </motion.div>
        <SelectionToolbar
@@ -242,3 +286,4 @@ export default function ExplorePageContent() {
     </div>
   );
 }
+
