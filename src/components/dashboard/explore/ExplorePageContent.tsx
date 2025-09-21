@@ -1,8 +1,9 @@
+
 // src/components/dashboard/explore/ExplorePageContent.tsx
 "use client";
 
 import React, { useState, useMemo, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { startOfWeek, endOfWeek, eachDayOfInterval, format, isSameDay, addWeeks, subWeeks } from 'date-fns';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -12,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import DashboardHeader from '../DashboardHeader';
 import DayColumn from './DayColumn';
 import type { ChatSession, ExtractedTaskSchema } from '@/types/chat';
+import SelectionToolbar from './SelectionToolbar';
 
 const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
   const ids = [task.id];
@@ -54,15 +56,16 @@ export default function ExplorePageContent() {
         date: day,
         sessions: sessionsForDay,
         totalTasks,
-        isEmpty: sessionsForDay.length === 0 && !isSameDay(day, new Date()),
+        isEmpty: sessionsForDay.length === 0,
       };
     });
 
+    // Group consecutive empty days
     const groupedDays: any[] = [];
     let currentEmptyGroup: any[] = [];
 
     daysWithData.forEach(day => {
-        if (day.isEmpty) {
+        if (day.isEmpty && !isSameDay(day.date, new Date())) {
             currentEmptyGroup.push(day);
         } else {
             if (currentEmptyGroup.length > 0) {
@@ -135,8 +138,7 @@ export default function ExplorePageContent() {
   }
 
   const weekRangeText = `${format(startOfWeek(currentDate, { weekStartsOn: 1 }), 'MMM d')} - ${format(endOfWeek(currentDate, { weekStartsOn: 1 }), 'MMM d, yyyy')}`;
-  const gap = '1rem';
-
+  const numDays = showWeekends ? 7 : 5;
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
@@ -186,35 +188,37 @@ export default function ExplorePageContent() {
         }}
         >
         <div
-            className="flex h-full cursor-grab active:cursor-grabbing"
-            style={{ gap }}
-            onMouseLeave={() => setExpandedDay(null)}
+            className="flex h-full cursor-grab active:cursor-grabbing gap-4"
         >
             {weekData.map((item, index) => {
+                const isExpanded = expandedDay?.getTime() === item.date?.getTime();
                 if (item.type === 'day') {
                     return (
-                        <div
+                        <motion.div
                             key={item.date.toString()}
-                            onMouseEnter={() => setExpandedDay(item.date)}
-                            className="h-full contents"
+                            onHoverStart={() => !item.isEmpty && setExpandedDay(item.date)}
+                            onHoverEnd={() => setExpandedDay(null)}
+                            className="h-full flex-grow-0 flex-shrink-0"
+                            style={{ flexBasis: `calc(${100 / numDays}% - 1rem)` }}
+                            animate={{ flexBasis: isExpanded ? `calc(${100 / numDays}% + 16rem)` : `calc(${100 / numDays}% - 1rem)` }}
+                            transition={{ type: "spring", stiffness: 400, damping: 30 }}
                         >
                             <DayColumn
                                 day={item}
                                 selectedTaskIds={selectedTaskIds}
                                 onToggleTask={handleToggleTaskSelection}
                                 onToggleSession={handleToggleSessionSelection}
-                                isExpanded={expandedDay?.getTime() === item.date.getTime()}
+                                isExpanded={isExpanded}
                             />
-                        </div>
+                        </motion.div>
                     );
                 } else { // 'empty-group'
                     return (
                         <motion.div
                             layout
                             key={`empty-${index}`}
-                            className="h-full flex flex-col justify-center items-center flex-shrink-0 bg-muted/20 border border-dashed border-border/30 rounded-lg opacity-50 transition-all duration-300"
-                            style={{ width: `${item.days.length * 2}rem` }}
-                            onMouseEnter={() => setExpandedDay(null)}
+                            className="h-full flex flex-col justify-center items-center flex-grow flex-shrink-0 bg-muted/20 border border-dashed border-border/30 rounded-lg opacity-50 transition-all duration-300"
+                            onHoverStart={() => setExpandedDay(null)}
                         >
                            <div className="flex flex-col items-center text-center -rotate-90 whitespace-nowrap">
                                <p className="text-xs font-semibold text-muted-foreground tracking-wider uppercase">
@@ -228,6 +232,14 @@ export default function ExplorePageContent() {
             })}
         </div>
       </motion.div>
+       <SelectionToolbar
+        selectedCount={selectedTaskIds.size}
+        onClear={() => setSelectedTaskIds(new Set())}
+        onCopy={() => console.log('Copy')}
+        onShare={() => console.log('Share')}
+        onAssign={() => console.log('Assign')}
+        onDelete={() => console.log('Delete')}
+      />
     </div>
   );
 }
