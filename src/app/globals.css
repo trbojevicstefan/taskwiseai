@@ -440,26 +440,6 @@
     @apply bg-gradient-to-br from-purple-600 to-indigo-700;
   }
   
-  /* Glowing checkbox */
-  .glowing-checkbox[data-state=checked] {
-      background-color: hsl(var(--chart-2));
-      border-color: hsl(var(--chart-2) / 0.8);
-      box-shadow: 0 0 8px hsl(var(--chart-2) / 0.5), 0 0 12px hsl(var(--chart-2) / 0.3);
-      animation: pulse-glow 2s infinite ease-in-out;
-  }
-   .glowing-checkbox[data-state=indeterminate] {
-      background-color: hsl(var(--chart-2) / 0.5);
-      border-color: hsl(var(--chart-2) / 0.7);
-  }
-  @keyframes pulse-glow {
-    0%, 100% {
-      box-shadow: 0 0 8px hsl(var(--chart-2) / 0.5), 0 0 12px hsl(var(--chart-2) / 0.3);
-    }
-    50% {
-       box-shadow: 0 0 16px hsl(var(--chart-2) / 0.7), 0 0 24px hsl(var(--chart-2) / 0.5);
-    }
-  }
-
   /* --- Flame Button Styles --- */
   .flame-button {
       @apply h-6 w-6 rounded-md flex items-center justify-center transition-all duration-200 ease-in-out border border-transparent;

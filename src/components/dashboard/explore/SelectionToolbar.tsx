@@ -1,14 +1,14 @@
-
 // src/components/dashboard/explore/SelectionToolbar.tsx
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { Copy, Share2, UserPlus, Trash2, X } from 'lucide-react';
+import { Copy, UserPlus, Trash2, X, Send, File, MessageCircle, Sheet, Bell, Slack } from 'lucide-react';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 
 interface SelectionToolbarProps {
   selectedCount: number;
   onCopy: () => void;
-  onShare: () => void;
+  onSend: () => void;
   onAssign: () => void;
   onDelete: () => void;
   onClear: () => void;
@@ -17,7 +17,7 @@ interface SelectionToolbarProps {
 const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
   selectedCount,
   onCopy,
-  onShare,
+  onSend,
   onAssign,
   onDelete,
   onClear,
@@ -48,9 +48,20 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
                 <Button variant="ghost" size="sm" onClick={onCopy} className="rounded-full">
                     <Copy size={16} className="mr-2" /> Copy
                 </Button>
-                <Button variant="ghost" size="sm" onClick={onShare} className="rounded-full">
-                    <Share2 size={16} className="mr-2" /> Share
-                </Button>
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                       <Button variant="ghost" size="sm" className="rounded-full">
+                           <Send size={16} className="mr-2" /> Send
+                       </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        <DropdownMenuItem><Slack size={14} className="mr-2" /> Slack</DropdownMenuItem>
+                        <DropdownMenuItem><MessageCircle size={14} className="mr-2" /> Email</DropdownMenuItem>
+                        <DropdownMenuItem><File size={14} className="mr-2" /> Notion</DropdownMenuItem>
+                        <DropdownMenuItem><Sheet size={14} className="mr-2" /> Google Docs</DropdownMenuItem>
+                        <DropdownMenuItem><Bell size={14} className="mr-2" /> Google Sheets</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
                 <Button variant="ghost" size="sm" onClick={onAssign} className="rounded-full">
                     <UserPlus size={16} className="mr-2" /> Assign
                 </Button>

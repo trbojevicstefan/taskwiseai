@@ -1,4 +1,3 @@
-
 // src/components/dashboard/explore/DayColumn.tsx
 import React, { useState } from 'react';
 import type { DayData } from './types';
@@ -41,7 +40,8 @@ const SessionCard: React.FC<{
   const allTaskIdsInSession = session.suggestedTasks.flatMap(getTaskAndAllDescendantIds);
   const areAllTasksInSessionSelected = allTaskIdsInSession.length > 0 && allTaskIdsInSession.every((id: string) => selectedTaskIds.has(id));
 
-  const handleToggleSession = () => {
+  const handleToggleSession = (e: React.MouseEvent) => {
+    e.stopPropagation();
     onToggleSession(session, !areAllTasksInSessionSelected);
   };
   
@@ -57,14 +57,16 @@ const SessionCard: React.FC<{
               {`Chat: ${session.title}`}
             </CardTitle>
         </div>
-        <div className="flex items-center space-x-2" onClick={(e) => e.stopPropagation()}>
-          <Label htmlFor={`session-${session.id}`} className="text-xs">All</Label>
-          <Checkbox
-            id={`session-${session.id}`}
-            checked={areAllTasksInSessionSelected}
-            onCheckedChange={handleToggleSession}
-            className="glowing-checkbox"
-          />
+        <div className="flex items-center space-x-2" onClick={handleToggleSession}>
+          <button
+              className={cn(
+                  "flame-button",
+                  areAllTasksInSessionSelected && "is-lit",
+              )}
+              aria-label='Select all tasks in session'
+          >
+              <Flame className="flame-icon" />
+          </button>
         </div>
       </CardHeader>
       <AnimatePresence initial={false}>
@@ -97,6 +99,15 @@ const SessionCard: React.FC<{
   );
 };
 
+const getHeatLevel = (taskCount: number) => {
+    if (taskCount === 0) return 0;
+    if (taskCount <= 2) return 1;
+    if (taskCount <= 5) return 2;
+    if (taskCount <= 10) return 3;
+    if (taskCount <= 20) return 4;
+    return 5;
+};
+
 
 const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTask, onToggleSession, onToggleDay, isExpanded }) => {
   const isFutureDay = isFuture(day.date) && !isSameDay(day.date, new Date());
@@ -104,6 +115,8 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
 
   const allTaskIdsInDay = day.sessions.flatMap(session => session.suggestedTasks.flatMap(getTaskAndAllDescendantIds));
   const areAllTasksInDaySelected = allTaskIdsInDay.length > 0 && allTaskIdsInDay.every(id => selectedTaskIds.has(id));
+  
+  const heatLevel = getHeatLevel(day.totalTasks);
 
   return (
     <motion.div
@@ -112,27 +125,39 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
       className={cn(
         "h-full flex flex-col rounded-lg transition-all duration-300 group relative border",
         isTodayDay ? "border-primary/60 shadow-lg" : "border-border/50",
-        day.isEmpty ? "bg-muted/10" : "bg-card/50",
+        day.isEmpty && "bg-muted/10 opacity-70",
+        !day.isEmpty && "bg-card/50",
         isExpanded && "shadow-2xl z-10 scale-105"
       )}
     >
       <div 
-        className="flex items-center justify-between p-3 border-b"
+        className={cn("flex items-center justify-between p-3 border-b transition-all",
+           heatLevel === 5 && 'bg-gradient-to-b from-amber-500/20 to-transparent',
+           heatLevel === 4 && 'bg-gradient-to-b from-amber-500/15 to-transparent',
+           heatLevel === 3 && 'bg-gradient-to-b from-amber-500/10 to-transparent',
+        )}
       >
         <div className="flex items-center gap-2 overflow-hidden">
             <div className="flex flex-col items-center">
               <h3 className={cn("font-semibold text-sm", isFutureDay && "text-muted-foreground", isExpanded && "text-base")}>{format(day.date, 'E')}</h3>
               <p className={cn("text-2xl font-bold", isFutureDay && "text-muted-foreground", isExpanded && "text-3xl")}>{format(day.date, 'd')}</p>
             </div>
-            {day.totalTasks > 0 && <Badge variant={isTodayDay ? "default" : "secondary"} className="transition-opacity bg-chart-2/20 text-chart-2 border-chart-2/30 hover:bg-chart-2/30">{day.totalTasks} Tasks</Badge>}
+            {day.totalTasks > 0 && <Badge variant={isTodayDay ? "default" : "secondary"} className={cn("transition-opacity bg-chart-2/20 text-chart-2 border-chart-2/30 hover:bg-chart-2/30", `text-orange-500`)}>{day.totalTasks} Tasks</Badge>}
         </div>
          {day.totalTasks > 0 && (
             <button
                 onClick={() => onToggleDay(day, !areAllTasksInDaySelected)}
-                className={cn("flame-button", areAllTasksInDaySelected && "is-lit")}
+                className={cn(
+                    "flame-button",
+                    areAllTasksInDaySelected && "is-lit",
+                    `heat-level-${heatLevel}`
+                )}
                 aria-label="Select all tasks in day"
             >
-                <Flame className="flame-icon" />
+                <Flame className={cn("flame-icon",
+                    heatLevel >= 5 && 'h-6 w-6',
+                    heatLevel === 4 && 'h-5 w-5',
+                )} />
             </button>
         )}
       </div>

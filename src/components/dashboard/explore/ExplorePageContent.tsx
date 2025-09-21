@@ -1,4 +1,3 @@
-
 // src/components/dashboard/explore/ExplorePageContent.tsx
 "use client";
 
@@ -7,9 +6,10 @@ import { motion } from 'framer-motion';
 import { startOfWeek, endOfWeek, eachDayOfInterval, format, isSameDay, addWeeks, subWeeks } from 'date-fns';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { Loader2, Calendar, ChevronLeft, ChevronRight, ToggleRight, ToggleLeft } from 'lucide-react';
+import { Loader2, Calendar, ChevronLeft, ChevronRight, ToggleRight, ToggleLeft, ListFilter, Users, MessageSquare, Briefcase } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@/components/ui/dropdown-menu';
 import DashboardHeader from '../DashboardHeader';
 import DayColumn from './DayColumn';
 import type { ChatSession, ExtractedTaskSchema } from '@/types/chat';
@@ -26,12 +26,15 @@ const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
   return ids;
 };
 
+type ContentFilter = 'all' | 'chats' | 'meetings' | 'people';
+
 export default function ExplorePageContent() {
   const { user } = useAuth();
   const { sessions: chatSessions, isLoadingHistory } = useChatHistory();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
   const [showWeekends, setShowWeekends] = useState(true);
+  const [contentFilter, setContentFilter] = useState<ContentFilter>('all');
   const [expandedDay, setExpandedDay] = useState<Date | null>(null);
 
   const weekData = useMemo(() => {
@@ -66,8 +69,8 @@ export default function ExplorePageContent() {
     });
 
     // Group consecutive empty days
-    const groupedDays: any[] = [];
-    let currentEmptyGroup: any[] = [];
+    const groupedDays: (DayData | { type: 'empty-group', days: DayData[] })[] = [];
+    let currentEmptyGroup: DayData[] = [];
 
     daysWithData.forEach(day => {
         if (day.isEmpty) {
@@ -77,7 +80,7 @@ export default function ExplorePageContent() {
                 groupedDays.push({ type: 'empty-group', days: currentEmptyGroup });
                 currentEmptyGroup = [];
             }
-            groupedDays.push({ type: 'day', ...day });
+            groupedDays.push(day);
         }
     });
 
@@ -168,7 +171,23 @@ export default function ExplorePageContent() {
           }
         >
             <div className="flex items-center gap-1">
-                <span className="text-sm font-medium text-muted-foreground hidden sm:inline-block">{weekRangeText}</span>
+                 <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-8">
+                      <ListFilter className="mr-2 h-4 w-4" />
+                       <span className="capitalize">{contentFilter}</span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuRadioGroup value={contentFilter} onValueChange={(v) => setContentFilter(v as ContentFilter)}>
+                      <DropdownMenuRadioItem value="all">All</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="chats">Chats</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="meetings">Meetings</DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="people">People</DropdownMenuRadioItem>
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
                 <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleWeekChange('prev')}>
                     <ChevronLeft size={16} />
                 </Button>
@@ -188,6 +207,7 @@ export default function ExplorePageContent() {
                         </TooltipContent>
                     </Tooltip>
                  </TooltipProvider>
+                 <span className="text-sm font-medium text-muted-foreground hidden lg:inline-block ml-4">{weekRangeText}</span>
             </div>
         </DashboardHeader>
       
@@ -205,50 +225,45 @@ export default function ExplorePageContent() {
         }}
         >
         <div
-            className="flex h-full cursor-grab active:cursor-grabbing gap-4"
+            className="flex h-full cursor-grab active:cursor-grabbing gap-2"
         >
             {weekData.map((item, index) => {
-                if (item.type === 'day') {
+                if ('type' in item && item.type === 'empty-group') {
                     return (
-                        <motion.div
-                            layout
-                            key={item.date.toString()}
-                            onHoverStart={() => !item.isEmpty && setExpandedDay(item.date)}
-                            onHoverEnd={() => setExpandedDay(null)}
-                            className="h-full flex-grow-0 flex-shrink-0"
-                            style={{ flexBasis: '18rem' }}
-                            animate={{ flexBasis: expandedDay?.getTime() === item.date?.getTime() ? '32rem' : '18rem' }}
-                            transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                        >
-                            <DayColumn
-                                day={item}
-                                selectedTaskIds={selectedTaskIds}
-                                onToggleTask={handleToggleTaskSelection}
-                                onToggleSession={handleToggleSessionSelection}
-                                onToggleDay={handleToggleDaySelection}
-                                isExpanded={expandedDay?.getTime() === item.date?.getTime()}
-                            />
-                        </motion.div>
-                    );
-                } else { // 'empty-group'
-                    return (
-                         <motion.div
-                            layout
+                         <div
                             key={`empty-${index}`}
-                            className={cn(
-                                "h-full flex flex-col justify-center items-center flex-grow-0 flex-shrink-0 bg-muted/20 border border-dashed border-border/30 rounded-lg opacity-60 transition-all duration-300",
-                                item.days.length > 1 ? "w-16" : "w-12"
-                            )}
-                            onHoverStart={() => setExpandedDay(null)}
+                            onMouseEnter={() => setExpandedDay(null)}
+                            className="h-full flex-shrink-0 flex items-center justify-center bg-muted/20 border border-dashed border-border/30 rounded-lg opacity-60 transition-all duration-300 w-12"
                         >
                            <div className="flex flex-col items-center text-center -rotate-90 whitespace-nowrap">
-                               <p className="text-[10px] font-semibold text-muted-foreground tracking-wider uppercase">
+                               <p className="text-[9px] font-semibold text-muted-foreground tracking-wider uppercase">
                                 {format(item.days[0].date, 'E')} - {format(item.days[item.days.length - 1].date, 'E')}
                                </p>
                            </div>
-                        </motion.div>
-                    )
+                        </div>
+                    );
                 }
+                const dayItem = item as DayData;
+                return (
+                    <motion.div
+                        layout
+                        key={dayItem.date.toString()}
+                        onHoverStart={() => !dayItem.isEmpty && setExpandedDay(dayItem.date)}
+                        onHoverEnd={() => setExpandedDay(null)}
+                        className="h-full flex-shrink-0 flex-1"
+                        animate={{ flexGrow: expandedDay?.getTime() === dayItem.date?.getTime() ? 3 : 1 }}
+                        transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                    >
+                        <DayColumn
+                            day={dayItem}
+                            selectedTaskIds={selectedTaskIds}
+                            onToggleTask={handleToggleTaskSelection}
+                            onToggleSession={handleToggleSessionSelection}
+                            onToggleDay={handleToggleDaySelection}
+                            isExpanded={expandedDay?.getTime() === dayItem.date?.getTime()}
+                        />
+                    </motion.div>
+                );
             })}
         </div>
       </motion.div>
@@ -256,7 +271,7 @@ export default function ExplorePageContent() {
         selectedCount={selectedTaskIds.size}
         onClear={() => setSelectedTaskIds(new Set())}
         onCopy={() => console.log('Copy')}
-        onShare={() => console.log('Share')}
+        onSend={() => console.log('Send')}
         onAssign={() => console.log('Assign')}
         onDelete={() => console.log('Delete')}
       />
