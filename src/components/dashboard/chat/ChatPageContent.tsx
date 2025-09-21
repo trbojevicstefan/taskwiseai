@@ -1,3 +1,4 @@
+
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -80,7 +81,7 @@ import {
 } from "@/components/ui/popover";
 import { Logo } from '@/components/ui/logo';
 import { sanitizeTaskForFirestore, addPerson, onPeopleSnapshot, type Person } from '@/lib/firebase/firestore';
-import { exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF, formatTasksToText, shareTasksNative } from '@/lib/exportUtils';
+import { shareTasksNative, formatTasksToText } from '@/lib/exportUtils';
 import type { StyleOption } from '@/types/paste-options';
 import AssignPersonDialog from '../planning/AssignPersonDialog';
 import SetDueDateDialog from '../planning/SetDueDateDialog';
@@ -160,7 +161,7 @@ const TaskDisplayItem: React.FC<{
                 </Button>
               )}
               {!hasSubtasks && <div className="w-7 h-6 mr-1 shrink-0" />} {/* Placeholder for alignment */}
-              <span className={cn("text-sm cursor-pointer hover:underline min-w-0", level === 0 ? "font-semibold text-card-foreground" : "font-normal text-muted-foreground", task.addedToProjectId && "line-through text-muted-foreground/70")} onClick={() => onViewDetails(task)}>{task.title}</span>
+              <span className={cn("text-sm cursor-pointer hover:underline min-w-0", level === 0 ? "font-semibold text-card-foreground" : "font-normal text-muted-foreground", isSelected && "text-foreground", task.addedToProjectId && "line-through text-muted-foreground/70")} onClick={() => onViewDetails(task)}>{task.title}</span>
             </div>
             {task.description && <p className={cn("text-xs text-muted-foreground mt-0.5 ml-8 pr-1 cursor-pointer hover:underline", isSelected && "text-foreground", task.addedToProjectId && "line-through text-muted-foreground/70")} onClick={() => onViewDetails(task)}>{task.description}</p>}
           </div>
@@ -608,7 +609,6 @@ export default function ChatPageContent() {
     });
 };
   
-    // Keyboard shortcut for copying selected tasks
     const handleCopySelected = () => {
         if (selectedTaskIds.size === 0) {
             toast({ title: "No tasks selected", description: "Please select tasks to copy.", variant: "destructive" });
@@ -640,10 +640,14 @@ export default function ChatPageContent() {
         });
     };
     
+    // Keyboard shortcut for copying selected tasks
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
             if ((event.ctrlKey || event.metaKey) && event.key === 'c') {
-                handleCopySelected();
+                if (selectedTaskIds.size > 0) {
+                  event.preventDefault();
+                  handleCopySelected();
+                }
             }
         };
 
@@ -1398,11 +1402,12 @@ export default function ChatPageContent() {
   );
 
   const CurrentStyleIcon = styleOptions.find(opt => opt.id === generationStyle)?.icon || Sparkles;
+  const Icon = ListChecks;
   
   const headerTitle = (
       <div className="flex items-center gap-2 flex-grow min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-              <ListChecks className="h-6 w-6 text-primary flex-shrink-0" />
+          <div className="flex items-center gap-2 min-w-0 md:hidden">
+              <Icon className="h-6 w-6 text-primary flex-shrink-0" />
           </div>
           <div className="flex items-center gap-2 min-w-0">
               {isEditingTitle && activeSessionId ? (
@@ -1524,7 +1529,6 @@ export default function ChatPageContent() {
                                   <Badge variant="secondary" className="font-mono text-xs">{countCheckedSubtasks(task)}/{task.subtasks?.length || 0}</Badge>
                               </div>
                               <QuickShare
-                                  task={task}
                                   onShare={handleShareSelected}
                                   onCopy={handleCopySelected}
                               />
@@ -1542,7 +1546,7 @@ export default function ChatPageContent() {
                                           onViewDetails={handleViewDetails}
                                           isProcessing={isProcessingAiAction}
                                           level={1}
-                                          isSelected={currentSelectedIds.has(subtask.id)}
+                                          isSelected={selectedTaskIds.has(subtask.id)}
                                           isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
                                           onToggleSelection={handleToggleSelection}
                                           getCheckboxState={getCheckboxState}
