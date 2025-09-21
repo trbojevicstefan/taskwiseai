@@ -44,7 +44,9 @@ export default function ExplorePageContent() {
     
     const daysWithData = weekDays.map(day => {
       const sessionsForDay = chatSessions.filter(session => 
-        session.lastActivityAt && isSameDay(session.lastActivityAt.toDate(), day)
+        session.lastActivityAt && 
+        isSameDay(session.lastActivityAt.toDate(), day) &&
+        session.suggestedTasks && session.suggestedTasks.length > 0
       );
       const totalTasks = sessionsForDay.reduce((acc, session) => {
         const countTasks = (tasks: ExtractedTaskSchema[]): number => 
@@ -138,8 +140,7 @@ export default function ExplorePageContent() {
   }
 
   const weekRangeText = `${format(startOfWeek(currentDate, { weekStartsOn: 1 }), 'MMM d')} - ${format(endOfWeek(currentDate, { weekStartsOn: 1 }), 'MMM d, yyyy')}`;
-  const numDays = showWeekends ? 7 : 5;
-
+  
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
         <DashboardHeader
@@ -191,16 +192,16 @@ export default function ExplorePageContent() {
             className="flex h-full cursor-grab active:cursor-grabbing gap-4"
         >
             {weekData.map((item, index) => {
-                const isExpanded = expandedDay?.getTime() === item.date?.getTime();
                 if (item.type === 'day') {
                     return (
                         <motion.div
+                            layout
                             key={item.date.toString()}
                             onHoverStart={() => !item.isEmpty && setExpandedDay(item.date)}
                             onHoverEnd={() => setExpandedDay(null)}
                             className="h-full flex-grow-0 flex-shrink-0"
-                            style={{ flexBasis: `calc(${100 / numDays}% - 1rem)` }}
-                            animate={{ flexBasis: isExpanded ? `calc(${100 / numDays}% + 16rem)` : `calc(${100 / numDays}% - 1rem)` }}
+                            style={{ flexBasis: '18rem' }}
+                            animate={{ flexBasis: expandedDay?.getTime() === item.date?.getTime() ? '32rem' : '18rem' }}
                             transition={{ type: "spring", stiffness: 400, damping: 30 }}
                         >
                             <DayColumn
@@ -208,16 +209,16 @@ export default function ExplorePageContent() {
                                 selectedTaskIds={selectedTaskIds}
                                 onToggleTask={handleToggleTaskSelection}
                                 onToggleSession={handleToggleSessionSelection}
-                                isExpanded={isExpanded}
+                                isExpanded={expandedDay?.getTime() === item.date?.getTime()}
                             />
                         </motion.div>
                     );
                 } else { // 'empty-group'
                     return (
-                        <motion.div
+                         <motion.div
                             layout
                             key={`empty-${index}`}
-                            className="h-full flex flex-col justify-center items-center flex-grow flex-shrink-0 bg-muted/20 border border-dashed border-border/30 rounded-lg opacity-50 transition-all duration-300"
+                            className="h-full flex flex-col justify-center items-center flex-grow-0 flex-shrink-0 bg-muted/20 border border-dashed border-border/30 rounded-lg opacity-60 transition-all duration-300 w-12"
                             onHoverStart={() => setExpandedDay(null)}
                         >
                            <div className="flex flex-col items-center text-center -rotate-90 whitespace-nowrap">
