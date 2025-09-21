@@ -12,7 +12,7 @@ interface DashboardHeaderProps {
 
 export default function DashboardHeader({ pageIcon: Icon, pageTitle, children }: DashboardHeaderProps) {
   return (
-    <div className="p-4 border-b border-border flex-shrink-0 bg-background">
+    <div className="p-4 flex-shrink-0 bg-background">
       <div className="flex flex-row justify-between items-center gap-3">
         <div className="flex items-center gap-2 flex-grow min-w-0">
           <SidebarTrigger />

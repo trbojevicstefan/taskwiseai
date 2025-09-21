@@ -53,22 +53,21 @@ const DashboardContentWrapper = ({ children }: { children: ReactNode }) => {
 export default function DashboardPageLayout({ children }: { children: ReactNode }) {
   return (
     <DashboardContentWrapper>
-      <SidebarProvider defaultOpen={true}>
-        <div className="flex h-screen">
-            <Sidebar variant="sidebar" collapsible="icon" side="left">
-                <SidebarHeader className="p-4 flex items-center group-data-[collapsible=icon]:justify-center">
-                  <Logo size="md" />
-                </SidebarHeader>
-                <SidebarContent>
-                  <SidebarNav />
-                </SidebarContent>
-                <SidebarFooter className="p-2 border-t border-sidebar-border">
-                </SidebarFooter>
-            </Sidebar>
-            
-            <div className="flex-1 flex flex-col h-screen overflow-y-auto"> 
+       <SidebarProvider defaultOpen={true}>
+        <div className="flex h-screen bg-muted/30">
+          <Sidebar variant="sidebar" collapsible="icon" side="left">
+            <SidebarHeader className="p-4 flex items-center group-data-[collapsible=icon]:justify-center">
+              <Logo size="md" />
+            </SidebarHeader>
+            <SidebarContent>
+              <SidebarNav />
+            </SidebarContent>
+          </Sidebar>
+          <SidebarInset>
+            <div className="flex flex-col h-full overflow-hidden">
               {children}
             </div>
+          </SidebarInset>
         </div>
       </SidebarProvider>
     </DashboardContentWrapper>
