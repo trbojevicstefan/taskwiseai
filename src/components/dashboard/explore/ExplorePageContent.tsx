@@ -7,8 +7,8 @@ import { startOfWeek, endOfWeek, eachDayOfInterval, format, isSameDay, addWeeks,
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { Loader2, Calendar, ChevronLeft, ChevronRight, ToggleRight, ToggleLeft } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Button } from '@/components/ui/button';
 import DashboardHeader from '../DashboardHeader';
 import DayColumn from './DayColumn';
 import type { ChatSession, ExtractedTaskSchema } from '@/types/chat';
@@ -27,6 +27,7 @@ export default function ExplorePageContent() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
   const [showWeekends, setShowWeekends] = useState(true);
+  const [expandedDay, setExpandedDay] = useState<Date | null>(null);
 
   const weekData = useMemo(() => {
     if (!chatSessions) return [];
@@ -43,7 +44,12 @@ export default function ExplorePageContent() {
       const sessionsForDay = chatSessions.filter(session => 
         session.lastActivityAt && isSameDay(session.lastActivityAt.toDate(), day)
       );
-      const totalTasks = sessionsForDay.reduce((acc, session) => acc + (session.suggestedTasks?.length || 0), 0);
+      const totalTasks = sessionsForDay.reduce((acc, session) => {
+        const countTasks = (tasks: ExtractedTaskSchema[]): number => 
+          tasks.reduce((taskAcc, task) => taskAcc + 1 + (task.subtasks ? countTasks(task.subtasks) : 0), 0);
+        return acc + (session.suggestedTasks ? countTasks(session.suggestedTasks) : 0);
+      }, 0);
+
       return {
         date: day,
         sessions: sessionsForDay,
@@ -106,8 +112,6 @@ export default function ExplorePageContent() {
   }
 
   const weekRangeText = `${format(startOfWeek(currentDate, { weekStartsOn: 1 }), 'MMM d')} - ${format(endOfWeek(currentDate, { weekStartsOn: 1 }), 'MMM d, yyyy')}`;
-  const columnWidth = showWeekends ? 'calc(100% / 7)' : 'calc(100% / 5)';
-  const totalWidth = showWeekends ? '140%' : '100%'; // e.g. 7 columns at 20% width
   const gap = '1rem';
 
 
@@ -145,33 +149,36 @@ export default function ExplorePageContent() {
             </div>
         </DashboardHeader>
       
-      <div className="flex-grow w-full overflow-hidden p-4">
-        <motion.div
-            className="flex h-full cursor-grab active:cursor-grabbing"
-            style={{ width: '100%', gap }}
-            drag="x"
-            dragConstraints={{ left: 0, right: 0 }}
-            dragElastic={0.1}
-            onDragEnd={(event, info) => {
-            if (info.offset.x > 100) {
-                handleWeekChange('prev');
-            } else if (info.offset.x < -100) {
-                handleWeekChange('next');
-            }
-            }}
+      <motion.div 
+        className="flex-grow w-full overflow-x-hidden p-4"
+        drag="x"
+        dragConstraints={{ left: 0, right: 0 }}
+        dragElastic={0.1}
+        onDragEnd={(event, info) => {
+        if (info.offset.x > 100) {
+            handleWeekChange('prev');
+        } else if (info.offset.x < -100) {
+            handleWeekChange('next');
+        }
+        }}
         >
-            {weekData.map((day, index) => (
-            <div key={day.date.toString()} style={{ width: columnWidth, flexShrink: 0 }}>
+        <div
+            className="flex h-full cursor-grab active:cursor-grabbing"
+            style={{ gap }}
+        >
+            {weekData.map((day) => (
                 <DayColumn
+                    key={day.date.toString()}
                     day={day}
                     selectedTaskIds={selectedTaskIds}
                     onToggleTask={handleToggleTaskSelection}
                     onToggleSession={handleToggleSessionSelection}
+                    isExpanded={expandedDay?.getTime() === day.date.getTime()}
+                    onExpand={setExpandedDay}
                 />
-            </div>
             ))}
-        </motion.div>
-      </div>
+        </div>
+      </motion.div>
     </div>
   );
 }
