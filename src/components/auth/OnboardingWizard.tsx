@@ -14,7 +14,7 @@ import { useRouter } from 'next/navigation';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Loader2, Building, FolderPlus, Sparkles, Check, PartyPopper, MessageSquare, Brain, MousePointer, Share2, MoveLeftRight } from 'lucide-react';
+import { Loader2, Building, FolderPlus, Sparkles, Check, PartyPopper, MessageSquare, Brain, MousePointer, Share2, MoveHorizontal } from 'lucide-react';
 import { Logo } from '@/components/ui/logo';
 import { extractTasksFromChat } from '@/ai/flows/extract-tasks';
 import { generateMindMap } from '@/ai/flows/generate-mind-map-flow';
@@ -314,7 +314,7 @@ const OnboardingWizard = () => {
                                
                                <div className="space-y-4 text-left">
                                    <div className="flex items-start gap-4 p-3 bg-background rounded-lg border">
-                                       <MoveLeftRight className="h-8 w-8 text-orange-400 mt-1 flex-shrink-0"/>
+                                       <MoveHorizontal className="h-8 w-8 text-orange-400 mt-1 flex-shrink-0"/>
                                        <div>
                                            <h3 className="font-semibold">Swipe to Navigate</h3>
                                            <p className="text-xs text-muted-foreground">On mobile, swipe from the right edge to open tasks, and from the left to open the main menu.</p>
@@ -371,3 +371,4 @@ export default OnboardingWizard;
     
 
     
+
