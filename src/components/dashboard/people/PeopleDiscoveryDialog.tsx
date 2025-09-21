@@ -1,3 +1,4 @@
+
 // src/components/dashboard/people/PeopleDiscoveryDialog.tsx
 "use client";
 

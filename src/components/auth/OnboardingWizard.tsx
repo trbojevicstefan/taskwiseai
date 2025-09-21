@@ -1,3 +1,4 @@
+
 // src/components/auth/OnboardingWizard.tsx
 "use client";
 
@@ -19,6 +20,8 @@ import { extractTasksFromChat } from '@/ai/flows/extract-tasks';
 import { generateMindMap } from '@/ai/flows/generate-mind-map-flow';
 import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 import type { ExtractedTaskSchema } from '@/types/chat';
+import { v4 as uuidv4 } from 'uuid';
+
 
 const Step = ({ step, currentStep, children }: { step: number; currentStep: number; children: React.ReactNode }) => {
     return currentStep === step ? (
@@ -149,15 +152,12 @@ const OnboardingWizard = () => {
         toast({ title: "Setting up your example...", description: "Please wait a moment." });
 
         // Recursive function to assign unique IDs to tasks and subtasks
-        const assignUniqueIds = (tasks: any[], parentId = 'onboarding'): ExtractedTaskSchema[] => {
-            return tasks.map((task, index) => {
-                const newId = `${parentId}-${index}-${Math.random().toString(16).slice(2, 8)}`;
-                return {
+        const assignUniqueIds = (tasks: any[]): ExtractedTaskSchema[] => {
+            return tasks.map((task) => ({
                     ...task,
-                    id: newId,
-                    subtasks: task.subtasks ? assignUniqueIds(task.subtasks, newId) : null,
-                };
-            });
+                    id: uuidv4(),
+                    subtasks: task.subtasks ? assignUniqueIds(task.subtasks) : null,
+                }));
         };
 
         try {

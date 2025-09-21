@@ -670,23 +670,11 @@ export default function ChatPageContent() {
 
         if (tasks) { 
           const assignUniqueIds = (tasks: any[]): ExtractedTaskSchema[] =>
-            tasks.map((task, index) => {
-              const newId = uuidv4();
-              return {
-                id: newId,
-                title: task.title,
-                description: task.description ?? null,
-                priority: task.priority || 'medium',
-                dueAt: task.dueAt ?? null,
-                assigneeName: task.assigneeName ?? null,
-                subtasks: task.subtasks ? assignUniqueIds(task.subtasks) : null,
-                addedToProjectId: task.addedToProjectId ?? null,
-                addedToProjectName: task.addedToProjectName ?? null,
-                firestoreTaskId: task.firestoreTaskId ?? null,
-                researchBrief: task.researchBrief ?? null,
-                aiAssistanceText: null,
-              };
-            });
+            tasks.map((task) => ({
+                    ...task,
+                    id: uuidv4(),
+                    subtasks: task.subtasks ? assignUniqueIds(task.subtasks) : null,
+                }));
           extractedDisplayTasks = assignUniqueIds(tasks);
         }
         

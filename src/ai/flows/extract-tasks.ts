@@ -119,14 +119,15 @@ You are an expert project planner and concept visualizer AI. Your goal is to ana
     b. **Group by Person**: Create a top-level task for each person identified. The task 'title' MUST be the person's name.
     c. **Assign Action Items**: All action items assigned to a person go as sub-tasks under their name. Crucially, each of these sub-tasks MUST have its 'assigneeName' field set to the person's name.
     d. **General Tasks**: Create a top-level task named "General Tasks" and put a DUPLICATE of every single action item under it for a complete overview. These duplicates should also have the correct 'assigneeName' field set.
+    e. **Chat Response**: Your 'chatResponseText' should summarize what you did. Example: "I've processed the transcript, identified [N] people, and extracted [M] action items. You can review the tasks and sync the new people."
 3.  **For General Topics**:
     a. **Identify Main Topics**: Determine the central ideas. These will be the root tasks.
     b. **Define Sub-Topics**: Break down each root task into its primary components. These will be the sub-tasks.
     c. **Detail Granular Items**: Break down sub-topics further.
+    d. **Chat Response**: Formulate a concise \`chatResponseText\`. Example: "Okay, I've created a plan for '{{{message}}}'. You can see the breakdown in the Suggestions panel."
 4.  **Extract Details for ALL tasks/subtasks**: Extract \`title\`, \`description\` (optional), \`priority\` (optional, default 'medium'), \`dueAt\` (optional), and \`assigneeName\` (if applicable).
 5.  **Task Output**: Populate the \`tasks\` array with the entire nested structure.
-6.  **Chat Response Text**: Formulate a concise \`chatResponseText\`. Example: "Okay, I've created a plan for '{{{message}}}'. You can see the breakdown in the Suggestions panel."
-7.  {{#if isFirstMessage}}**Session Title**: Generate a short, descriptive \`sessionTitle\` for this new session based on the content of the user's message. (e.g., "Q3 Roadmap Planning", "Website Redesign Brainstorm").{{/if}}
+6.  {{#if isFirstMessage}}**Session Title**: Generate a short, descriptive \`sessionTitle\` for this new session based on the content of the user's message. (e.g., "Q3 Roadmap Planning", "Website Redesign Brainstorm").{{/if}}
 
 Your output MUST be a valid JSON object adhering to the ExtractTasksFromChatOutputSchema.
 
