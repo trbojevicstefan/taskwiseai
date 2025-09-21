@@ -1238,7 +1238,8 @@ export default function ChatPageContent() {
   );
 
   const Icon = ListChecks;
-  
+  const CurrentStyleIcon = styleOptions.find(opt => opt.id === generationStyle)?.icon || Sparkles;
+
   const headerTitle = (
       <div className="flex items-center gap-2 flex-grow min-w-0">
           <div className="flex items-center gap-2 min-w-0 md:hidden">
