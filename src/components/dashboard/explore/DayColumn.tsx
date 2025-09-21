@@ -1,6 +1,6 @@
 // src/components/dashboard/explore/DayColumn.tsx
 import React, { useState, useMemo } from 'react';
-import type { DayData, ChatSession, ExtractedTaskSchema } from './types';
+import type { ChatSession, ExtractedTaskSchema } from '@/types/chat';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -9,6 +9,12 @@ import { Label } from '@/components/ui/label';
 import { format, isToday, isFuture, isSameDay } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { AnimatePresence, motion } from 'framer-motion';
+
+interface DayData {
+  date: Date;
+  sessions: ChatSession[];
+  totalTasks: number;
+}
 
 const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
   const ids = [task.id];
@@ -67,11 +73,10 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
   return (
     <motion.div
       layout
-      initial={{ opacity: 0.5, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
+      whileHover={{ scale: 1.05, zIndex: 10 }}
+      transition={{ type: "spring", stiffness: 300, damping: 20 }}
       className={cn(
-        "flex-shrink-0 w-80 h-full flex flex-col rounded-lg transition-all duration-300",
+        "flex-shrink-0 h-full flex flex-col rounded-lg transition-all duration-300 group",
         !hasSessions && "opacity-60 hover:opacity-100",
         isTodayDay ? "border-2 border-primary shadow-lg" : "border border-border",
         isFutureDay ? "bg-muted/30" : "bg-card/50",

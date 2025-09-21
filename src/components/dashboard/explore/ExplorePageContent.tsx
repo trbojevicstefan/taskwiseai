@@ -6,16 +6,12 @@ import { motion } from 'framer-motion';
 import { startOfWeek, endOfWeek, eachDayOfInterval, format, isSameDay, addWeeks, subWeeks } from 'date-fns';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { Loader2, Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Loader2, Calendar, ChevronLeft, ChevronRight, ToggleRight, ToggleLeft } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import DashboardHeader from '../DashboardHeader';
-import DayColumn from './DayColumn'; // Will create this new component
+import DayColumn from './DayColumn';
 import type { ChatSession, ExtractedTaskSchema } from '@/types/chat';
-
-interface DayData {
-  date: Date;
-  sessions: ChatSession[];
-  totalTasks: number;
-}
 
 const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
   const ids = [task.id];
@@ -30,13 +26,18 @@ export default function ExplorePageContent() {
   const { sessions: chatSessions, isLoadingHistory } = useChatHistory();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
+  const [showWeekends, setShowWeekends] = useState(true);
 
   const weekData = useMemo(() => {
     if (!chatSessions) return [];
     
     const start = startOfWeek(currentDate, { weekStartsOn: 1 }); // Monday start
     const end = endOfWeek(currentDate, { weekStartsOn: 1 });
-    const weekDays = eachDayOfInterval({ start, end });
+    let weekDays = eachDayOfInterval({ start, end });
+
+    if (!showWeekends) {
+      weekDays = weekDays.filter(day => day.getDay() !== 0 && day.getDay() !== 6);
+    }
 
     return weekDays.map(day => {
       const sessionsForDay = chatSessions.filter(session => 
@@ -49,7 +50,7 @@ export default function ExplorePageContent() {
         totalTasks,
       };
     });
-  }, [chatSessions, currentDate]);
+  }, [chatSessions, currentDate, showWeekends]);
 
   const handleWeekChange = (direction: 'next' | 'prev') => {
       setCurrentDate(prev => direction === 'next' ? addWeeks(prev, 1) : subWeeks(prev, 1));
@@ -58,6 +59,17 @@ export default function ExplorePageContent() {
   const handleToggleTaskSelection = useCallback((taskId: string, isSelected: boolean) => {
     setSelectedTaskIds(prev => {
       const newSet = new Set(prev);
+      const findTaskRecursive = (tasks: ExtractedTaskSchema[], idToFind: string): ExtractedTaskSchema | null => {
+        for (const task of tasks) {
+            if (task.id === idToFind) return task;
+            if (task.subtasks) {
+                const found = findTaskRecursive(task.subtasks, idToFind);
+                if (found) return found;
+            }
+        }
+        return null;
+      };
+
       const task = findTaskRecursive(chatSessions.flatMap(s => s.suggestedTasks), taskId);
       if (!task) return newSet;
       
@@ -84,17 +96,6 @@ export default function ExplorePageContent() {
     });
   }, []);
 
-  const findTaskRecursive = (tasks: ExtractedTaskSchema[], taskId: string): ExtractedTaskSchema | null => {
-      for (const task of tasks) {
-          if (task.id === taskId) return task;
-          if (task.subtasks) {
-              const found = findTaskRecursive(task.subtasks, taskId);
-              if (found) return found;
-          }
-      }
-      return null;
-  }
-
   if (isLoadingHistory) {
     return (
       <div className="flex items-center justify-center h-full">
@@ -105,6 +106,10 @@ export default function ExplorePageContent() {
   }
 
   const weekRangeText = `${format(startOfWeek(currentDate, { weekStartsOn: 1 }), 'MMM d')} - ${format(endOfWeek(currentDate, { weekStartsOn: 1 }), 'MMM d, yyyy')}`;
+  const columnWidth = showWeekends ? 'calc(100% / 7)' : 'calc(100% / 5)';
+  const totalWidth = showWeekends ? '140%' : '100%'; // e.g. 7 columns at 20% width
+  const gap = '1rem';
+
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
@@ -125,32 +130,48 @@ export default function ExplorePageContent() {
                  <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleWeekChange('next')}>
                     <ChevronRight size={16} />
                 </Button>
+                 <TooltipProvider>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setShowWeekends(!showWeekends)}>
+                                {showWeekends ? <ToggleRight size={16}/> : <ToggleLeft size={16}/>}
+                            </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                            <p>{showWeekends ? 'Hide Weekends' : 'Show Weekends'}</p>
+                        </TooltipContent>
+                    </Tooltip>
+                 </TooltipProvider>
             </div>
         </DashboardHeader>
       
-      <motion.div
-        className="flex-grow flex gap-4 overflow-x-auto overflow-y-hidden px-4 pb-4 cursor-grab active:cursor-grabbing"
-        drag="x"
-        dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={0.1}
-        onDragEnd={(event, info) => {
-          if (info.offset.x > 100) {
-            handleWeekChange('prev');
-          } else if (info.offset.x < -100) {
-            handleWeekChange('next');
-          }
-        }}
-      >
-        {weekData.map(day => (
-          <DayColumn
-            key={day.date.toString()}
-            day={day}
-            selectedTaskIds={selectedTaskIds}
-            onToggleTask={handleToggleTaskSelection}
-            onToggleSession={handleToggleSessionSelection}
-          />
-        ))}
-      </motion.div>
+      <div className="flex-grow w-full overflow-hidden p-4">
+        <motion.div
+            className="flex h-full cursor-grab active:cursor-grabbing"
+            style={{ width: '100%', gap }}
+            drag="x"
+            dragConstraints={{ left: 0, right: 0 }}
+            dragElastic={0.1}
+            onDragEnd={(event, info) => {
+            if (info.offset.x > 100) {
+                handleWeekChange('prev');
+            } else if (info.offset.x < -100) {
+                handleWeekChange('next');
+            }
+            }}
+        >
+            {weekData.map((day, index) => (
+            <div key={day.date.toString()} style={{ width: columnWidth, flexShrink: 0 }}>
+                <DayColumn
+                    day={day}
+                    selectedTaskIds={selectedTaskIds}
+                    onToggleTask={handleToggleTaskSelection}
+                    onToggleSession={handleToggleSessionSelection}
+                />
+            </div>
+            ))}
+        </motion.div>
+      </div>
     </div>
   );
 }
