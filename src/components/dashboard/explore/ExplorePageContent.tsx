@@ -1,4 +1,3 @@
-
 // src/components/dashboard/explore/ExplorePageContent.tsx
 "use client";
 
@@ -17,6 +16,8 @@ import type { ChatSession, ExtractedTaskSchema } from '@/types/chat';
 import SelectionToolbar from './SelectionToolbar';
 import { cn } from '@/lib/utils';
 import type { DayData } from './types';
+import { useToast } from "@/hooks/use-toast";
+import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog';
 
 
 const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
@@ -56,12 +57,16 @@ type ContentFilter = 'all' | 'chats' | 'meetings' | 'people';
 
 export default function ExplorePageContent() {
   const { user } = useAuth();
-  const { sessions: chatSessions, isLoadingHistory } = useChatHistory();
+  const { sessions: chatSessions, isLoadingHistory, updateSession } = useChatHistory();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
   const [showWeekends, setShowWeekends] = useState(true);
   const [contentFilter, setContentFilter] = useState<ContentFilter>('all');
   const [expandedDay, setExpandedDay] = useState<Date | null>(null);
+
+  const [isTaskDetailDialogVisible, setIsTaskDetailDialogVisible] = useState(false);
+  const [taskForDetailView, setTaskForDetailView] = useState<ExtractedTaskSchema | null>(null);
+  const { toast } = useToast();
 
   const weekData = useMemo(() => {
     if (!chatSessions) return [];
@@ -162,6 +167,38 @@ export default function ExplorePageContent() {
     });
   }, []);
 
+  const handleViewDetails = (task: ExtractedTaskSchema, session: ChatSession) => {
+    setTaskForDetailView({ ...task, sourceSessionId: session.id });
+    setIsTaskDetailDialogVisible(true);
+  };
+  
+  const handleSaveTaskDetails = (updatedTask: ExtractedTaskSchema) => {
+      const { sourceSessionId, ...taskToSave } = updatedTask;
+      if (!sourceSessionId) {
+        toast({ title: "Save Error", description: "Cannot save task without a session reference.", variant: "destructive" });
+        return;
+      }
+  
+      const sessionToUpdate = chatSessions.find(s => s.id === sourceSessionId);
+      if (!sessionToUpdate) return;
+  
+      const updateRecursively = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+        return tasks.map(t => {
+          if (t.id === taskToSave.id) return taskToSave;
+          if (t.subtasks) return { ...t, subtasks: updateRecursively(t.subtasks) };
+          return t;
+        });
+      };
+      
+      const updatedTasks = updateRecursively(sessionToUpdate.suggestedTasks);
+      updateSession(sourceSessionId, { suggestedTasks: updatedTasks });
+      
+      setIsTaskDetailDialogVisible(false);
+      setTaskForDetailView(null);
+      toast({ title: "Task Updated", description: "Your changes have been saved." });
+  };
+
+
   const renderWeekContent = () => {
     const content = [];
     let i = 0;
@@ -184,6 +221,7 @@ export default function ExplorePageContent() {
             onToggleTask={handleToggleTaskSelection}
             onToggleSession={handleToggleSessionSelection}
             onToggleDay={handleToggleDaySelection}
+            onViewDetails={handleViewDetails}
             onHover={setExpandedDay}
             isExpanded={isExpanded}
           />
@@ -270,7 +308,7 @@ export default function ExplorePageContent() {
         }}
         >
         <div
-            className="flex h-full cursor-grab active:cursor-grabbing gap-2" // Reduced gap
+            className="flex h-full cursor-grab active:cursor-grabbing gap-2"
         >
             {renderWeekContent()}
         </div>
@@ -283,7 +321,12 @@ export default function ExplorePageContent() {
         onAssign={() => console.log('Assign')}
         onDelete={() => console.log('Delete')}
       />
+       <TaskDetailDialog
+        isOpen={isTaskDetailDialogVisible}
+        onClose={() => setIsTaskDetailDialogVisible(false)}
+        task={taskForDetailView}
+        onSave={handleSaveTaskDetails}
+      />
     </div>
   );
 }
-

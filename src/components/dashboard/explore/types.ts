@@ -6,6 +6,7 @@ export interface DayData {
   date: Date;
   sessions: ChatSession[];
   totalTasks: number;
+  isEmpty: boolean;
 }
 
 export type { ChatSession, ExtractedTaskSchema };

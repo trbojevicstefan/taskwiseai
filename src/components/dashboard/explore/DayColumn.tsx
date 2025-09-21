@@ -1,7 +1,6 @@
-
 // src/components/dashboard/explore/DayColumn.tsx
 import React, { useState } from 'react';
-import type { DayData } from './types';
+import type { DayData, ChatSession } from './types';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -10,6 +9,8 @@ import { cn } from '@/lib/utils';
 import { AnimatePresence, motion } from 'framer-motion';
 import TaskItem from './TaskItem';
 import { ChevronDown, Flame } from 'lucide-react';
+import type { ExtractedTaskSchema } from '@/types/chat';
+
 
 const getTaskAndAllDescendantIds = (task: any): string[] => {
   const ids = [task.id];
@@ -25,6 +26,7 @@ interface DayColumnProps {
   onToggleTask: (taskId: string, isSelected: boolean) => void;
   onToggleSession: (session: any, isSelected: boolean) => void;
   onToggleDay: (day: DayData, isSelected: boolean) => void;
+  onViewDetails: (task: ExtractedTaskSchema, session: ChatSession) => void;
   onHover: (date: Date | null) => void;
   isExpanded: boolean;
 }
@@ -34,7 +36,8 @@ const SessionCard: React.FC<{
   selectedTaskIds: Set<string>;
   onToggleSession: (session: any, isSelected: boolean) => void;
   onToggleTask: (taskId: string, isSelected: boolean) => void;
-}> = ({ session, selectedTaskIds, onToggleSession, onToggleTask }) => {
+  onViewDetails: (task: ExtractedTaskSchema, session: ChatSession) => void;
+}> = ({ session, selectedTaskIds, onToggleSession, onToggleTask, onViewDetails }) => {
   const [isTasksVisible, setIsTasksVisible] = useState(false); // Default to collapsed
 
   const allTaskIdsInSession = session.suggestedTasks.flatMap(getTaskAndAllDescendantIds);
@@ -94,7 +97,7 @@ const SessionCard: React.FC<{
               <CardContent className="p-3 border-t">
                 <div className="space-y-1 text-sm">
                   {session.suggestedTasks.map((task: any) => (
-                    <TaskItem key={task.id} task={task} selectedIds={selectedTaskIds} onToggle={onToggleTask} />
+                    <TaskItem key={task.id} task={task} selectedIds={selectedTaskIds} onToggle={onToggleTask} onViewDetails={(task) => onViewDetails(task, session)} />
                   ))}
                 </div>
               </CardContent>
@@ -116,7 +119,7 @@ const getHeatLevel = (taskCount: number) => {
 };
 
 
-const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTask, onToggleSession, onToggleDay, onHover, isExpanded }) => {
+const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTask, onToggleSession, onToggleDay, onViewDetails, onHover, isExpanded }) => {
   const isFutureDay = isFuture(day.date) && !isSameDay(day.date, new Date());
   const isTodayDay = isToday(day.date);
 
@@ -174,6 +177,7 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
                   selectedTaskIds={selectedTaskIds}
                   onToggleSession={onToggleSession}
                   onToggleTask={onToggleTask}
+                  onViewDetails={onViewDetails}
               />
             ))}
             {day.isEmpty && (

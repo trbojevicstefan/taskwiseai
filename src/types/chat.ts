@@ -18,6 +18,7 @@ export interface ExtractedTaskSchema {
   firestoreTaskId?: string | null; // ID of the task in Firestore once added
   researchBrief?: string | null; 
   aiAssistanceText?: string | null; // Added to store task assistance
+  sourceSessionId?: string; // To trace back to the session it came from
 }
 
 export interface Message {

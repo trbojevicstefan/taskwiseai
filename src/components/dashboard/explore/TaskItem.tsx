@@ -1,8 +1,8 @@
 // src/components/dashboard/explore/TaskItem.tsx
 import React, { useMemo, useState } from 'react';
-import type { ExtractedTaskSchema } from '@/types/chat';
+import type { ExtractedTaskSchema, ChatSession } from '@/types/chat';
 import { cn } from '@/lib/utils';
-import { Flame, Share2, UserPlus, CalendarDays, Trash2, MoreVertical } from 'lucide-react';
+import { Flame, Share2, UserPlus, CalendarDays, Trash2, MoreVertical, Edit3 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -11,6 +11,7 @@ interface TaskItemProps {
   level?: number;
   selectedIds: Set<string>;
   onToggle: (id: string, selected: boolean) => void;
+  onViewDetails: (task: ExtractedTaskSchema) => void;
 }
 
 const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
@@ -21,7 +22,7 @@ const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
   return ids;
 };
 
-const TaskItem: React.FC<TaskItemProps> = ({ task, level = 0, selectedIds, onToggle }) => {
+const TaskItem: React.FC<TaskItemProps> = ({ task, level = 0, selectedIds, onToggle, onViewDetails }) => {
   const allSubTaskIds = useMemo(() => task.subtasks ? task.subtasks.flatMap(getTaskAndAllDescendantIds) : [], [task.subtasks]);
   const isSelected = selectedIds.has(task.id);
   const [isHovered, setIsHovered] = useState(false);
@@ -46,6 +47,7 @@ const TaskItem: React.FC<TaskItemProps> = ({ task, level = 0, selectedIds, onTog
       style={{ marginLeft: `${level * 1.25}rem` }}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
+      onDoubleClick={() => onViewDetails(task)}
     >
       <div className="flex items-center space-x-2 py-1 relative">
         <button
@@ -70,16 +72,16 @@ const TaskItem: React.FC<TaskItemProps> = ({ task, level = 0, selectedIds, onTog
                 transition={{ duration: 0.2 }}
                 className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center bg-background/80 backdrop-blur-sm rounded-full border px-1 py-0.5"
             >
+                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => onViewDetails(task)}><Edit3 size={14}/></Button>
                 <Button variant="ghost" size="icon" className="h-6 w-6"><Share2 size={14}/></Button>
                 <Button variant="ghost" size="icon" className="h-6 w-6"><UserPlus size={14}/></Button>
-                <Button variant="ghost" size="icon" className="h-6 w-6"><CalendarDays size={14}/></Button>
                 <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive"><Trash2 size={14}/></Button>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
       {task.subtasks && task.subtasks.map(subtask => (
-        <TaskItem key={subtask.id} task={subtask} level={level + 1} selectedIds={selectedIds} onToggle={onToggle} />
+        <TaskItem key={subtask.id} task={subtask} level={level + 1} selectedIds={selectedIds} onToggle={onToggle} onViewDetails={onViewDetails} />
       ))}
     </div>
   );
