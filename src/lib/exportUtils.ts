@@ -271,27 +271,32 @@ export const shareTasksNative = async (tasks: ExtractedTaskSchema[], title: stri
     text: textToShare,
   };
 
+  const copyToClipboard = async () => {
+    try {
+        await navigator.clipboard.writeText(textToShare);
+        return { success: true, method: 'clipboard' as const };
+    } catch (err) {
+        console.error('Clipboard fallback error:', err);
+        return { success: false, method: 'clipboard' as const };
+    }
+  };
+
   if (navigator.share) {
     try {
       await navigator.share(shareData);
       return { success: true, method: 'native' };
     } catch (err) {
-      // User cancelled the share, not necessarily an error
-      if ((err as Error).name === 'AbortError') {
+      const error = err as Error;
+      if (error.name === 'AbortError') {
         console.log('Share was cancelled by the user.');
         return { success: false, method: 'native' };
       }
-      console.error('Web Share API error:', err);
-      return { success: false, method: 'native' };
+      // If any other error occurs (like NotAllowedError), fall back to clipboard.
+      console.warn('Web Share API failed, falling back to clipboard:', error);
+      return await copyToClipboard();
     }
   } else {
     // Fallback for desktop/unsupported browsers: copy to clipboard
-    try {
-      await navigator.clipboard.writeText(textToShare);
-      return { success: true, method: 'clipboard' };
-    } catch (err) {
-      console.error('Clipboard fallback error:', err);
-      return { success: false, method: 'clipboard' };
-    }
+    return await copyToClipboard();
   }
 };
