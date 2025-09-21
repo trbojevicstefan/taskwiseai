@@ -1,4 +1,3 @@
-
 // src/components/auth/OnboardingWizard.tsx
 "use client";
 
@@ -40,17 +39,17 @@ const Step = ({ step, currentStep, children }: { step: number; currentStep: numb
 const meetingTranscriptExample = `
 Team Sync - Q3 Roadmap
 
-Desiree: Alright team, let's sync on the Q3 roadmap. Project Firefly is the top priority. Mark, what's the status on the spec?
+Desiree (desiree@example.com): Alright team, let's sync on the Q3 roadmap. Project Firefly is the top priority. Mark, what's the status on the spec?
 
 Mark: The spec is 90% done. I need legal to review the new DPA clause before I finalize it. I'll send it to them by EOD tomorrow.
 
-Sam: Once the spec is final, my team can start the front-end work. We'll need about 3 sprints to get the beta ready.
+Sam (sam@example.com, Lead Engineer): Once the spec is final, my team can start the front-end work. We'll need about 3 sprints to get the beta ready.
 
 Desiree: Okay, let's target a public beta launch for July 20th. Sam, can your team handle that?
 
 Sam: It'll be tight, but yes. We'll need the final designs from the design team by the end of next week.
 
-Anna: I'm on it. I'll schedule a design review for this Friday.
+Anna (UX Designer): I'm on it. I'll schedule a design review for this Friday.
 
 Desiree: Perfect. After the beta is out, I want to create a follow-up deck for the investors. Mark, can you draft the initial slides on the tech achievements?
 

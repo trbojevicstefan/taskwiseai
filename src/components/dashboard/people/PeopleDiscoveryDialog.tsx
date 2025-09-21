@@ -1,4 +1,3 @@
-
 // src/components/dashboard/people/PeopleDiscoveryDialog.tsx
 "use client";
 
@@ -13,10 +12,12 @@ import { Label } from '@/components/ui/label';
 import { Loader2, UserCheck, UserPlus, Info } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
+import { Separator } from '@/components/ui/separator';
+
 
 interface PeopleDiscoveryDialogProps {
   isOpen: boolean;
-  onClose: (peopleToCreate: any[]) => void;
+  onClose: (peopleToCreate: Partial<Person>[]) => void;
   discoveredPeople: any[]; // People from AI
   existingPeople: Person[]; // People from Firestore
 }
@@ -33,17 +34,21 @@ export default function PeopleDiscoveryDialog({
   const [isAutoClosing, setIsAutoClosing] = useState(false);
   const [countdown, setCountdown] = useState(5);
 
-  const matchedAndNewPeople = useMemo(() => {
+  const { newPeople, existingDiscoveredPeople } = useMemo(() => {
     const existingNames = new Set(existingPeople.map(p => p.name.toLowerCase()));
     const existingEmails = new Set(existingPeople.map(p => p.email?.toLowerCase()).filter(Boolean));
 
-    return discoveredPeople.map(dp => {
+    const allDiscovered = discoveredPeople.map(dp => {
         const isExisting = existingNames.has(dp.name.toLowerCase()) || (dp.email && existingEmails.has(dp.email.toLowerCase()));
         return { ...dp, isExisting };
     });
+    
+    return {
+        newPeople: allDiscovered.filter(p => !p.isExisting),
+        existingDiscoveredPeople: allDiscovered.filter(p => p.isExisting)
+    };
   }, [discoveredPeople, existingPeople]);
 
-  const newPeople = matchedAndNewPeople.filter(p => !p.isExisting);
 
   useEffect(() => {
     if (isOpen) {
@@ -69,7 +74,7 @@ export default function PeopleDiscoveryDialog({
         };
       }
     }
-  }, [isOpen, newPeople.length, discoveredPeople.length]);
+  }, [isOpen, newPeople, discoveredPeople.length, onClose]);
 
   const handleTogglePerson = (name: string) => {
     setPeopleToCreate(prev => {
@@ -84,8 +89,13 @@ export default function PeopleDiscoveryDialog({
   };
 
   const handleConfirm = () => {
+    // Filter the original `newPeople` array to get the full objects of those selected.
     const finalPeopleToCreate = newPeople.filter(p => peopleToCreate.has(p.name));
-    onClose(finalPeopleToCreate);
+    
+    // IMPORTANT: Strip the `isExisting` property before passing it to the parent.
+    const cleanPeopleData = finalPeopleToCreate.map(({ isExisting, ...rest }) => rest);
+
+    onClose(cleanPeopleData);
   };
   
   if (!isOpen) return null;
@@ -116,47 +126,66 @@ export default function PeopleDiscoveryDialog({
   // This state handles if the dialog was opened but there are no people.
   if (discoveredPeople.length === 0) return null;
 
+  const totalDiscovered = discoveredPeople.length;
+  const totalNew = newPeople.length;
+  const totalExisting = existingDiscoveredPeople.length;
+
 
   return (
     <Dialog open={isOpen} onOpenChange={() => onClose([])}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>People Discovered</DialogTitle>
           <DialogDescription>
-            The AI found these people in your transcript. Uncheck any you don't want to add to your People directory.
+            The AI found {totalDiscovered} people ({totalNew} new, {totalExisting} existing). Uncheck any new people you don't want to add to your directory.
           </DialogDescription>
         </DialogHeader>
-        <ScrollArea className="h-72 my-4">
-          <div className="pr-4 space-y-2">
-            {matchedAndNewPeople.map((person, index) => (
-                <div
-                    key={index}
-                    className={cn(
-                        "w-full flex items-center gap-3 p-2 rounded-md text-left transition-colors",
-                        person.isExisting ? "bg-muted/30 opacity-70" : "hover:bg-muted"
-                    )}
-                >
-                    {!person.isExisting && (
-                        <Checkbox 
-                            id={`person-${index}`}
-                            checked={peopleToCreate.has(person.name)}
-                            onCheckedChange={() => handleTogglePerson(person.name)}
-                        />
-                    )}
-                    {person.isExisting && <UserCheck className="h-5 w-5 text-green-500 ml-1.5" />}
-                    <Avatar className="h-8 w-8">
-                        <AvatarImage src={`https://api.dicebear.com/8.x/initials/svg?seed=${person.name}`} />
-                        <AvatarFallback>{getInitials(person.name)}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex-grow">
-                        <Label htmlFor={`person-${index}`} className={cn("font-semibold text-sm", !person.isExisting && "cursor-pointer")}>{person.name}</Label>
-                        {person.email && <p className="text-xs text-muted-foreground">{person.email}</p>}
+        <ScrollArea className="max-h-80 -mx-6 px-6">
+          <div className="space-y-4">
+            {newPeople.length > 0 && (
+                <div>
+                    <h4 className="text-sm font-semibold mb-2 flex items-center gap-2"><UserPlus className="h-4 w-4 text-primary"/> New People to Add</h4>
+                    <div className="space-y-1 rounded-lg border p-2">
+                        {newPeople.map((person, index) => (
+                            <div key={`new-${index}`} className="flex items-center gap-3 p-2 rounded-md hover:bg-muted/50">
+                                <Checkbox 
+                                    id={`person-new-${index}`}
+                                    checked={peopleToCreate.has(person.name)}
+                                    onCheckedChange={() => handleTogglePerson(person.name)}
+                                />
+                                <Avatar className="h-8 w-8">
+                                    <AvatarImage src={`https://api.dicebear.com/8.x/initials/svg?seed=${person.name}`} />
+                                    <AvatarFallback>{getInitials(person.name)}</AvatarFallback>
+                                </Avatar>
+                                <Label htmlFor={`person-new-${index}`} className="flex-grow cursor-pointer">
+                                    <p className="font-semibold text-sm">{person.name}</p>
+                                    {person.title && <p className="text-xs text-muted-foreground">{person.title}</p>}
+                                </Label>
+                            </div>
+                        ))}
                     </div>
-                     {person.isExisting && (
-                        <span className="text-xs text-muted-foreground font-medium">Exists</span>
-                     )}
                 </div>
-            ))}
+            )}
+            {existingDiscoveredPeople.length > 0 && (
+                 <div>
+                    <h4 className="text-sm font-semibold mb-2 flex items-center gap-2"><UserCheck className="h-4 w-4 text-green-500"/> Matched Existing People</h4>
+                     <div className="space-y-1 rounded-lg border p-2 bg-muted/30">
+                        {existingDiscoveredPeople.map((person, index) => (
+                            <div key={`existing-${index}`} className="flex items-center gap-3 p-2 rounded-md opacity-80">
+                                <UserCheck className="h-5 w-5 text-green-500 ml-1.5 flex-shrink-0"/>
+                                <Avatar className="h-8 w-8">
+                                    <AvatarImage src={`https://api.dicebear.com/8.x/initials/svg?seed=${person.name}`} />
+                                    <AvatarFallback>{getInitials(person.name)}</AvatarFallback>
+                                </Avatar>
+                                <div>
+                                    <p className="font-semibold text-sm">{person.name}</p>
+                                    {person.title && <p className="text-xs text-muted-foreground">{person.title}</p>}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
           </div>
         </ScrollArea>
         <DialogFooter>
