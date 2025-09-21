@@ -474,6 +474,25 @@
     }
   }
 
+  /* Heatmap Styles */
+    .heat-level-0-header, .heat-level-1-header { background-color: transparent; }
+    .heat-level-2-header { background-image: radial-gradient(circle at 50% 0, hsl(var(--chart-2) / 0.08), transparent 70%); }
+    .heat-level-3-header { background-image: radial-gradient(circle at 50% 0, hsl(var(--chart-2) / 0.12), transparent 70%); }
+    .heat-level-4-header { background-image: radial-gradient(circle at 50% 0, hsl(var(--chart-2) / 0.2), transparent 80%); }
+    .heat-level-5-header { background-image: radial-gradient(circle at 50% -10%, hsl(var(--chart-2) / 0.3), transparent 80%); }
+
+    .heat-level-0-icon, .heat-level-1-icon { @apply h-4 w-4; }
+    .heat-level-2-icon, .heat-level-3-icon { @apply h-5 w-5; }
+    .heat-level-4-icon { @apply h-6 w-6; }
+    .heat-level-5-icon { @apply h-7 w-7; }
+
+    .heat-level-0-badge, .heat-level-1-badge { @apply bg-muted text-muted-foreground border-border; }
+    .heat-level-2-badge { @apply bg-orange-950 text-orange-400 border-orange-500/30; }
+    .heat-level-3-badge { @apply bg-orange-900 text-orange-300 border-orange-500/40; }
+    .heat-level-4-badge { @apply bg-orange-800 text-orange-200 border-orange-500/50 shadow-md shadow-orange-600/20; }
+    .heat-level-5-badge { @apply bg-gradient-to-br from-orange-700 to-red-800 text-orange-100 border-orange-400/60 shadow-lg shadow-orange-500/30; }
+
+
 }
 
     

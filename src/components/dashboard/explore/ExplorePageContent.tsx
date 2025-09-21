@@ -49,11 +49,22 @@ export default function ExplorePageContent() {
     }
     
     const daysWithData = weekDays.map(day => {
-      const sessionsForDay = chatSessions.filter(session => 
-        session.lastActivityAt && 
-        isSameDay(session.lastActivityAt.toDate(), day) &&
-        session.suggestedTasks && session.suggestedTasks.length > 0
-      );
+      const sessionsForDay = chatSessions.filter(session => {
+        const hasTasks = session.suggestedTasks && session.suggestedTasks.length > 0;
+        if (!hasTasks) return false;
+
+        const isSame = session.lastActivityAt && isSameDay(session.lastActivityAt.toDate(), day);
+        if (!isSame) return false;
+
+        if (contentFilter === 'people') {
+            return session.people && session.people.length > 0;
+        }
+        // Add logic for 'meetings' when that type is defined
+        // if (contentFilter === 'meetings') return session.type === 'meeting';
+        
+        return true;
+      });
+
       const totalTasks = sessionsForDay.reduce((acc, session) => {
         const countTasks = (tasks: ExtractedTaskSchema[]): number => 
           tasks.reduce((taskAcc, task) => taskAcc + 1 + (task.subtasks ? countTasks(task.subtasks) : 0), 0);
@@ -90,7 +101,7 @@ export default function ExplorePageContent() {
 
     return groupedDays;
 
-  }, [chatSessions, currentDate, showWeekends]);
+  }, [chatSessions, currentDate, showWeekends, contentFilter]);
 
   const handleWeekChange = (direction: 'next' | 'prev') => {
       setCurrentDate(prev => direction === 'next' ? addWeeks(prev, 1) : subWeeks(prev, 1));
@@ -233,25 +244,30 @@ export default function ExplorePageContent() {
                          <div
                             key={`empty-${index}`}
                             onMouseEnter={() => setExpandedDay(null)}
-                            className="h-full flex-shrink-0 flex items-center justify-center bg-muted/20 border border-dashed border-border/30 rounded-lg opacity-60 transition-all duration-300 w-12"
+                             className="h-full flex-shrink-0 flex items-center justify-center bg-muted/20 border border-dashed border-border/30 rounded-lg opacity-60 transition-all duration-300"
+                             style={{ flexBasis: `${item.days.length * 2.5}rem`, minWidth: `${item.days.length * 2.5}rem` }}
                         >
                            <div className="flex flex-col items-center text-center -rotate-90 whitespace-nowrap">
-                               <p className="text-[9px] font-semibold text-muted-foreground tracking-wider uppercase">
-                                {format(item.days[0].date, 'E')} - {format(item.days[item.days.length - 1].date, 'E')}
+                               <p className="text-[9px] font-semibold text-muted-foreground/80 tracking-wider uppercase">
+                                {format(item.days[0].date, 'E d')} - {format(item.days[item.days.length - 1].date, 'E d')}
                                </p>
                            </div>
                         </div>
                     );
                 }
                 const dayItem = item as DayData;
+                const isExpanded = expandedDay?.getTime() === dayItem.date?.getTime();
+                const flexBasis = showWeekends ? 'calc(100% / 7)' : 'calc(100% / 5)';
+
                 return (
                     <motion.div
                         layout
                         key={dayItem.date.toString()}
                         onHoverStart={() => !dayItem.isEmpty && setExpandedDay(dayItem.date)}
                         onHoverEnd={() => setExpandedDay(null)}
-                        className="h-full flex-shrink-0 flex-1"
-                        animate={{ flexGrow: expandedDay?.getTime() === dayItem.date?.getTime() ? 3 : 1 }}
+                        className="h-full flex-shrink-0"
+                        style={{ flexBasis }}
+                        animate={{ flexGrow: isExpanded ? 3 : 1 }}
                         transition={{ type: "spring", stiffness: 400, damping: 30 }}
                     >
                         <DayColumn
@@ -260,7 +276,7 @@ export default function ExplorePageContent() {
                             onToggleTask={handleToggleTaskSelection}
                             onToggleSession={handleToggleSessionSelection}
                             onToggleDay={handleToggleDaySelection}
-                            isExpanded={expandedDay?.getTime() === dayItem.date?.getTime()}
+                            isExpanded={isExpanded}
                         />
                     </motion.div>
                 );

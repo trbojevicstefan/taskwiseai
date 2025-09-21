@@ -8,8 +8,6 @@ import { format, isToday, isFuture, isSameDay } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { AnimatePresence, motion } from 'framer-motion';
 import TaskItem from './TaskItem';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Label } from '@/components/ui/label';
 import { ChevronDown, Flame } from 'lucide-react';
 
 const getTaskAndAllDescendantIds = (task: any): string[] => {
@@ -127,14 +125,12 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
         isTodayDay ? "border-primary/60 shadow-lg" : "border-border/50",
         day.isEmpty && "bg-muted/10 opacity-70",
         !day.isEmpty && "bg-card/50",
-        isExpanded && "shadow-2xl z-10 scale-105"
+        isExpanded && "shadow-2xl z-20 scale-105" // Increased z-index
       )}
     >
       <div 
         className={cn("flex items-center justify-between p-3 border-b transition-all",
-           heatLevel === 5 && 'bg-gradient-to-b from-amber-500/20 to-transparent',
-           heatLevel === 4 && 'bg-gradient-to-b from-amber-500/15 to-transparent',
-           heatLevel === 3 && 'bg-gradient-to-b from-amber-500/10 to-transparent',
+           `heat-level-${heatLevel}-header`
         )}
       >
         <div className="flex items-center gap-2 overflow-hidden">
@@ -142,7 +138,7 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
               <h3 className={cn("font-semibold text-sm", isFutureDay && "text-muted-foreground", isExpanded && "text-base")}>{format(day.date, 'E')}</h3>
               <p className={cn("text-2xl font-bold", isFutureDay && "text-muted-foreground", isExpanded && "text-3xl")}>{format(day.date, 'd')}</p>
             </div>
-            {day.totalTasks > 0 && <Badge variant={isTodayDay ? "default" : "secondary"} className={cn("transition-opacity bg-chart-2/20 text-chart-2 border-chart-2/30 hover:bg-chart-2/30", `text-orange-500`)}>{day.totalTasks} Tasks</Badge>}
+            {day.totalTasks > 0 && <Badge variant="destructive" className={cn("transition-opacity border-none", `heat-level-${heatLevel}-badge`)}>{day.totalTasks} Tasks</Badge>}
         </div>
          {day.totalTasks > 0 && (
             <button
@@ -150,14 +146,10 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
                 className={cn(
                     "flame-button",
                     areAllTasksInDaySelected && "is-lit",
-                    `heat-level-${heatLevel}`
                 )}
                 aria-label="Select all tasks in day"
             >
-                <Flame className={cn("flame-icon",
-                    heatLevel >= 5 && 'h-6 w-6',
-                    heatLevel === 4 && 'h-5 w-5',
-                )} />
+                <Flame className={cn("flame-icon", `heat-level-${heatLevel}-icon`)} />
             </button>
         )}
       </div>
@@ -172,6 +164,11 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
                   onToggleTask={onToggleTask}
               />
             ))}
+            {day.isEmpty && (
+                <div className="text-center text-xs text-muted-foreground py-10">
+                    <p>No activity</p>
+                </div>
+            )}
           </div>
         </ScrollArea>
     </motion.div>
