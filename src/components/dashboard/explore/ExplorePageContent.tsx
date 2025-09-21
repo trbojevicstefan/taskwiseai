@@ -1,19 +1,15 @@
 // src/components/dashboard/explore/ExplorePageContent.tsx
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { startOfWeek, endOfWeek, eachDayOfInterval, format, isSameDay, addWeeks, subWeeks, isFuture, isToday } from 'date-fns';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { motion } from 'framer-motion';
+import { startOfWeek, endOfWeek, eachDayOfInterval, format, isSameDay, addWeeks, subWeeks } from 'date-fns';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { Loader2, Calendar, FileText, ChevronDown, ChevronRight, Info, ChevronLeft } from 'lucide-react';
+import { Loader2, Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import DashboardHeader from '../DashboardHeader';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Button } from '@/components/ui/button';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import DayColumn from './DayColumn'; // Will create this new component
 import type { ChatSession, ExtractedTaskSchema } from '@/types/chat';
-import { cn } from '@/lib/utils';
 
 interface DayData {
   date: Date;
@@ -21,82 +17,30 @@ interface DayData {
   totalTasks: number;
 }
 
-const DayColumn: React.FC<{ day: DayData }> = ({ day }) => {
-  const [isExpanded, setIsExpanded] = useState(true);
-
-  const isFutureDay = isFuture(day.date) && !isSameDay(day.date, new Date());
-  const isTodayDay = isToday(day.date);
-
-  return (
-    <div className={cn("flex-1 min-w-[280px] h-full flex flex-col rounded-lg", 
-        isFutureDay ? "bg-muted/30" : "bg-card/50",
-        isTodayDay && "border-2 border-primary"
-    )}>
-      <div 
-        className="flex items-center justify-between p-3 border-b cursor-pointer"
-        onClick={() => setIsExpanded(!isExpanded)}
-      >
-        <div className="flex items-center gap-2">
-            <h3 className={cn("font-semibold", isFutureDay && "text-muted-foreground")}>{format(day.date, 'EEEE')}</h3>
-            {day.totalTasks > 0 && <Badge variant={isTodayDay ? "default" : "secondary"}>{day.totalTasks}</Badge>}
-        </div>
-        <div className="text-muted-foreground">
-            {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-        </div>
-      </div>
-      {isExpanded && (
-        <ScrollArea className="flex-1">
-          <div className="p-3 space-y-3">
-            {day.sessions.length > 0 ? (
-              day.sessions.map(session => (
-                <div key={session.id}>
-                  <Card className="shadow-md">
-                    <CardHeader className="p-3">
-                      <CardTitle className="text-sm font-semibold">{session.title}</CardTitle>
-                    </CardHeader>
-                    {session.suggestedTasks && session.suggestedTasks.length > 0 && (
-                      <CardContent className="p-3 border-t">
-                        <ul className="space-y-2 text-sm">
-                          {session.suggestedTasks.map((task, index) => (
-                             <li key={`${task.id}-${index}`} className="flex items-start gap-2">
-                                <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-primary flex-shrink-0" />
-                                <span>{task.title}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </CardContent>
-                    )}
-                  </Card>
-                </div>
-              ))
-            ) : (
-              <div className="text-center text-xs text-muted-foreground py-10 px-4">
-                {isFutureDay ? "Plan future tasks or meetings here." : "No sessions or tasks for this day."}
-              </div>
-            )}
-          </div>
-        </ScrollArea>
-      )}
-    </div>
-  );
+const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
+  const ids = [task.id];
+  if (task.subtasks) {
+    task.subtasks.forEach(sub => ids.push(...getTaskAndAllDescendantIds(sub)));
+  }
+  return ids;
 };
-
 
 export default function ExplorePageContent() {
   const { user } = useAuth();
   const { sessions: chatSessions, isLoadingHistory } = useChatHistory();
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
 
   const weekData = useMemo(() => {
     if (!chatSessions) return [];
     
-    const start = startOfWeek(currentDate, { weekStartsOn: 1 });
+    const start = startOfWeek(currentDate, { weekStartsOn: 1 }); // Monday start
     const end = endOfWeek(currentDate, { weekStartsOn: 1 });
     const weekDays = eachDayOfInterval({ start, end });
 
     return weekDays.map(day => {
       const sessionsForDay = chatSessions.filter(session => 
-        isSameDay(session.lastActivityAt instanceof Date ? session.lastActivityAt : session.lastActivityAt.toDate(), day)
+        session.lastActivityAt && isSameDay(session.lastActivityAt.toDate(), day)
       );
       const totalTasks = sessionsForDay.reduce((acc, session) => acc + (session.suggestedTasks?.length || 0), 0);
       return {
@@ -107,6 +51,50 @@ export default function ExplorePageContent() {
     });
   }, [chatSessions, currentDate]);
 
+  const handleWeekChange = (direction: 'next' | 'prev') => {
+      setCurrentDate(prev => direction === 'next' ? addWeeks(prev, 1) : subWeeks(prev, 1));
+  }
+
+  const handleToggleTaskSelection = useCallback((taskId: string, isSelected: boolean) => {
+    setSelectedTaskIds(prev => {
+      const newSet = new Set(prev);
+      const task = findTaskRecursive(chatSessions.flatMap(s => s.suggestedTasks), taskId);
+      if (!task) return newSet;
+      
+      const allIds = getTaskAndAllDescendantIds(task);
+      if (isSelected) {
+        allIds.forEach(id => newSet.add(id));
+      } else {
+        allIds.forEach(id => newSet.delete(id));
+      }
+      return newSet;
+    });
+  }, [chatSessions]);
+
+  const handleToggleSessionSelection = useCallback((session: ChatSession, isSelected: boolean) => {
+    setSelectedTaskIds(prev => {
+      const newSet = new Set(prev);
+      const allTaskIdsInSession = session.suggestedTasks.flatMap(getTaskAndAllDescendantIds);
+      if (isSelected) {
+        allTaskIdsInSession.forEach(id => newSet.add(id));
+      } else {
+        allTaskIdsInSession.forEach(id => newSet.delete(id));
+      }
+      return newSet;
+    });
+  }, []);
+
+  const findTaskRecursive = (tasks: ExtractedTaskSchema[], taskId: string): ExtractedTaskSchema | null => {
+      for (const task of tasks) {
+          if (task.id === taskId) return task;
+          if (task.subtasks) {
+              const found = findTaskRecursive(task.subtasks, taskId);
+              if (found) return found;
+          }
+      }
+      return null;
+  }
+
   if (isLoadingHistory) {
     return (
       <div className="flex items-center justify-center h-full">
@@ -116,12 +104,7 @@ export default function ExplorePageContent() {
     );
   }
 
-  const handleWeekChange = (direction: 'next' | 'prev') => {
-      setCurrentDate(prev => direction === 'next' ? addWeeks(prev, 1) : subWeeks(prev, 1));
-  }
-
   const weekRangeText = `${format(startOfWeek(currentDate, { weekStartsOn: 1 }), 'MMM d')} - ${format(endOfWeek(currentDate, { weekStartsOn: 1 }), 'MMM d, yyyy')}`;
-
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
@@ -130,11 +113,11 @@ export default function ExplorePageContent() {
           pageTitle={
             <div className="flex items-center gap-2">
                 <h1 className="text-xl font-bold font-headline">Weekly Exploration</h1>
-                <Badge variant="secondary" className="hidden sm:inline-block">{weekRangeText}</Badge>
             </div>
           }
         >
             <div className="flex items-center gap-1">
+                <span className="text-sm font-medium text-muted-foreground hidden sm:inline-block">{weekRangeText}</span>
                 <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleWeekChange('prev')}>
                     <ChevronLeft size={16} />
                 </Button>
@@ -144,18 +127,30 @@ export default function ExplorePageContent() {
                 </Button>
             </div>
         </DashboardHeader>
-      <div className="flex-grow p-4 flex flex-col space-y-4 overflow-hidden">
-        <Alert>
-            <Info className="h-4 w-4" />
-            <AlertTitle>Explore Your Week</AlertTitle>
-            <AlertDescription>
-                This timeline shows your chat sessions and the tasks generated from them, organized by day. Click on a day to expand or collapse it.
-            </AlertDescription>
-        </Alert>
-        <div className="flex-1 flex gap-4 overflow-x-auto pb-4">
-          {weekData.map(day => <DayColumn key={day.date.toString()} day={day} />)}
-        </div>
-      </div>
+      
+      <motion.div
+        className="flex-grow flex gap-4 overflow-x-auto overflow-y-hidden px-4 pb-4 cursor-grab active:cursor-grabbing"
+        drag="x"
+        dragConstraints={{ left: 0, right: 0 }}
+        dragElastic={0.1}
+        onDragEnd={(event, info) => {
+          if (info.offset.x > 100) {
+            handleWeekChange('prev');
+          } else if (info.offset.x < -100) {
+            handleWeekChange('next');
+          }
+        }}
+      >
+        {weekData.map(day => (
+          <DayColumn
+            key={day.date.toString()}
+            day={day}
+            selectedTaskIds={selectedTaskIds}
+            onToggleTask={handleToggleTaskSelection}
+            onToggleSession={handleToggleSessionSelection}
+          />
+        ))}
+      </motion.div>
     </div>
   );
 }
