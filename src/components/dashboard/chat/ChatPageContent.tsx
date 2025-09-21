@@ -275,7 +275,6 @@ export default function ChatPageContent() {
   const [isLoadingPeople, setIsLoadingPeople] = useState(true);
 
   const [isDiscoveryDialogOpen, setIsDiscoveryDialogOpen] = useState(false);
-  const [discoveredPeople, setDiscoveredPeople] = useState<any[]>([]);
 
   const [isSuggestionsPanelOpen, setIsSuggestionsPanelOpen] = useState(true);
   
@@ -691,10 +690,13 @@ export default function ChatPageContent() {
         }
 
 
-        if (generationStyle === 'meeting_transcript' && peopleFromAI && peopleFromAI.length > 0) {
-            await updateSession(activeSessionId!, { people: peopleFromAI });
-            setDiscoveredPeople(peopleFromAI);
-            setIsDiscoveryDialogOpen(true);
+        if (generationStyle === 'meeting_transcript' && peopleFromAI && peopleFromAI.length > 0 && activeSessionId) {
+            await updateSession(activeSessionId, { people: peopleFromAI });
+            toast({
+              title: "Meeting Summary Complete",
+              description: `Found ${peopleFromAI.length} people. Click the 'People' button to sync.`,
+            });
+            setIsDiscoveryDialogOpen(true); // Automatically open the dialog on discovery
         } else {
            toast({ title: "AI Suggestions Updated", description: "New suggestions are available in the panel." });
         }
@@ -1408,7 +1410,7 @@ export default function ChatPageContent() {
               <div className="flex items-center gap-2">
                 {currentSessionPeople.length > 0 && (
                     <Button onClick={() => setIsDiscoveryDialogOpen(true)} variant="outline" size="sm" className="gem-button bg-background h-9 px-3 relative">
-                       <Users className="mr-2 h-4 w-4"/>
+                       <Users className="mr-2 h-4 w-4"/> People
                        <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">
                           {currentSessionPeople.length}
                        </span>
@@ -1420,6 +1422,7 @@ export default function ChatPageContent() {
                 {suggestedTasksPanel.length > 0 && (
                     <Button onClick={() => setIsSuggestionsPanelOpen(prev => !prev)} variant="outline" size="sm" className="gem-button bg-background h-9 px-3 relative">
                       <ListChecks className="mr-2 h-4 w-4"/>
+                       Tasks
                        <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">
                           {unaddedTasksInPanel}
                        </span>

@@ -1,3 +1,4 @@
+
 // src/components/dashboard/planning/AssignPersonDialog.tsx
 "use client";
 
@@ -19,11 +20,11 @@ interface AssignPersonDialogProps {
   isLoadingPeople: boolean;
   onAssign: (person: Person) => void;
   onCreatePerson: (name: string) => Promise<string | undefined>;
-  task: DisplayTask | null;
+  task: DisplayTask | null; // Can be null for bulk assignment
   selectedTaskIds?: Set<string>;
 }
 
-const getInitials = (name: string) => name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
+const getInitials = (name: string) => name ? name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) : 'U';
 
 export default function AssignPersonDialog({
   isOpen,
@@ -57,11 +58,16 @@ export default function AssignPersonDialog({
         toast({ title: "Name required", variant: "destructive" });
         return;
     }
+    setIsCreating(true);
     const newPersonId = await onCreatePerson(newPersonName.trim());
     if (newPersonId) {
         setIsCreating(false);
         setNewPersonName('');
+        // The parent context will update the `people` prop, and this dialog will re-render
+        // We can optimistically select it.
         setSelectedPersonId(newPersonId);
+    } else {
+        setIsCreating(false);
     }
   };
 
@@ -120,7 +126,7 @@ export default function AssignPersonDialog({
                         </button>
                     ))
                 ) : (
-                    !isCreating && <p className="text-sm text-center text-muted-foreground py-4">No people found. Create one below.</p>
+                    !isCreating && <p className="text-sm text-center text-muted-foreground py-4">No people found matching "{searchTerm}". Create one below.</p>
                 )}
                  {isCreating && (
                     <div className="p-3 bg-muted/50 rounded-lg space-y-2">
@@ -132,7 +138,9 @@ export default function AssignPersonDialog({
                                 onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
                                 autoFocus
                             />
-                            <Button onClick={handleCreate} size="sm">Save</Button>
+                            <Button onClick={handleCreate} size="sm" disabled={isCreating}>
+                               {isCreating ? <Loader2 size={16} className="animate-spin" /> : 'Save'}
+                            </Button>
                             <Button onClick={() => setIsCreating(false)} variant="ghost" size="icon" className="h-9 w-9"><X size={16}/></Button>
                          </div>
                     </div>
