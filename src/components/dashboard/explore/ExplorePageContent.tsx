@@ -1,8 +1,8 @@
 // src/components/dashboard/explore/ExplorePageContent.tsx
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { motion } from 'framer-motion';
+import React, { useState, useMemo, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { startOfWeek, endOfWeek, eachDayOfInterval, format, isSameDay, addWeeks, subWeeks } from 'date-fns';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -30,7 +30,7 @@ export default function ExplorePageContent() {
   const [expandedDay, setExpandedDay] = useState<Date | null>(null);
 
   const weekData = useMemo(() => {
-    if (!chatSessions) return [];
+    if (!chatSessions) return { activeDays: [], emptyDayGroups: [] };
     
     const start = startOfWeek(currentDate, { weekStartsOn: 1 }); // Monday start
     const end = endOfWeek(currentDate, { weekStartsOn: 1 });
@@ -39,8 +39,8 @@ export default function ExplorePageContent() {
     if (!showWeekends) {
       weekDays = weekDays.filter(day => day.getDay() !== 0 && day.getDay() !== 6);
     }
-
-    return weekDays.map(day => {
+    
+    const daysWithData = weekDays.map(day => {
       const sessionsForDay = chatSessions.filter(session => 
         session.lastActivityAt && isSameDay(session.lastActivityAt.toDate(), day)
       );
@@ -54,8 +54,31 @@ export default function ExplorePageContent() {
         date: day,
         sessions: sessionsForDay,
         totalTasks,
+        isEmpty: sessionsForDay.length === 0 && !isSameDay(day, new Date()),
       };
     });
+
+    const groupedDays: any[] = [];
+    let currentEmptyGroup: any[] = [];
+
+    daysWithData.forEach(day => {
+        if (day.isEmpty) {
+            currentEmptyGroup.push(day);
+        } else {
+            if (currentEmptyGroup.length > 0) {
+                groupedDays.push({ type: 'empty-group', days: currentEmptyGroup });
+                currentEmptyGroup = [];
+            }
+            groupedDays.push({ type: 'day', ...day });
+        }
+    });
+
+    if (currentEmptyGroup.length > 0) {
+        groupedDays.push({ type: 'empty-group', days: currentEmptyGroup });
+    }
+
+    return groupedDays;
+
   }, [chatSessions, currentDate, showWeekends]);
 
   const handleWeekChange = (direction: 'next' | 'prev') => {
@@ -150,7 +173,7 @@ export default function ExplorePageContent() {
         </DashboardHeader>
       
       <motion.div 
-        className="flex-grow w-full overflow-x-hidden p-4"
+        className="flex-grow w-full overflow-hidden p-4"
         drag="x"
         dragConstraints={{ left: 0, right: 0 }}
         dragElastic={0.1}
@@ -165,18 +188,44 @@ export default function ExplorePageContent() {
         <div
             className="flex h-full cursor-grab active:cursor-grabbing"
             style={{ gap }}
+            onMouseLeave={() => setExpandedDay(null)}
         >
-            {weekData.map((day) => (
-                <DayColumn
-                    key={day.date.toString()}
-                    day={day}
-                    selectedTaskIds={selectedTaskIds}
-                    onToggleTask={handleToggleTaskSelection}
-                    onToggleSession={handleToggleSessionSelection}
-                    isExpanded={expandedDay?.getTime() === day.date.getTime()}
-                    onExpand={setExpandedDay}
-                />
-            ))}
+            {weekData.map((item, index) => {
+                if (item.type === 'day') {
+                    return (
+                        <div
+                            key={item.date.toString()}
+                            onMouseEnter={() => setExpandedDay(item.date)}
+                            className="h-full contents"
+                        >
+                            <DayColumn
+                                day={item}
+                                selectedTaskIds={selectedTaskIds}
+                                onToggleTask={handleToggleTaskSelection}
+                                onToggleSession={handleToggleSessionSelection}
+                                isExpanded={expandedDay?.getTime() === item.date.getTime()}
+                            />
+                        </div>
+                    );
+                } else { // 'empty-group'
+                    return (
+                        <motion.div
+                            layout
+                            key={`empty-${index}`}
+                            className="h-full flex flex-col justify-center items-center flex-shrink-0 bg-muted/20 border border-dashed border-border/30 rounded-lg opacity-50 transition-all duration-300"
+                            style={{ width: `${item.days.length * 2}rem` }}
+                            onMouseEnter={() => setExpandedDay(null)}
+                        >
+                           <div className="flex flex-col items-center text-center -rotate-90 whitespace-nowrap">
+                               <p className="text-xs font-semibold text-muted-foreground tracking-wider uppercase">
+                                {format(item.days[0].date, 'E')} - {format(item.days[item.days.length - 1].date, 'E')}
+                               </p>
+                                <p className="text-[10px] text-muted-foreground/80">No Activity</p>
+                           </div>
+                        </motion.div>
+                    )
+                }
+            })}
         </div>
       </motion.div>
     </div>
