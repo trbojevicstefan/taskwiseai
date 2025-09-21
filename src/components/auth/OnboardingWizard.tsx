@@ -154,7 +154,7 @@ const OnboardingWizard = () => {
                 const { tasks, chatResponseText, people } = await extractTasksFromChat({ message: meetingTranscriptExample, isFirstMessage: true });
                 const newSession = await createNewChatSession({ text: "Here is a meeting transcript, can you pull out the action items?", sender: 'user', id: 'onboarding-msg-1', name: 'You', timestamp: Date.now(), attachedContent: meetingTranscriptExample });
                 if (newSession) {
-                    await updateSession(newSession.id, { 
+                    await updateChatSession(newSession.id, { 
                         title: "Meeting Summary Example",
                         suggestedTasks: tasks,
                         messages: [
