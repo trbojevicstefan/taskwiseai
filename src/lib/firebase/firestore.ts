@@ -1,3 +1,4 @@
+
 // src/lib/firebase/firestore.ts
 import {
   doc,
@@ -241,8 +242,10 @@ export const addChatSessionToFirestore = async (userId: string, sessionData: Omi
 export const onUserChatSessionsSnapshot = (userId: string, callback: (sessions: ChatSession[]) => void): (() => void) =>
   onCollectionSnapshot<ChatSession>(chatSessionCollectionPath(userId), callback, [orderBy("lastActivityAt", "desc")]);
 
-export const updateChatSessionInFirestore = (userId: string, sessionId: string, data: Partial<ChatSession>): Promise<void> =>
-  updateDocument(chatSessionCollectionPath(userId), sessionId, { ...data, lastActivityAt: serverTimestamp() });
+export const updateChatSessionInFirestore = (userId: string, sessionId: string, data: Partial<ChatSession>, avoidTimestampUpdate = false): Promise<void> => {
+    const dataToUpdate = avoidTimestampUpdate ? data : { ...data, lastActivityAt: serverTimestamp() };
+    return updateDocument(chatSessionCollectionPath(userId), sessionId, dataToUpdate);
+}
 
 export const deleteChatSessionFromFirestore = (userId: string, sessionId: string): Promise<void> =>
   deleteDocument(chatSessionCollectionPath(userId), sessionId);

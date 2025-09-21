@@ -187,7 +187,8 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
   const updateSessionTitle = useCallback(async (sessionId: string, newTitle: string) => {
     if (!user?.uid) return;
     try {
-      await updateChatSessionInFirestore(user.uid, sessionId, { title: newTitle });
+      // Pass true to avoid updating the timestamp
+      await updateChatSessionInFirestore(user.uid, sessionId, { title: newTitle }, true);
     } catch (error) {
       console.error("Failed to update session title in Firestore", error);
       toast({ title: "Error", description: "Could not update session title.", variant: "destructive" });
