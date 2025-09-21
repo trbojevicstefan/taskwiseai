@@ -1,4 +1,3 @@
-
 // src/components/auth/OnboardingWizard.tsx
 "use client";
 
@@ -149,14 +148,28 @@ const OnboardingWizard = () => {
         setIsLoading(true);
         toast({ title: "Setting up your example...", description: "Please wait a moment." });
 
+        // Recursive function to assign unique IDs to tasks and subtasks
+        const assignUniqueIds = (tasks: any[], parentId = 'onboarding'): ExtractedTaskSchema[] => {
+            return tasks.map((task, index) => {
+                const newId = `${parentId}-${index}-${Math.random().toString(16).slice(2, 8)}`;
+                return {
+                    ...task,
+                    id: newId,
+                    subtasks: task.subtasks ? assignUniqueIds(task.subtasks, newId) : null,
+                };
+            });
+        };
+
         try {
             if (template === 'chat') {
                 const { tasks, chatResponseText, people } = await extractTasksFromChat({ message: meetingTranscriptExample, isFirstMessage: true });
+                const tasksWithIds = assignUniqueIds(tasks);
+                
                 const newSession = await createNewChatSession({ text: "Here is a meeting transcript, can you pull out the action items?", sender: 'user', id: 'onboarding-msg-1', name: 'You', timestamp: Date.now(), attachedContent: meetingTranscriptExample });
                 if (newSession) {
                     await updateChatSession(newSession.id, { 
                         title: "Meeting Summary Example",
-                        suggestedTasks: tasks,
+                        suggestedTasks: tasksWithIds,
                         messages: [
                             ...newSession.messages,
                             { id: `ai-msg-${Date.now()}`, text: chatResponseText, sender: 'ai', timestamp: Date.now(), name: "TaskWise AI" }
@@ -173,21 +186,7 @@ const OnboardingWizard = () => {
             } else if (template === 'explore') {
                 const result = await generateMindMap({ topic: cakeTopic });
                  if (result.rootTask) {
-                    const assignUniqueIds = (task: any, parentId = `explore-node-${Date.now()}`): ExtractedTaskSchema => ({
-                        ...task,
-                        id: `${parentId}-${Math.random().toString(16).slice(2,6)}`,
-                        subtasks: task.subtasks ? task.subtasks.map((sub:any, index:number) => assignUniqueIds(sub, `${parentId}-${index}`)) : null,
-                        description: task.description || null,
-                        dueAt: task.dueAt || null,
-                        aiAssistanceText: task.aiAssistanceText || null,
-                        firestoreTaskId: task.firestoreTaskId || null,
-                        addedToProjectId: task.addedToProjectId || null,
-                        addedToProjectName: task.addedToProjectName || null,
-                        researchBrief: task.researchBrief || null,
-                        assignee: task.assignee || null,
-                        assigneeName: task.assigneeName || null,
-                      });
-                    const rootTask = assignUniqueIds(result.rootTask);
+                    const rootTask = assignUniqueIds([result.rootTask])[0];
                     await createNewExploreSession(cakeTopic, [sanitizeTaskForFirestore(rootTask)], result.rootTask.title);
                 }
                 setCurrentStep(4);
@@ -367,8 +366,3 @@ const OnboardingWizard = () => {
 };
 
 export default OnboardingWizard;
-
-    
-
-    
-
