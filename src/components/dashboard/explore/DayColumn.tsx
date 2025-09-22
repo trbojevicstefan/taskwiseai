@@ -88,14 +88,14 @@ const DayColumn: React.FC<DayColumnProps> = ({
                 transition={{ duration: 0.3 }}
                 className="absolute top-0 bottom-4 w-full px-2 flex flex-col"
             >
-                 <div className="flex-shrink-0 pt-4 pb-2 text-center text-xs font-semibold text-muted-foreground flex items-center justify-center gap-2">
+                <div className="flex-shrink-0 pt-4 pb-2 text-xs font-semibold text-muted-foreground flex items-center justify-center gap-2">
                     <div className="flex items-center gap-1">
                         {Array.from({ length: dotsToShow }).map((_, i) => (
                             <div key={i} className={cn("w-1 h-1 rounded-full", heatColor)} />
                         ))}
                     </div>
                     <span>
-                        {day.sessionCount} Session{day.sessionCount !== 1 && 's'} - {format(day.date, 'MMMM d')}
+                       {day.sessionCount} Session{day.sessionCount !== 1 && 's'} - {format(day.date, 'MMM d')}
                     </span>
                 </div>
                 <ScrollArea className="flex-grow min-h-0">
