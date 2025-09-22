@@ -1,9 +1,10 @@
+
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Video, Loader2, Info, Users, ListChecks, Calendar, Trash2, MoreVertical, Search, CheckCircle, X, Check } from 'lucide-react';
+import { Video, Loader2, Info, Users, ListChecks, Calendar, Trash2, MoreVertical, Search, CheckCircle, X, Check, Tag } from 'lucide-react';
 import DashboardHeader from '../DashboardHeader';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
@@ -181,6 +182,13 @@ export default function MeetingsPageContent() {
                         </CardHeader>
                         <CardContent className="flex-grow">
                             <p className="text-sm text-muted-foreground line-clamp-3">{meeting.summary}</p>
+                            {meeting.tags && meeting.tags.length > 0 && (
+                                <div className="flex flex-wrap gap-1 mt-3">
+                                    {meeting.tags.map(tag => (
+                                        <Badge key={tag} variant="secondary" className="text-xs">{tag}</Badge>
+                                    ))}
+                                </div>
+                            )}
                         </CardContent>
                         <CardFooter className="flex justify-between items-center text-xs text-muted-foreground bg-muted/50 p-3 border-t">
                             <div className="flex items-center gap-1.5"><Users size={14}/> <span>{meeting.attendees.length} Attendee{meeting.attendees.length !== 1 && 's'}</span></div>

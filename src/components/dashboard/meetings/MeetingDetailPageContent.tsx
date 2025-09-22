@@ -7,13 +7,14 @@ import { useRouter } from 'next/navigation';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { usePlanningHistory } from '@/contexts/PlanningHistoryContext';
-import { Loader2, Video, Users, ListChecks, MessageSquare, Brain } from 'lucide-react';
+import { Loader2, Video, Users, ListChecks, MessageSquare, Brain, Tag, Plus, X } from 'lucide-react';
 import DashboardHeader from '../DashboardHeader';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 const getInitials = (name: string) => name ? name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) : 'U';
 
@@ -24,6 +25,8 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
   const { planningSessions, createNewPlanningSession } = usePlanningHistory();
   
   const [meeting, setMeeting] = useState(meetings.find(m => m.id === meetingId));
+  const [isEditingTags, setIsEditingTags] = useState(false);
+  const [newTag, setNewTag] = useState('');
 
   useEffect(() => {
     if (!isLoadingMeetingHistory) {
@@ -59,6 +62,23 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
             router.push('/planning');
         }
     }
+  };
+
+  const handleAddTag = async () => {
+    if (!meeting || !newTag.trim()) return;
+    const currentTags = meeting.tags || [];
+    if (!currentTags.includes(newTag.trim())) {
+      const updatedTags = [...currentTags, newTag.trim()];
+      await updateMeeting(meeting.id, { tags: updatedTags });
+    }
+    setNewTag('');
+    setIsEditingTags(false);
+  };
+
+  const handleRemoveTag = async (tagToRemove: string) => {
+    if (!meeting) return;
+    const updatedTags = (meeting.tags || []).filter(t => t !== tagToRemove);
+    await updateMeeting(meeting.id, { tags: updatedTags });
   };
 
 
@@ -131,6 +151,48 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
               </Card>
             </div>
             <div className="space-y-6">
+              {/* Tags Card */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                        <Tag className="h-5 w-5 text-muted-foreground"/>
+                        Tags
+                    </div>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setIsEditingTags(!isEditingTags)}>
+                        {isEditingTags ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                    </Button>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <div className="flex flex-wrap gap-2">
+                        {(meeting.tags || []).map(tag => (
+                            <Badge key={tag} variant="secondary" className="text-sm py-1">
+                                {tag}
+                                <button onClick={() => handleRemoveTag(tag)} className="ml-2 rounded-full hover:bg-background/50 p-0.5">
+                                    <X className="h-3 w-3"/>
+                                </button>
+                            </Badge>
+                        ))}
+                        {isEditingTags && (
+                             <div className="flex items-center gap-2 w-full">
+                                <Input 
+                                    placeholder="Add a new tag..."
+                                    value={newTag}
+                                    onChange={(e) => setNewTag(e.target.value)}
+                                    onKeyDown={(e) => e.key === 'Enter' && handleAddTag()}
+                                    className="h-8"
+                                    autoFocus
+                                />
+                                <Button size="sm" onClick={handleAddTag}>Add</Button>
+                            </div>
+                        )}
+                        {!isEditingTags && (!meeting.tags || meeting.tags.length === 0) && (
+                            <p className="text-sm text-muted-foreground">No tags assigned.</p>
+                        )}
+                    </div>
+                </CardContent>
+              </Card>
               {/* Attendees */}
               <Card>
                 <CardHeader>
