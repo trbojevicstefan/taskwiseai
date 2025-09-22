@@ -56,16 +56,13 @@ const ExtractTasksFromChatOutputSchema = z.object({
 
 export type ExtractTasksFromChatOutput = z.infer<typeof ExtractTasksFromChatOutputSchema>;
 
-export async function extractTasksFromChat(input: ExtractTasksFromChatInput): Promise<ExtractTasksFromChatOutput> {
-  return extractTasksFromChatFlow(input);
-}
 
 // Define a new input schema for the prompt that includes the stringified JSON
 const PromptInputSchema = ExtractTasksFromChatInputSchema.extend({
     existingTasksJSON: z.string().optional().describe('The stringified JSON representation of the existing tasks.')
 });
 
-const extractTasksPrompt = ai.definePrompt({
+export const extractTasksPrompt = ai.definePrompt({
   name: 'extractTasksPrompt',
   input: {schema: PromptInputSchema},
   output: {schema: ExtractTasksFromChatOutputSchema},
@@ -184,7 +181,7 @@ const extractTasksFromChatFlow = ai.defineFlow(
     inputSchema: ExtractTasksFromChatInputSchema,
     outputSchema: ExtractTasksFromChatOutputSchema,
   },
-  async input => {
+  async (input: ExtractTasksFromChatInput): Promise<ExtractTasksFromChatOutput> => {
     // Pre-process the input to stringify the existingTasks array
     const promptInput = {
       ...input,
@@ -206,3 +203,7 @@ const extractTasksFromChatFlow = ai.defineFlow(
     };
   }
 );
+
+export async function extractTasksFromChat(input: ExtractTasksFromChatInput): Promise<ExtractTasksFromChatOutput> {
+  return extractTasksFromChatFlow(input);
+}

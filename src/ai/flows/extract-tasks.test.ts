@@ -1,17 +1,24 @@
 import { extractTasksFromChat } from './extract-tasks';
-import { ai } from '@/ai/genkit';
+import { extractTasksPrompt } from './extract-tasks'; // Import the prompt itself
 
-// Mock the ai.definePrompt function
-jest.mock('@/ai/genkit', () => ({
-  ai: {
-    definePrompt: jest.fn(),
-    defineFlow: jest.fn((config, implementation) => implementation),
-  },
+// Mock the prompt directly
+jest.mock('./extract-tasks', () => ({
+  ...jest.requireActual('./extract-tasks'), // Import and retain default exports
+  extractTasksPrompt: jest.fn(), // Mock the named export 'extractTasksPrompt'
 }));
 
 describe('extractTasksFromChat', () => {
+
+  // Cast the mocked import to Jest's mock type for type-safe mocking
+  const mockedExtractTasksPrompt = extractTasksPrompt as jest.Mock;
+
+  beforeEach(() => {
+    // Clear mock history before each test
+    mockedExtractTasksPrompt.mockClear();
+  });
+
   it('should process a simple message and return tasks', async () => {
-    const mockPromptFn = jest.fn().mockResolvedValue({
+    mockedExtractTasksPrompt.mockResolvedValue({
       output: {
         chatResponseText: 'I have created a task for you.',
         sessionTitle: 'New Task Session',
@@ -25,8 +32,6 @@ describe('extractTasksFromChat', () => {
         people: [],
       },
     });
-
-    (ai.definePrompt as jest.Mock).mockReturnValue(mockPromptFn);
 
     const input = {
       message: 'I need to buy milk',
@@ -43,14 +48,15 @@ describe('extractTasksFromChat', () => {
     expect(result.people).toEqual([]);
 
     // Verify the prompt function was called with the correct input structure
-    expect(mockPromptFn).toHaveBeenCalledWith({
+    expect(mockedExtractTasksPrompt).toHaveBeenCalledWith({
       ...input,
+      existingTasks: undefined, // ensure this is explicitly undefined for this test case
       existingTasksJSON: undefined,
     });
   });
 
   it('should filter out tasks with invalid titles', async () => {
-    const mockPromptFn = jest.fn().mockResolvedValue({
+    mockedExtractTasksPrompt.mockResolvedValue({
       output: {
         chatResponseText: 'I processed your request.',
         tasks: [
@@ -64,10 +70,8 @@ describe('extractTasksFromChat', () => {
         people: [],
       },
     });
-
-    (ai.definePrompt as jest.Mock).mockReturnValue(mockPromptFn);
-
-    const input = { message: 'Some request' };
+    
+    const input = { message: 'Some request', isFirstMessage: false, requestedDetailLevel: 'medium' as const };
     const result = await extractTasksFromChat(input);
 
     expect(result.tasks).toHaveLength(2);
