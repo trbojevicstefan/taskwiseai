@@ -12,8 +12,6 @@ import {
   Sidebar,
   SidebarHeader,
   SidebarContent,
-  SidebarFooter,
-  SidebarInset,
 } from '@/components/ui/sidebar'; 
 import AnimatedTaskHero from '@/components/landing/AnimatedTaskHero';
 import OnboardingWizard from '@/components/auth/OnboardingWizard';
@@ -53,9 +51,9 @@ const DashboardContentWrapper = ({ children }: { children: ReactNode }) => {
 export default function DashboardPageLayout({ children }: { children: ReactNode }) {
   return (
     <DashboardContentWrapper>
-       <SidebarProvider defaultOpen={true}>
+      <SidebarProvider defaultOpen={true}>
         <div className="flex h-screen bg-muted/30">
-          <Sidebar variant="sidebar" collapsible="icon" side="left">
+          <Sidebar collapsible="icon" side="left">
             <SidebarHeader className="p-4 flex items-center group-data-[collapsible=icon]:justify-center">
               <Logo size="md" />
             </SidebarHeader>
@@ -63,11 +61,9 @@ export default function DashboardPageLayout({ children }: { children: ReactNode 
               <SidebarNav />
             </SidebarContent>
           </Sidebar>
-          <SidebarInset>
-            <div className="flex flex-col h-full overflow-hidden">
-              {children}
-            </div>
-          </SidebarInset>
+          <main className="flex-1 flex flex-col h-screen overflow-hidden">
+            {children}
+          </main>
         </div>
       </SidebarProvider>
     </DashboardContentWrapper>
