@@ -181,29 +181,27 @@ const extractTasksFromChatFlow = ai.defineFlow(
     inputSchema: ExtractTasksFromChatInputSchema,
     outputSchema: ExtractTasksFromChatOutputSchema,
   },
-  async (input: ExtractTasksFromChatInput): Promise<ExtractTasksFromChatOutput> => {
-    // Pre-process the input to stringify the existingTasks array
-    const promptInput = {
-      ...input,
-      existingTasksJSON: input.existingTasks ? JSON.stringify(input.existingTasks, null, 2) : undefined,
-    };
-    
-    const {output} = await extractTasksPrompt(promptInput);
-    
-    let filteredTasks: TaskType[] = [];
-    if (output?.tasks && output.tasks.length > 0) {
-        filteredTasks = filterTasksRecursive(output.tasks);
-    }
-
-    return { 
-        chatResponseText: output?.chatResponseText || "I processed your request, but couldn't generate a specific summary.", 
-        sessionTitle: output?.sessionTitle,
-        tasks: filteredTasks,
-        people: output?.people || [],
-    };
-  }
+  async (input) => extractTasksFromChat(input)
 );
 
 export async function extractTasksFromChat(input: ExtractTasksFromChatInput): Promise<ExtractTasksFromChatOutput> {
-  return extractTasksFromChatFlow(input);
+  // Pre-process the input to stringify the existingTasks array
+  const promptInput = {
+    ...input,
+    existingTasksJSON: input.existingTasks ? JSON.stringify(input.existingTasks, null, 2) : undefined,
+  };
+  
+  const {output} = await extractTasksPrompt(promptInput);
+  
+  let filteredTasks: TaskType[] = [];
+  if (output?.tasks && output.tasks.length > 0) {
+      filteredTasks = filterTasksRecursive(output.tasks);
+  }
+
+  return { 
+      chatResponseText: output?.chatResponseText || "I processed your request, but couldn't generate a specific summary.", 
+      sessionTitle: output?.sessionTitle,
+      tasks: filteredTasks,
+      people: output?.people || [],
+  };
 }
