@@ -25,7 +25,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
   const ids = [task.id];
   if (task.subtasks) {
-    task.subtasks.forEach(sub => ids.push(...getTaskAndAllDescendantIds(sub)));
+    sub.forEach(sub => ids.push(...getTaskAndAllDescendantIds(sub)));
   }
   return ids;
 };
@@ -217,7 +217,6 @@ export default function ExplorePageContent() {
     }
   };
 
-
   const renderWeekContent = () => {
     const content = [];
     const activeDaysCount = activeDays.length;
@@ -236,7 +235,7 @@ export default function ExplorePageContent() {
         if (isMobile) {
             flexBasis = '100%';
         } else if (spotlightDay) {
-            flexBasis = isSpotlight ? '60%' : `${40 / Math.max(1, activeDaysCount -1)}%`;
+            flexBasis = isSpotlight ? '60%' : '10%';
         }
 
         const style = {
