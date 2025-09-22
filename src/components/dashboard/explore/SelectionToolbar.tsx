@@ -2,7 +2,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { Copy, UserPlus, Trash2, X, Send, File, MessageCircle, Sheet, Bell, Slack } from 'lucide-react';
+import { Copy, UserPlus, Trash2, X, Send, File, MessageCircle, Sheet, Bell, Slack, Ticket } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 
 interface SelectionToolbarProps {
@@ -12,6 +12,7 @@ interface SelectionToolbarProps {
   onAssign: () => void;
   onDelete: () => void;
   onClear: () => void;
+  onView: () => void;
 }
 
 const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
@@ -21,6 +22,7 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
   onAssign,
   onDelete,
   onClear,
+  onView,
 }) => {
   const isOpen = selectedCount > 0;
 
@@ -45,6 +47,9 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
             </div>
             <div className="h-6 border-l border-border" />
             <div className="flex items-center gap-1">
+                <Button variant="ghost" size="sm" onClick={onView} className="rounded-full">
+                    <Ticket size={16} className="mr-2" /> View
+                </Button>
                 <Button variant="ghost" size="sm" onClick={onCopy} className="rounded-full">
                     <Copy size={16} className="mr-2" /> Copy
                 </Button>

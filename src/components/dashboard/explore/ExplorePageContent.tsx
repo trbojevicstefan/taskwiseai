@@ -20,6 +20,7 @@ import type { DayData } from './types';
 import { useToast } from "@/hooks/use-toast";
 import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog';
 import { useIsMobile } from '@/hooks/use-mobile';
+import SelectionViewDialog from './SelectionViewDialog';
 
 
 const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
@@ -42,6 +43,7 @@ export default function ExplorePageContent() {
   const [activeDayIndex, setActiveDayIndex] = useState<number | null>(null);
 
   const [isTaskDetailDialogVisible, setIsTaskDetailDialogVisible] = useState(false);
+  const [isSelectionViewVisible, setIsSelectionViewVisible] = useState(false);
   const [taskForDetailView, setTaskForDetailView] = useState<ExtractedTaskSchema | null>(null);
   const { toast } = useToast();
   const isMobile = useIsMobile();
@@ -189,6 +191,27 @@ export default function ExplorePageContent() {
       setTaskForDetailView(null);
       toast({ title: "Task Updated", description: "Your changes have been saved." });
   };
+  
+  const selectedTasks = useMemo(() => {
+    const tasks: ExtractedTaskSchema[] = [];
+    const addedIds = new Set<string>();
+
+    chatSessions.forEach(session => {
+        const findSelected = (task: ExtractedTaskSchema) => {
+            if(selectedTaskIds.has(task.id) && !addedIds.has(task.id)) {
+                tasks.push(task);
+                addedIds.add(task.id);
+            }
+            if (task.subtasks) {
+                task.subtasks.forEach(findSelected);
+            }
+        };
+        session.suggestedTasks.forEach(findSelected);
+    });
+    
+    // This is a simple flat list for the dialog, not preserving hierarchy
+    return tasks;
+  }, [selectedTaskIds, chatSessions]);
 
 
   if (isLoadingHistory) {
@@ -261,7 +284,7 @@ export default function ExplorePageContent() {
                     key={day.date.toString()}
                     day={day}
                     isActive={isActive}
-                    onHoverStart={() => setActiveDayIndex(i)}
+                    onHoverStart={() => !day.isEmpty && setActiveDayIndex(i)}
                     onHoverEnd={() => setActiveDayIndex(null)}
                     selectedTaskIds={selectedTaskIds}
                     onToggleTask={handleToggleTaskSelection}
@@ -279,12 +302,18 @@ export default function ExplorePageContent() {
         onSend={() => console.log('Send')}
         onAssign={() => console.log('Assign')}
         onDelete={() => console.log('Delete')}
+        onView={() => setIsSelectionViewVisible(true)}
       />
        <TaskDetailDialog
         isOpen={isTaskDetailDialogVisible}
         onClose={() => setIsTaskDetailDialogVisible(false)}
         task={taskForDetailView}
         onSave={handleSaveTaskDetails}
+      />
+      <SelectionViewDialog
+        isOpen={isSelectionViewVisible}
+        onClose={() => setIsSelectionViewVisible(false)}
+        tasks={selectedTasks}
       />
     </div>
   );
