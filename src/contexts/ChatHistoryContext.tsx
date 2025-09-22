@@ -36,7 +36,7 @@ interface ChatHistoryContextType {
   activeSessionId: string | null;
   isLoadingHistory: boolean;
   setActiveSessionId: (sessionId: string | null) => void;
-  createNewSession: (initialMessage?: Message) => Promise<ChatSession | undefined>;
+  createNewSession: (initialMessage?: Message, title?: string, sourceMeetingId?: string) => Promise<ChatSession | undefined>;
   addMessageToActiveSession: (message: Message) => Promise<void>;
   getActiveSession: () => ChatSession | undefined;
   updateSessionTitle: (sessionId: string, newTitle: string) => Promise<void>;
@@ -90,18 +90,21 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
     setActiveSessionIdState(sessionId);
   }, []);
 
-  const createNewSession = useCallback(async (initialMessage?: Message): Promise<ChatSession | undefined> => {
+  const createNewSession = useCallback(async (initialMessage?: Message, title?: string, sourceMeetingId?: string): Promise<ChatSession | undefined> => {
     if (!user?.uid) {
       toast({ title: "Error", description: "You must be logged in to create a session.", variant: "destructive" });
       return undefined;
     }
     const now = new Date();
+    const sessionTitle = title || initialMessage?.text.substring(0, 30).split('\n')[0] || `Chat ${now.toLocaleTimeString()}`;
+
     const newSessionData: Omit<ChatSession, 'id' | 'userId' | 'createdAt' | 'lastActivityAt'> = {
-      title: initialMessage?.text.substring(0, 30).split('\n')[0] || `Chat ${now.toLocaleTimeString()}`,
+      title: sessionTitle,
       messages: initialMessage ? [initialMessage] : [],
-      suggestedTasks: [], // Initially empty, no need to sanitize yet
+      suggestedTasks: [],
       people: [],
       folderId: null,
+      sourceMeetingId: sourceMeetingId || null,
     };
     try {
       const newSessionId = await addChatSessionToFirestore(user.uid, newSessionData);

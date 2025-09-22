@@ -7,6 +7,7 @@ import { usePasteAction } from '@/contexts/PasteActionContext';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { usePlanningHistory } from '@/contexts/PlanningHistoryContext';
 import { useExploreHistory } from '@/contexts/ExploreHistoryContext';
+import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
 import { useToast } from '@/hooks/use-toast';
 import { processPastedContent } from '@/ai/flows/process-pasted-content';
 import type { StyleOption } from '@/types/paste-options'; // Corrected import
@@ -38,11 +39,6 @@ const aiModelOptions = [
     { id: 'ai_claude', label: 'Claude', description: 'Thoughtful and helpful' },
 ];
 
-const CARD_WIDTH = 256;
-const CARD_HEIGHT = 120;
-const PADDING_X = 60;
-const PADDING_Y = 40;
-
 const PasteActionDialog = () => {
     const router = useRouter();
     const { toast } = useToast();
@@ -50,6 +46,7 @@ const PasteActionDialog = () => {
     const { createNewSession: createNewChatSession } = useChatHistory();
     const { createNewPlanningSession } = usePlanningHistory();
     const { createNewExploreSession } = useExploreHistory();
+    const { createNewMeeting } = useMeetingHistory();
 
     const [step, setStep] = useState(1);
     const [selectedDestination, setSelectedDestination] = useState<Destination | null>(null);
@@ -98,27 +95,55 @@ const PasteActionDialog = () => {
 
         try {
             const result = await processPastedContent({ pastedText, style: finalStyle });
-            const { tasks, titleSuggestion } = result;
+            
+            // For meeting transcripts, we now get a meeting object.
+            if (result.meeting) {
+                const { meeting } = result;
+                const newMeeting = await createNewMeeting(meeting);
+                if (newMeeting) {
+                    toast({ title: 'Meeting Processed!', description: `Created new meeting record: "${newMeeting.title}"` });
 
-            switch (selectedDestination) {
-                case 'chat':
-                    const newChatSession = await createNewChatSession();
-                    if (newChatSession) {
-                        toast({ title: 'Success!', description: `Created new chat: "${titleSuggestion}"` });
-                        router.push('/chat');
+                    // Now, create the linked chat or plan
+                    switch (selectedDestination) {
+                        case 'chat':
+                            await createNewChatSession(undefined, `Chat about "${newMeeting.title}"`, newMeeting.id);
+                            router.push('/chat');
+                            break;
+                        case 'plan':
+                            await createNewPlanningSession(newMeeting.summary, newMeeting.extractedTasks, `Plan from "${newMeeting.title}"`, newMeeting.id);
+                            router.push('/planning');
+                            break;
+                        case 'explore':
+                             // Explorations don't have a direct meeting link yet, but we can use the tasks.
+                             await createNewExploreSession(newMeeting.summary, newMeeting.extractedTasks, newMeeting.title);
+                             router.push('/explore');
+                            break;
                     }
-                    break;
-                case 'plan':
-                    await createNewPlanningSession(pastedText, tasks, titleSuggestion);
-                    toast({ title: 'Success!', description: `Created new plan: "${titleSuggestion}"` });
-                    router.push('/planning');
-                    break;
-                case 'explore':
-                     await createNewExploreSession(pastedText, tasks, titleSuggestion);
-                     toast({ title: 'Success!', description: `Created new exploration: "${titleSuggestion}"` });
-                     router.push('/explore');
-                    break;
+                }
+            } else {
+                 // Fallback for non-meeting styles
+                const { tasks, titleSuggestion } = result;
+                switch (selectedDestination) {
+                    case 'chat':
+                        const newChatSession = await createNewChatSession({ id: `msg-${Date.now()}`, text: pastedText, sender: 'user', timestamp: Date.now(), name: 'You' }, titleSuggestion);
+                        if (newChatSession) {
+                            toast({ title: 'Success!', description: `Created new chat: "${titleSuggestion}"` });
+                            router.push('/chat');
+                        }
+                        break;
+                    case 'plan':
+                        await createNewPlanningSession(pastedText, tasks, titleSuggestion);
+                        toast({ title: 'Success!', description: `Created new plan: "${titleSuggestion}"` });
+                        router.push('/planning');
+                        break;
+                    case 'explore':
+                         await createNewExploreSession(pastedText, tasks, titleSuggestion);
+                         toast({ title: 'Success!', description: `Created new exploration: "${titleSuggestion}"` });
+                         router.push('/explore');
+                        break;
+                }
             }
+
             handleClose();
         } catch (error) {
             console.error("Error processing pasted content:", error);
