@@ -1,3 +1,4 @@
+
 // src/ai/flows/extract-tasks.test.ts
 import { processChatForTasks, type ExtractTasksFromChatOutput } from './extract-tasks';
 
@@ -5,7 +6,7 @@ import { processChatForTasks, type ExtractTasksFromChatOutput } from './extract-
 // It does not involve any Genkit or AI calls, making it fast and reliable.
 describe('processChatForTasks', () => {
 
-  it('should process a simple, valid AI response and return tasks', () => {
+  it('should process a simple, valid AI response and return tasks', async () => {
     // This is a direct simulation of what the AI would return.
     const mockAiOutput: ExtractTasksFromChatOutput = {
       chatResponseText: 'I have created a task for you.',
@@ -21,7 +22,7 @@ describe('processChatForTasks', () => {
     };
 
     // The function under test.
-    const result = processChatForTasks(mockAiOutput);
+    const result = await processChatForTasks(mockAiOutput);
 
     // Assertions to ensure the function processed the data correctly.
     expect(result.chatResponseText).toBe('I have created a task for you.');
@@ -31,7 +32,7 @@ describe('processChatForTasks', () => {
     expect(result.people).toEqual([]);
   });
 
-  it('should filter out tasks with invalid titles from the AI response', () => {
+  it('should filter out tasks with invalid titles from the AI response', async () => {
     // Set up a mock AI response with a mix of valid and invalid tasks.
     const mockAiOutputWithInvalidTasks: ExtractTasksFromChatOutput = {
       chatResponseText: 'I processed your request.',
@@ -47,7 +48,7 @@ describe('processChatForTasks', () => {
     };
 
     // The function under test.
-    const result = processChatForTasks(mockAiOutputWithInvalidTasks);
+    const result = await processChatForTasks(mockAiOutputWithInvalidTasks);
 
     // Assertions: Check that the invalid tasks were filtered out by our business logic.
     expect(result.tasks).toHaveLength(2);
@@ -55,7 +56,7 @@ describe('processChatForTasks', () => {
     expect(result.tasks[1].title).toBe('Another valid one');
   });
 
-  it('should handle nested subtasks and filter invalid ones recursively', () => {
+  it('should handle nested subtasks and filter invalid ones recursively', async () => {
     const mockAiOutputWithNestedInvalid: ExtractTasksFromChatOutput = {
         chatResponseText: 'Processed nested tasks.',
         tasks: [
@@ -75,7 +76,7 @@ describe('processChatForTasks', () => {
         people: [],
     };
 
-    const result = processChatForTasks(mockAiOutputWithNestedInvalid);
+    const result = await processChatForTasks(mockAiOutputWithNestedInvalid);
 
     expect(result.tasks).toHaveLength(2);
     // Check Parent 1
@@ -91,8 +92,8 @@ describe('processChatForTasks', () => {
     expect(result.tasks[1].subtasks).toBeUndefined();
   });
 
-  it('should return a default message if AI output is null or undefined', () => {
-    const result = processChatForTasks(null);
+  it('should return a default message if AI output is null or undefined', async () => {
+    const result = await processChatForTasks(null);
     expect(result.chatResponseText).toBe("I processed your request, but couldn't generate a specific summary.");
     expect(result.tasks).toEqual([]);
     expect(result.people).toEqual([]);

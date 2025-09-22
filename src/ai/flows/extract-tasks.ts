@@ -1,3 +1,4 @@
+
 // src/ai/flows/extract-tasks.ts
 'use server';
 
@@ -178,16 +179,24 @@ function filterTasksRecursive(tasks: TaskType[]): TaskType[] {
  * @returns The processed and filtered chat output.
  */
 export async function processChatForTasks(aiOutput: ExtractTasksFromChatOutput | null | undefined): Promise<ExtractTasksFromChatOutput> {
+  if (!aiOutput) {
+    return {
+      chatResponseText: "I processed your request, but couldn't generate a specific summary.",
+      tasks: [],
+      people: [],
+    };
+  }
+
   let filteredTasks: TaskType[] = [];
-  if (aiOutput?.tasks && aiOutput.tasks.length > 0) {
+  if (aiOutput.tasks && aiOutput.tasks.length > 0) {
       filteredTasks = filterTasksRecursive(aiOutput.tasks);
   }
 
   return {
-      chatResponseText: aiOutput?.chatResponseText || "I processed your request, but couldn't generate a specific summary.",
-      sessionTitle: aiOutput?.sessionTitle,
+      chatResponseText: aiOutput.chatResponseText,
+      sessionTitle: aiOutput.sessionTitle,
       tasks: filteredTasks,
-      people: aiOutput?.people || [],
+      people: aiOutput.people || [],
   };
 }
 
