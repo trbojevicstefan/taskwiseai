@@ -5,7 +5,7 @@ import type { ChatSession, ExtractedTaskSchema } from '@/types/chat';
 export interface DayData {
   date: Date;
   sessions: ChatSession[];
-  totalTasks: number;
+  sessionCount: number;
   isEmpty: boolean;
 }
 

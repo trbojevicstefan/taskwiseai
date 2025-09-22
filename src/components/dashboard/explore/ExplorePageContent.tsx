@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 import type { DayData } from './types';
 import { useToast } from "@/hooks/use-toast";
 import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 
 
 const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
@@ -73,16 +73,12 @@ export default function ExplorePageContent() {
         return true;
       });
 
-      const totalTasks = sessionsForDay.reduce((acc, session) => {
-        const countTasks = (tasks: ExtractedTaskSchema[]): number => 
-          tasks.reduce((taskAcc, task) => taskAcc + 1 + (task.subtasks ? countTasks(task.subtasks) : 0), 0);
-        return acc + (session.suggestedTasks ? countTasks(session.suggestedTasks) : 0);
-      }, 0);
+      const sessionCount = sessionsForDay.length;
 
       return {
         date: day,
         sessions: sessionsForDay,
-        totalTasks,
+        sessionCount,
         isEmpty: sessionsForDay.length === 0,
       };
     });

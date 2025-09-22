@@ -22,10 +22,12 @@ interface DayColumnProps {
 
 const getHeatColor = (count: number) => {
   if (count === 0) return "bg-gray-400/50";
-  if (count < 20) return "bg-yellow-400";
-  if (count < 100) return "bg-orange-500";
+  if (count < 2) return "bg-yellow-400";
+  if (count < 5) return "bg-orange-500";
   return "bg-red-600";
 };
+
+const MAX_DOTS = 5;
 
 const DayColumn: React.FC<DayColumnProps> = ({ 
     day, 
@@ -39,6 +41,9 @@ const DayColumn: React.FC<DayColumnProps> = ({
     onViewDetails 
 }) => {
   
+  const heatColor = getHeatColor(day.sessionCount);
+  const dotsToShow = Math.min(day.sessionCount, MAX_DOTS);
+
   return (
     <motion.div
         layout
@@ -47,17 +52,29 @@ const DayColumn: React.FC<DayColumnProps> = ({
         onClick={onHoverStart} // For mobile tap
         className="relative flex flex-col items-center justify-center border-r border-neutral-700 cursor-pointer overflow-hidden h-full"
         animate={{
-            flex: isActive ? 5 : day.tasks === 0 ? 0.5 : 1,
+            flex: isActive ? 5 : day.sessionCount === 0 ? 0.5 : 1,
             boxShadow: isActive ? "0 0 30px rgba(255,140,0,0.6)" : "0 0 0px rgba(0,0,0,0)",
         }}
         transition={{ type: "spring", stiffness: 200, damping: 20 }}
     >
         <div className="absolute top-4 text-xs opacity-70">{format(day.date, 'E')}</div>
-        <motion.div
-            className={cn("w-6 h-6 rounded-full", getHeatColor(day.totalTasks))}
-            animate={{ scale: isActive ? 1.5 : 1 }}
-            transition={{ type: "spring", stiffness: 200, damping: 15 }}
-        />
+        
+        <AnimatePresence>
+        {!isActive && day.sessionCount > 0 && (
+            <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="flex flex-col items-center gap-y-2"
+            >
+                {Array.from({ length: dotsToShow }).map((_, i) => (
+                    <div key={i} className={cn("w-2 h-2 rounded-full", heatColor)} />
+                ))}
+            </motion.div>
+        )}
+        </AnimatePresence>
+
+
         <AnimatePresence>
             {isActive && (
             <motion.div
@@ -65,10 +82,10 @@ const DayColumn: React.FC<DayColumnProps> = ({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -20, transition: { duration: 0.2 } }}
                 transition={{ duration: 0.3 }}
-                className="absolute top-20 bottom-4 w-full px-2"
+                className="absolute top-12 bottom-4 w-full px-2"
             >
                 <div className="text-center mb-4">
-                    <p className="text-lg font-semibold">{day.totalTasks} Tasks</p>
+                    <p className="text-lg font-semibold">{day.sessionCount} Session{day.sessionCount !== 1 && 's'}</p>
                     <p className="text-sm font-bold">{format(day.date, 'MMMM d')}</p>
                 </div>
                 <ScrollArea className="h-full">
