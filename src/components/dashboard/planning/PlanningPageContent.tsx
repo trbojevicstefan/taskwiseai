@@ -1,3 +1,4 @@
+
 // src/components/dashboard/planning/PlanningPageContent.tsx
 "use client";
 
@@ -1314,15 +1315,16 @@ export default function PlanningPageContent() {
         </DialogContent>
     </Dialog>
 
-      <AssignPersonDialog
-          isOpen={isAssignPersonDialogOpen}
-          onClose={() => setIsAssignPersonDialogOpen(false)}
-          onConfirm={handleConfirmAssignPerson}
-          people={people}
-          onCreateNew={handleCreatePerson}
-          isLoadingPeople={isLoadingPeople}
-          taskToAssign={taskToAssign}
-      />
+    <AssignPersonDialog
+        isOpen={isAssignPersonDialogOpen}
+        onClose={() => setIsAssignPersonDialogOpen(false)}
+        people={people}
+        isLoadingPeople={isLoadingPeople}
+        onAssign={handleConfirmAssignPerson}
+        onCreatePerson={handleCreatePerson}
+        task={taskToAssign}
+        selectedTaskIds={selectedTaskIds}
+    />
     </>
   );
 }
