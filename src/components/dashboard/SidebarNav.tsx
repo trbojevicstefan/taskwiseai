@@ -4,7 +4,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { MessageSquare, CheckSquare, BarChart3, Settings as SettingsIcon, LogOut, PlusCircle, Trash2, Edit3, Archive, Brain, Waypoints, Search, FolderOpen, MessageCircle as MessageCircleIcon, ListChecks as ListChecksIcon, LayoutTemplate, SquareKanban, Star, MoreVertical, Folder as FolderIcon, FolderPlus, X, Check, Users, Video } from 'lucide-react';
+import { MessageSquare, CheckSquare, BarChart3, Settings as SettingsIcon, LogOut, PlusCircle, Trash2, Edit3, Archive, Brain, Waypoints, Search, FolderOpen, MessageCircle as MessageCircleIcon, ListChecks as ListChecksIcon, LayoutTemplate, SquareKanban, Star, MoreVertical, Folder as FolderIcon, FolderPlus, X, Check, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
@@ -52,7 +52,7 @@ import React, { useState, useMemo, useCallback } from 'react';
 
 
 const mainNavItems = [
-  { href: '/meetings', label: 'Meetings', icon: Video },
+  { href: '/meetings', label: 'Meetings', icon: Users },
   { href: '/chat', label: 'Chat', icon: MessageSquare },
   { href: '/planning', label: 'Planning', icon: Brain },
   { href: '/explore', label: 'Explore', icon: Search },
