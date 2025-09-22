@@ -230,14 +230,14 @@ export default function ExplorePageContent() {
           emptyGroup.push(weekData[i]);
           i++;
         }
-        const style = { flexBasis: '2.25rem', flexGrow: 0, flexShrink: 0 }; // Approx 36px, does not grow.
+        const style = { flexBasis: '2.25rem', flexGrow: 0, flexShrink: 0 };
         content.push(<EmptyDaysBlock key={`empty-${emptyGroup[0].date.toString()}`} days={emptyGroup} style={style} />);
       } else {
         const dayItem = weekData[i];
         const isExpanded = isMobile ? isSameDay(dayItem.date, currentDate) : expandedDay?.getTime() === dayItem.date?.getTime();
 
         const style = {
-          flexGrow: isExpanded ? 70 : 1, // Increased expand factor
+          flexGrow: isExpanded ? 70 : 1,
           flexShrink: 1,
           flexBasis: '10rem',
         }
@@ -324,9 +324,7 @@ export default function ExplorePageContent() {
             </div>
         </DashboardHeader>
       
-      <motion.div 
-        className="flex-grow w-full overflow-hidden p-4"
-        >
+      <motion.div className="flex-grow w-full overflow-hidden p-4">
         <AnimatePresence>
             <motion.div
               key={currentDate.toISOString()}

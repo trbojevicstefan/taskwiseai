@@ -61,8 +61,8 @@ const TaskItem: React.FC<TaskItemProps> = ({ task, level = 0, selectedIds, onTog
         </button>
         <div className="flex-1 min-w-0">
           <span className={cn(
-              "font-medium leading-none cursor-pointer",
-              level === 0 ? "text-sm font-bold text-foreground/90" : "text-xs text-muted-foreground",
+              "leading-none cursor-pointer",
+              level === 0 ? "text-sm font-bold text-foreground/90" : "text-xs font-medium text-muted-foreground",
               isSelected && "text-foreground"
           )}>
             {task.title}
@@ -77,10 +77,10 @@ const TaskItem: React.FC<TaskItemProps> = ({ task, level = 0, selectedIds, onTog
                 transition={{ duration: 0.2 }}
                 className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center bg-background/80 backdrop-blur-sm rounded-full border px-1 py-0.5"
             >
-                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => onViewDetails(task)}><Edit3 size={14}/></Button>
-                <Button variant="ghost" size="icon" className="h-6 w-6"><Share2 size={14}/></Button>
-                <Button variant="ghost" size="icon" className="h-6 w-6"><UserPlus size={14}/></Button>
-                <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive"><Trash2 size={14}/></Button>
+                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => onViewDetails(task)} title="Edit Details"><Edit3 size={14}/></Button>
+                <Button variant="ghost" size="icon" className="h-6 w-6" title="Share"><Share2 size={14}/></Button>
+                <Button variant="ghost" size="icon" className="h-6 w-6" title="Assign"><UserPlus size={14}/></Button>
+                <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:text-destructive" title="Delete"><Trash2 size={14}/></Button>
             </motion.div>
           )}
         </AnimatePresence>

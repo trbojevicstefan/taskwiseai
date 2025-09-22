@@ -54,10 +54,11 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
       style={style}
       onHoverStart={() => onHover(day.date)}
       onHoverEnd={() => onHover(null)}
-      transition={{ type: "spring", stiffness: 400, damping: 30 }}
+      transition={{ type: "spring", stiffness: 400, damping: 40 }}
       className={cn(
         "h-full flex flex-col rounded-xl transition-all duration-300 group relative border z-10",
         isTodayDay ? "border-primary/60 shadow-lg" : "border-border/50 shadow-md",
+        isExpanded && "scale-105 shadow-2xl z-20",
         day.isEmpty && "bg-muted/10 opacity-70",
         !day.isEmpty && "bg-card/50"
       )}
