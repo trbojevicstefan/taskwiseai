@@ -82,13 +82,22 @@ const DayColumn: React.FC<DayColumnProps> = ({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -20, transition: { duration: 0.2 } }}
                 transition={{ duration: 0.3 }}
-                className="absolute top-12 bottom-4 w-full px-2"
+                className="absolute top-0 bottom-4 w-full px-2 flex flex-col"
             >
-                <div className="text-center mb-4">
-                    <p className="text-lg font-semibold">{day.sessionCount} Session{day.sessionCount !== 1 && 's'}</p>
-                    <p className="text-sm font-bold">{format(day.date, 'MMMM d')}</p>
+                <div className="flex-shrink-0 pt-4 pb-2 text-center text-xs font-semibold text-muted-foreground flex items-center justify-center gap-2">
+                    <span>{format(day.date, 'E')}</span>
+                    <div className="flex items-center gap-1">
+                        {Array.from({ length: dotsToShow }).map((_, i) => (
+                            <div key={i} className={cn("w-1 h-1 rounded-full", heatColor)} />
+                        ))}
+                    </div>
+                    <span>
+                        {day.sessionCount} Session{day.sessionCount !== 1 && 's'}
+                    </span>
+                    <span>-</span>
+                    <span>{format(day.date, 'MMMM d')}</span>
                 </div>
-                <ScrollArea className="h-full">
+                <ScrollArea className="flex-grow min-h-0">
                     <div className="p-1 space-y-4">
                         {day.sessions.map(session => (
                             <SessionCard
