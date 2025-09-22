@@ -1,4 +1,3 @@
-
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
@@ -234,7 +233,7 @@ export default function MeetingsPageContent() {
 
   return (
     <div className="flex flex-col h-full">
-      <DashboardHeader pageIcon={Users} pageTitle={<h1 className="text-2xl font-bold font-headline">Meetings</h1>}>
+      <DashboardHeader pageIcon={null} pageTitle={<h1 className="text-2xl font-bold font-headline">Meetings</h1>}>
          <HeaderActions />
       </DashboardHeader>
       <div className="flex-grow p-4 sm:p-6 lg:p-8 overflow-auto">

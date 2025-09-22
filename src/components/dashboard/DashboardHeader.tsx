@@ -3,9 +3,11 @@
 
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import HeaderNav from "./HeaderNav";
+import { cn } from "@/lib/utils";
+
 
 interface DashboardHeaderProps {
-  pageIcon: React.ElementType;
+  pageIcon?: React.ElementType | null; // Changed to be optional or null
   pageTitle: React.ReactNode;
   children?: React.ReactNode;
 }
@@ -17,8 +19,8 @@ export default function DashboardHeader({ pageIcon: Icon, pageTitle, children }:
         <div className="flex items-center gap-2 flex-grow min-w-0">
           <SidebarTrigger />
           <div className="flex-grow min-w-0 flex items-center gap-2">
-             <Icon className="mr-0 h-6 w-6 text-primary flex-shrink-0 hidden sm:block" />
-             <div className="flex-grow min-w-0">{pageTitle}</div>
+             {Icon && <Icon className="mr-0 h-6 w-6 text-primary flex-shrink-0 hidden sm:block" />}
+             <div className={cn("flex-grow min-w-0", !Icon && "ml-2")}>{pageTitle}</div>
           </div>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0 self-center">
