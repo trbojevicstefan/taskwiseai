@@ -116,17 +116,6 @@ const MindMapNode: React.FC<MindMapNodeProps> = ({
                 )}
                 {isCurrentlyBeingProcessed && task.id === taskForSubtaskGenerationId ? "Processing..." : "Break down"}
             </Button>
-             <Button 
-                variant="ghost" 
-                size="xs" 
-                className="text-xs text-muted-foreground hover:text-primary" 
-                onClick={() => onSimplifyTask(task)}
-                disabled={isProcessingSubtasksGlobal || isCurrentlyBeingProcessed}
-                title="Simplify with AI"
-            >
-                <SimplifyIcon size={12} className="mr-1"/>
-                Simplify
-            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-foreground" disabled={isProcessingSubtasksGlobal && !isCurrentlyBeingProcessed}>
@@ -137,6 +126,10 @@ const MindMapNode: React.FC<MindMapNodeProps> = ({
                  <DropdownMenuItem onClick={() => onViewDetails(task)} disabled={isProcessingSubtasksGlobal}>
                     <Edit3 className="mr-2 h-3 w-3" />
                     View/Edit Details
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onSimplifyTask(task)} disabled={isProcessingSubtasksGlobal || isCurrentlyBeingProcessed}>
+                  <SimplifyIcon className="mr-2 h-4 w-4" />
+                  Simplify with AI
                 </DropdownMenuItem>
                 <DropdownMenuSeparator/>
                 <DropdownMenuItem onClick={() => onDeleteTask(task)} disabled={isProcessingSubtasksGlobal} className="text-destructive focus:text-destructive">
