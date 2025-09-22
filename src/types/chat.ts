@@ -44,12 +44,14 @@ export interface ChatSession extends BaseSession {
   messages: Message[]; 
   suggestedTasks: ExtractedTaskSchema[];
   people?: PersonSchema[]; // Added to store discovered people
+  sourceMeetingId?: string | null; // New: Link back to a meeting
 }
 
 export interface PlanningSession extends BaseSession {
   inputText: string;
   extractedTasks: ExtractedTaskSchema[]; 
   projectId?: string;
+  sourceMeetingId?: string | null; // New: Link back to a meeting
 }
 
 export interface ExploreSession extends BaseSession {

@@ -30,6 +30,7 @@ import type { ExploreSession } from "@/types/chat";
 import type { ExtractedTaskSchema } from "@/types/chat";
 import type { Folder } from '@/types/folder';
 import type { Person, PersonWithTaskCount } from '@/types/person';
+import type { Meeting } from '@/types/meeting'; // New: Import Meeting type
 import { v4 as uuidv4 } from 'uuid';
 
 
@@ -301,6 +302,31 @@ export const updateExploreSessionInFirestore = (userId: string, sessionId: strin
 
 export const deleteExploreSessionFromFirestore = (userId: string, sessionId: string): Promise<void> =>
   deleteDocument(exploreSessionCollectionPath(userId), sessionId);
+
+// --- Meetings --- (New Section)
+const meetingCollectionPath = (userId: string) => `users/${userId}/meetings`;
+
+export const addMeetingToFirestore = async (userId: string, meetingData: Omit<Meeting, 'id' | 'userId' | 'createdAt' | 'lastActivityAt'>): Promise<string> => {
+  const { db } = getFirebaseServices();
+  if (!db) throw new Error("Firestore not initialized.");
+  const dataWithTimestamps = {
+    ...meetingData,
+    userId,
+    createdAt: serverTimestamp(),
+    lastActivityAt: serverTimestamp(),
+  };
+  const docRef = await addDoc(collection(db, meetingCollectionPath(userId)), dataWithTimestamps);
+  return docRef.id;
+};
+
+export const onUserMeetingsSnapshot = (userId: string, callback: (meetings: Meeting[]) => void): (() => void) =>
+  onCollectionSnapshot<Meeting>(meetingCollectionPath(userId), callback, [orderBy("lastActivityAt", "desc")]);
+
+export const updateMeetingInFirestore = (userId: string, meetingId: string, data: Partial<Meeting>): Promise<void> =>
+  updateDocument(meetingCollectionPath(userId), meetingId, { ...data, lastActivityAt: serverTimestamp() });
+
+export const deleteMeetingFromFirestore = (userId: string, meetingId: string): Promise<void> =>
+  deleteDocument(meetingCollectionPath(userId), meetingId);
 
 
 // --- People ---
