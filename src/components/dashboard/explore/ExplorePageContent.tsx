@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useState, useMemo, useCallback } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { startOfWeek, endOfWeek, eachDayOfInterval, format, isSameDay, addWeeks, subWeeks, isToday } from 'date-fns';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -35,7 +35,7 @@ const EmptyDaysBlock: React.FC<{ days: DayData[], style: React.CSSProperties }> 
   const endDay = days[days.length - 1].date;
   const isSingleDay = days.length === 1;
 
-  const text = isSingleDay ? format(startDay, 'E') : `${format(startDay, 'E')} - ${format(endDay, 'E')}`;
+  const text = isSingleDay ? format(startDay, 'EEE') : `${format(startDay, 'EEE')} - ${format(endDay, 'EEE')}`;
 
   return (
     <motion.div
@@ -230,15 +230,15 @@ export default function ExplorePageContent() {
           emptyGroup.push(weekData[i]);
           i++;
         }
-        const style = { flexBasis: '5rem', flexShrink: 1, flexGrow: emptyGroup.length };
+        const style = { flexBasis: '2.25rem', flexGrow: 0, flexShrink: 0 }; // Approx 36px, does not grow.
         content.push(<EmptyDaysBlock key={`empty-${emptyGroup[0].date.toString()}`} days={emptyGroup} style={style} />);
       } else {
         const dayItem = weekData[i];
         const isExpanded = isMobile ? isSameDay(dayItem.date, currentDate) : expandedDay?.getTime() === dayItem.date?.getTime();
 
         const style = {
-          flexGrow: isExpanded ? 50 : 1,
-          flexShrink: 0,
+          flexGrow: isExpanded ? 70 : 1, // Increased expand factor
+          flexShrink: 1,
           flexBasis: '10rem',
         }
 
@@ -327,11 +327,17 @@ export default function ExplorePageContent() {
       <motion.div 
         className="flex-grow w-full overflow-hidden p-4"
         >
-        <div
-            className="flex h-full gap-2"
-        >
-            {renderWeekContent()}
-        </div>
+        <AnimatePresence>
+            <motion.div
+              key={currentDate.toISOString()}
+              className="flex h-full gap-2"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.5, ease: 'easeInOut' }}
+            >
+              {renderWeekContent()}
+            </motion.div>
+        </AnimatePresence>
       </motion.div>
        <SelectionToolbar
         selectedCount={selectedTaskIds.size}
