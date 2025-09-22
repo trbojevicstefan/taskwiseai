@@ -62,7 +62,7 @@ const TaskItem: React.FC<TaskItemProps> = ({ task, level = 0, selectedIds, onTog
         <div className="flex-1 min-w-0">
           <span className={cn(
               "font-medium leading-none cursor-pointer",
-              level === 0 ? "text-sm text-foreground/90" : "text-xs text-muted-foreground",
+              level === 0 ? "text-sm font-bold text-foreground/90" : "text-xs text-muted-foreground",
               isSelected && "text-foreground"
           )}>
             {task.title}

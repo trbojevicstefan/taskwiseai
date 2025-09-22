@@ -6,7 +6,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { format, isToday, isFuture, isSameDay } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
-import { Flame } from 'lucide-react';
+import { Flame, Lightbulb } from 'lucide-react';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import SessionCard from './SessionCard';
 
@@ -27,6 +27,7 @@ interface DayColumnProps {
   onViewDetails: (task: ExtractedTaskSchema, session: ChatSession) => void;
   onHover: (date: Date | null) => void;
   width: string;
+  isExpanded: boolean;
 }
 
 const getHeatLevel = (taskCount: number) => {
@@ -38,7 +39,7 @@ const getHeatLevel = (taskCount: number) => {
     return 5;
 };
 
-const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTask, onToggleSession, onToggleDay, onViewDetails, onHover, width }) => {
+const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTask, onToggleSession, onToggleDay, onViewDetails, onHover, width, isExpanded }) => {
   const isFutureDay = isFuture(day.date) && !isSameDay(day.date, new Date());
   const isTodayDay = isToday(day.date);
 
@@ -66,12 +67,17 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
            `heat-level-${heatLevel}-header`
         )}
       >
-        <div className="flex items-center gap-2 overflow-hidden">
+        <div className="flex items-center gap-3 overflow-hidden">
             <div className="flex flex-col items-center">
-              <h3 className={cn("font-semibold text-sm", isFutureDay && "text-muted-foreground")}>{format(day.date, 'E')}</h3>
-              <p className={cn("text-2xl font-bold", isFutureDay && "text-muted-foreground")}>{format(day.date, 'd')}</p>
+              <h3 className={cn("font-semibold text-sm", isFutureDay && "text-muted-foreground", isExpanded && "text-lg")}>{format(day.date, 'E')}</h3>
+              <p className={cn("text-2xl font-bold", isFutureDay && "text-muted-foreground", isExpanded && "text-4xl")}>{format(day.date, 'd')}</p>
             </div>
-            {day.totalTasks > 0 && <Badge variant="destructive" className={cn("transition-opacity border-none", `heat-level-${heatLevel}-badge`)}>{day.totalTasks} Tasks</Badge>}
+             {day.totalTasks > 0 && 
+                <div className="flex items-center gap-2">
+                    <Lightbulb className={cn("h-5 w-5", isExpanded ? 'text-amber-400' : 'text-muted-foreground')} />
+                    <span className={cn("font-bold", isExpanded ? 'text-lg text-foreground' : 'text-sm text-muted-foreground')}>{day.totalTasks}</span>
+                </div>
+            }
         </div>
          {day.totalTasks > 0 && (
             <button
@@ -96,6 +102,7 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
                   onToggleSession={onToggleSession}
                   onToggleTask={onToggleTask}
                   onViewDetails={onViewDetails}
+                  isExpanded={isExpanded}
               />
             ))}
             {day.isEmpty && (

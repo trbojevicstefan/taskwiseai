@@ -3,10 +3,10 @@
 
 import React, { useState, useMemo, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { startOfWeek, endOfWeek, eachDayOfInterval, format, isSameDay, addWeeks, subWeeks } from 'date-fns';
+import { startOfWeek, endOfWeek, eachDayOfInterval, format, isSameDay, addWeeks, subWeeks, isToday } from 'date-fns';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { Loader2, Calendar, ChevronLeft, ChevronRight, ToggleRight, ToggleLeft, ListFilter } from 'lucide-react';
+import { Loader2, Calendar, ChevronLeft, ChevronRight, ToggleRight, ToggleLeft, ListFilter, Lightbulb } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@/components/ui/dropdown-menu';
@@ -19,6 +19,8 @@ import { cn } from '@/lib/utils';
 import type { DayData } from './types';
 import { useToast } from "@/hooks/use-toast";
 import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog';
+import { useIsMobile } from '@/hooks/use-mobile';
+
 
 const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
   const ids = [task.id];
@@ -67,6 +69,8 @@ export default function ExplorePageContent() {
   const [isTaskDetailDialogVisible, setIsTaskDetailDialogVisible] = useState(false);
   const [taskForDetailView, setTaskForDetailView] = useState<ExtractedTaskSchema | null>(null);
   const { toast } = useToast();
+  const isMobile = useIsMobile();
+
 
   const weekData = useMemo(() => {
     if (!chatSessions) return [];
@@ -110,9 +114,24 @@ export default function ExplorePageContent() {
 
   }, [chatSessions, currentDate, showWeekends, contentFilter]);
 
+  const activeDays = useMemo(() => weekData.filter(d => !d.isEmpty), [weekData]);
+
   const handleWeekChange = (direction: 'next' | 'prev') => {
       setCurrentDate(prev => direction === 'next' ? addWeeks(prev, 1) : subWeeks(prev, 1));
   }
+
+  const handleSwipeToNextActiveDay = (direction: 'next' | 'prev') => {
+      const today = new Date();
+      const currentActiveDayIndex = activeDays.findIndex(d => isSameDay(d.date, isToday(currentDate) ? today : currentDate));
+      
+      if (direction === 'next') {
+          const nextDay = activeDays[currentActiveDayIndex + 1] || activeDays[0];
+          if (nextDay) setCurrentDate(nextDay.date);
+      } else {
+          const prevDay = activeDays[currentActiveDayIndex - 1] || activeDays[activeDays.length - 1];
+          if (prevDay) setCurrentDate(prevDay.date);
+      }
+  };
 
   const handleToggleTaskSelection = useCallback((taskId: string, isSelected: boolean) => {
     setSelectedTaskIds(prev => {
@@ -215,18 +234,22 @@ export default function ExplorePageContent() {
         content.push(<EmptyDaysBlock key={`empty-${emptyGroup[0].date.toString()}`} days={emptyGroup} width={width} />);
       } else {
         const dayItem = weekData[i];
-        const isExpanded = expandedDay?.getTime() === dayItem.date?.getTime();
-        
+        const isExpanded = isMobile ? isSameDay(dayItem.date, currentDate) : expandedDay?.getTime() === dayItem.date?.getTime();
+
         let width;
         if (activeDaysCount > 1) {
             if (isExpanded) {
-                width = '40%';
+                width = '60%'; // Greatly expand the hovered/active day
             } else {
-                width = `${(100 - 40) / (activeDaysCount - 1)}%`;
+                 const remainingPercentage = 100 - 60;
+                 const otherActiveDays = activeDaysCount -1;
+                 const compressedWidth = remainingPercentage / otherActiveDays;
+                 width = `${compressedWidth}%`
             }
         } else {
             width = '100%';
         }
+
 
         content.push(
           <DayColumn
@@ -239,6 +262,7 @@ export default function ExplorePageContent() {
             onViewDetails={handleViewDetails}
             onHover={setExpandedDay}
             width={width}
+            isExpanded={isExpanded}
           />
         );
         i++;
@@ -311,19 +335,21 @@ export default function ExplorePageContent() {
       
       <motion.div 
         className="flex-grow w-full overflow-hidden p-4"
-        drag="x"
+        drag={isMobile ? "x" : false}
         dragConstraints={{ left: 0, right: 0 }}
         dragElastic={0.1}
         onDragEnd={(event, info) => {
-        if (info.offset.x > 100) {
-            handleWeekChange('prev');
-        } else if (info.offset.x < -100) {
-            handleWeekChange('next');
+        if (isMobile) {
+            if (info.offset.x > 100) {
+                handleSwipeToNextActiveDay('prev');
+            } else if (info.offset.x < -100) {
+                handleSwipeToNextActiveDay('next');
+            }
         }
         }}
         >
         <div
-            className="flex h-full cursor-grab active:cursor-grabbing gap-2"
+            className="flex h-full gap-2"
         >
             {renderWeekContent()}
         </div>
