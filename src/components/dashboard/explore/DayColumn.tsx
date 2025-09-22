@@ -43,14 +43,18 @@ const DayColumn: React.FC<DayColumnProps> = ({
   
   const heatColor = getHeatColor(day.sessionCount);
   const dotsToShow = Math.min(day.sessionCount, MAX_DOTS);
+  const hasSessions = day.sessionCount > 0;
 
   return (
     <motion.div
         layout
-        onHoverStart={onHoverStart}
-        onHoverEnd={onHoverEnd}
-        onClick={onHoverStart} // For mobile tap
-        className="relative flex flex-col items-center justify-center border-r border-neutral-700 cursor-pointer overflow-hidden h-full"
+        onHoverStart={hasSessions ? onHoverStart : undefined}
+        onHoverEnd={hasSessions ? onHoverEnd : undefined}
+        onClick={hasSessions ? onHoverStart : undefined} // For mobile tap
+        className={cn(
+            "relative flex flex-col items-center justify-center border-r border-neutral-700 overflow-hidden h-full",
+            hasSessions ? "cursor-pointer" : "cursor-default"
+        )}
         animate={{
             flex: isActive ? 5 : day.sessionCount === 0 ? 0.5 : 1,
             boxShadow: isActive ? "0 0 30px rgba(255,140,0,0.6)" : "0 0 0px rgba(0,0,0,0)",
@@ -60,7 +64,7 @@ const DayColumn: React.FC<DayColumnProps> = ({
         <div className="absolute top-4 text-xs opacity-70">{format(day.date, 'E')}</div>
         
         <AnimatePresence>
-        {!isActive && day.sessionCount > 0 && (
+        {!isActive && hasSessions && (
             <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -84,17 +88,15 @@ const DayColumn: React.FC<DayColumnProps> = ({
                 transition={{ duration: 0.3 }}
                 className="absolute top-0 bottom-4 w-full px-2 flex flex-col"
             >
-                <div className="flex-shrink-0 pt-4 pb-2 text-center text-xs font-semibold text-muted-foreground flex items-center justify-center gap-2">
+                 <div className="flex-shrink-0 pt-4 pb-2 text-center text-xs font-semibold text-muted-foreground flex items-center justify-center gap-2">
                     <div className="flex items-center gap-1">
                         {Array.from({ length: dotsToShow }).map((_, i) => (
                             <div key={i} className={cn("w-1 h-1 rounded-full", heatColor)} />
                         ))}
                     </div>
                     <span>
-                        {day.sessionCount} Session{day.sessionCount !== 1 && 's'}
+                        {day.sessionCount} Session{day.sessionCount !== 1 && 's'} - {format(day.date, 'MMMM d')}
                     </span>
-                    <span>-</span>
-                    <span>{format(day.date, 'E, MMMM d')}</span>
                 </div>
                 <ScrollArea className="flex-grow min-h-0">
                     <div className="p-1 space-y-4">
