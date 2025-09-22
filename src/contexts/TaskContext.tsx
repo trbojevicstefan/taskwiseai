@@ -20,7 +20,7 @@ import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
 interface TaskContextType {
   tasks: Task[];
   projects: Project[];
-  addTask: (taskData: Omit<Task, 'id'| 'userId' | 'createdAt' | 'order'| 'parentId'| 'subtaskCount' >) => Promise<string | undefined>;
+  addTask: (taskData: Omit<Task, 'id'| 'userId' | 'createdAt' | 'order'| 'subtaskCount' | 'parentId' >) => Promise<string | undefined>;
   updateTask: (taskId: string, taskData: Partial<Omit<Task, 'id' | 'userId'>>) => Promise<void>;
   deleteTask: (taskId: string) => Promise<void>;
   addProject: (projectName: string) => Promise<string | undefined>;
@@ -101,7 +101,7 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
     }
     try {
       await updateTaskInFirestore(user.uid, taskId, taskData);
-      toast({ title: "Task Updated", description: "Changes have been saved." });
+      // Quiet update on success
     } catch (error) {
       console.error("Error updating task:", error);
       toast({ title: "Error", description: "Could not update task.", variant: "destructive" });

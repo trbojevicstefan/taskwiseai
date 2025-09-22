@@ -79,7 +79,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Logo } from '@/components/ui/logo';
-import { sanitizeTaskForFirestore, addPerson, onPeopleSnapshot, type Person } from '@/lib/firebase/firestore';
+import { sanitizeTaskForFirestore, addPerson, onPeopleSnapshot, type Person, addProject as addProjectToFirestore } from '@/lib/firebase/firestore';
 import { shareTasksNative, formatTasksToText } from '@/lib/exportUtils';
 import type { StyleOption } from '@/types/paste-options';
 import AssignPersonDialog from '../planning/AssignPersonDialog';
@@ -88,6 +88,7 @@ import DashboardHeader from '../DashboardHeader';
 import { DragSelectSlider } from './DragSelectSlider';
 import { RadialMenu } from './RadialMenu';
 import TaskDisplayItem from './TaskDisplayItem';
+import ProjectSelectionDialog, { type Project } from './ProjectSelectionDialog';
 
 
 const findTaskById = (tasks: ExtractedTaskSchema[], taskId: string): ExtractedTaskSchema | null => {
@@ -242,7 +243,7 @@ export default function ChatPageContent() {
   } = useChatHistory();
   const { folders } = useFolders();
   const { showCopyHint, setShowCopyHint, generationStyle, setGenerationStyle } = useUIState();
-  const { projects, addProject, addHierarchicalTasksToBoard } = useTasks();
+  const { projects, isLoadingProjects, addProject, addHierarchicalTasksToBoard } = useTasks();
 
   const [inputValue, setInputValue] = useState('');
   const [pastedContent, setPastedContent] = useState('');
@@ -282,6 +283,9 @@ export default function ChatPageContent() {
   const [radialMenuState, setRadialMenuState] = useState<{ open: boolean; x: number; y: number }>({ open: false, x: 0, y: 0 });
   const [isSelectionDragging, setIsSelectionDragging] = useState(false);
   const [taskToDelete, setTaskToDelete] = useState<string | null>(null);
+  
+  const [isProjectDialogVisible, setIsProjectDialogVisible] = useState(false);
+  const [tasksForProject, setTasksForProject] = useState<ExtractedTaskSchema[]>([]);
 
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -1156,6 +1160,63 @@ export default function ChatPageContent() {
     setIsSetDueDateDialogOpen(false);
     setRadialMenuState({ open: false, x: 0, y: 0 });
   };
+  
+  const handleOpenProjectDialog = () => {
+    const selected = getSelectedTasks();
+    if (selected.length === 0) {
+      toast({ title: "No tasks selected", description: "Please select tasks to add to a project.", variant: "destructive" });
+      return;
+    }
+    setTasksForProject(selected);
+    setIsProjectDialogVisible(true);
+  };
+  
+  const handleConfirmProjectSelection = async (project: Project) => {
+    if (!user) return;
+    const addedTaskIds = await addHierarchicalTasksToBoard(tasksForProject, project.id, {
+      sourceSessionId: activeSessionId,
+      sourceSessionName: currentSessionTitle,
+    });
+    
+    if (addedTaskIds && addedTaskIds.length > 0) {
+      const markTasksAsAdded = (nodes: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+        return nodes.map(node => {
+          let newNode = { ...node };
+          if (selectedTaskIds.has(node.id)) {
+            newNode.addedToProjectId = project.id;
+            newNode.addedToProjectName = project.name;
+          }
+          if (node.subtasks) {
+            newNode.subtasks = markTasksAsAdded(node.subtasks);
+          }
+          return newNode;
+        });
+      };
+      
+      const newExtractedTasks = markTasksAsAdded(suggestedTasksPanel);
+      setSuggestedTasksPanel(newExtractedTasks);
+      updateActiveSessionSuggestions(newExtractedTasks);
+      setSelectedTaskIds(new Set());
+      toast({ title: "Tasks Added", description: `Added ${tasksForProject.length} task(s) to project "${project.name}".`});
+    } else {
+      toast({ title: "Error", description: "Could not add tasks to project.", variant: "destructive" });
+    }
+    setIsProjectDialogVisible(false);
+    setTasksForProject([]);
+  };
+
+  const handleCreateNewProject = async (name: string): Promise<Project | undefined> => {
+    if (!user) return;
+    try {
+        const newProjectId = await addProject(name);
+        if (newProjectId) {
+            return { id: newProjectId, name: name, userId: user.uid, createdAt: new Date() };
+        }
+    } catch (e) {
+        console.error(e);
+    }
+    return undefined;
+  };
 
 
   const renderFolderMenuItems = (
@@ -1384,6 +1445,7 @@ export default function ChatPageContent() {
                     <div className="flex flex-col gap-3">
                         <Button onClick={handleOpenAssignDialog} className="w-full justify-start h-14 text-base bg-blue-600 hover:bg-blue-500 shadow-lg gem-button"><UserPlus size={20} className="mr-4"/> Assign to Person</Button>
                         <Button onClick={handleOpenDueDateDialog} className="w-full justify-start h-14 text-base bg-purple-600 hover:bg-purple-500 shadow-lg gem-button"><CalendarDays size={20} className="mr-4"/> Set Due Date</Button>
+                        <Button onClick={handleOpenProjectDialog} className="w-full justify-start h-14 text-base bg-green-600 hover:bg-green-500 shadow-lg gem-button"><Briefcase size={20} className="mr-4"/> Add to Project</Button>
                         <div className="grid grid-cols-2 gap-3 mt-1">
                             <Button onClick={handleCopySelected} variant="outline" className="w-full justify-center h-12 text-base"><Copy size={18} className="mr-2"/> Copy Text</Button>
                             <Button onClick={handleShareSelected} variant="outline" className="w-full justify-center h-12 text-base"><Share2 size={18} className="mr-2"/> Share via...</Button>
@@ -1394,6 +1456,9 @@ export default function ChatPageContent() {
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-medium text-muted-foreground">{selectedTaskIds.size} task{selectedTaskIds.size > 1 && 's'} selected</p>
                   <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="xs" onClick={handleOpenProjectDialog}>
+                      <Briefcase size={14} className="mr-1.5" /> Add to Project
+                    </Button>
                     <Button variant="ghost" size="xs" onClick={handleOpenAssignDialog}>
                       <UserPlus size={14} className="mr-1.5" /> Assign
                     </Button>
@@ -1662,6 +1727,16 @@ export default function ChatPageContent() {
               </AlertDialogFooter>
           </AlertDialogContent>
       </AlertDialog>
+      <ProjectSelectionDialog
+          isOpen={isProjectDialogVisible}
+          onClose={() => setIsProjectDialogVisible(false)}
+          onSelectProject={handleConfirmProjectSelection}
+          projects={projects}
+          task={tasksForProject.length > 0 ? tasksForProject : null}
+          onProjectCreated={handleCreateNewProject}
+          selectedTaskIds={selectedTaskIds}
+          isLoadingProjects={isLoadingProjects}
+        />
     </>
   );
 }

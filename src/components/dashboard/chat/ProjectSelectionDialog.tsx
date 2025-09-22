@@ -29,7 +29,7 @@ export interface Project {
 interface ProjectSelectionDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelectProject: (project: Project, tasks: DisplayTask | DisplayTask[]) => void;
+  onSelectProject: (project: Project) => void;
   projects: Project[];
   task: DisplayTask | DisplayTask[] | null; // Represents the task(s) to be added
   onProjectCreated?: (newProjectName: string) => Promise<Project | undefined>; // Changed to return Promise<Project>
@@ -66,19 +66,16 @@ export default function ProjectSelectionDialog({
             setSelectedProjectId(projects[0].id);
         }
     }
-  }, [isOpen, projects, showNewProjectForm]); // Removed selectedProjectId from deps to avoid loop
+  }, [isOpen, projects, showNewProjectForm, selectedProjectId]); // Added selectedProjectId to re-evaluate if it gets cleared
 
 
   const handleConfirm = () => {
-    if (selectedProjectId && task) {
+    if (selectedProjectId) {
       const selectedProject = projects.find(p => p.id === selectedProjectId);
       if (selectedProject) {
-        onSelectProject(selectedProject, task);
+        onSelectProject(selectedProject);
       }
     }
-    // Don't close here, let the parent component close after onSelectProject finishes.
-    // This allows parent to do async operations before closing.
-    // onClose(); 
     setShowNewProjectForm(false);
     setNewProjectName("");
   };
@@ -100,14 +97,12 @@ export default function ProjectSelectionDialog({
   };
   
   const countSelectedTasks = () => {
-    if (!task) return 0;
-    // If selectedTaskIds is provided and has items, it's the source of truth for count
+    if (!task && (!selectedTaskIds || selectedTaskIds.size === 0)) return 0;
+    
     if (selectedTaskIds && selectedTaskIds.size > 0) {
       return selectedTaskIds.size;
     }
-    // Fallback: if task is an array, count items recursively (less accurate if only root selected)
-    // For "Add to Project" from a single task card click, this can be 1 + subtasks.
-    // For AI suggestions panel, selectedTaskIds should be used.
+    
     if (Array.isArray(task)) {
         let count = 0;
         const countRecursively = (tasks: DisplayTask[]) => {
@@ -119,22 +114,25 @@ export default function ProjectSelectionDialog({
         countRecursively(task);
         return count;
     }
-    // Single task object (e.g. clicked from message)
-    let singleTaskCount = 1;
-    const countDescendants = (t: DisplayTask) => {
-        if (t.subtasks) {
-            t.subtasks.forEach(st => {
-                singleTaskCount++;
-                countDescendants(st);
-            });
-        }
-    };
-    countDescendants(task);
-    return singleTaskCount;
+    
+    if (task) {
+      let singleTaskCount = 1;
+      const countDescendants = (t: DisplayTask) => {
+          if (t.subtasks) {
+              t.subtasks.forEach(st => {
+                  singleTaskCount++;
+                  countDescendants(st);
+              });
+          }
+      };
+      countDescendants(task);
+      return singleTaskCount;
+    }
+    return 0;
   };
 
   const numTasks = countSelectedTasks();
-  const taskTitleOrCount = numTasks === 1 && !Array.isArray(task) ? `"${task.title}"` : numTasks > 0 ? `${numTasks} tasks/concepts` : "the task(s)";
+  const taskTitleOrCount = numTasks === 1 && task && !Array.isArray(task) ? `"${task.title}"` : numTasks > 0 ? `${numTasks} tasks/concepts` : "the task(s)";
 
 
   return (
@@ -208,7 +206,7 @@ export default function ProjectSelectionDialog({
           }}>
             Cancel
           </Button>
-          <Button onClick={handleConfirm} disabled={!selectedProjectId || !task || numTasks === 0 || isLoadingProjects || isCreatingProject || showNewProjectForm}>
+          <Button onClick={handleConfirm} disabled={!selectedProjectId || numTasks === 0 || isLoadingProjects || isCreatingProject || showNewProjectForm}>
             Add to Project
           </Button>
         </DialogFooter>

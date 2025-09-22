@@ -23,7 +23,7 @@ import type { NestedTask } from '@/types/task-board';
 
 export default function TaskBoardPageContent() {
   const { user } = useAuth();
-  const { tasks: allTasks, updateTask, isLoadingTasks, projects, isLoadingProjects } = useTasks();
+  const { tasks: allTasks, updateTask, isLoadingTasks, projects, isLoadingProjects } from useTasks();
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
 
   // Set the first project as active by default
@@ -49,7 +49,12 @@ export default function TaskBoardPageContent() {
     tasksForProject.forEach(task => {
         const nestedTask = taskMap.get(task.id)!;
         if (task.parentId && taskMap.has(task.parentId)) {
-            taskMap.get(task.parentId)!.children.push(nestedTask);
+            const parent = taskMap.get(task.parentId)!;
+            // Ensure children property exists
+            if (!parent.children) {
+                parent.children = [];
+            }
+            parent.children.push(nestedTask);
         } else {
             rootTasks.push(nestedTask);
         }
@@ -57,7 +62,9 @@ export default function TaskBoardPageContent() {
 
     // Sort children by order
     taskMap.forEach(task => {
-        task.children.sort((a, b) => (a.order || 0) - (b.order || 0));
+        if (task.children) {
+            task.children.sort((a, b) => (a.order || 0) - (b.order || 0));
+        }
     });
 
     // Sort root tasks by order
