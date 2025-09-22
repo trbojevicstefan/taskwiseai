@@ -2,6 +2,7 @@
 "use client";
 
 import React from 'react';
+import Link from 'next/link';
 import { Video, Loader2, Info } from 'lucide-react';
 import DashboardHeader from '../DashboardHeader';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
@@ -46,24 +47,26 @@ export default function MeetingsPageContent() {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
         {meetings.map(meeting => (
-          <Card key={meeting.id} className="hover:border-primary hover:shadow-lg transition-all cursor-pointer flex flex-col">
-            <CardHeader>
-              <CardTitle className="truncate">{meeting.title}</CardTitle>
-              <CardDescription>
-                {meeting.lastActivityAt?.toDate ? 
-                  formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true }) : 
-                  'Just now'
-                }
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex-grow">
-              <p className="text-sm text-muted-foreground line-clamp-3">{meeting.summary}</p>
-            </CardContent>
-            <CardFooter className="flex justify-between items-center text-xs text-muted-foreground">
-                <span>{meeting.attendees.length} Attendee{meeting.attendees.length !== 1 && 's'}</span>
-                <Badge variant="secondary">{meeting.extractedTasks.length} Action Item{meeting.extractedTasks.length !== 1 && 's'}</Badge>
-            </CardFooter>
-          </Card>
+          <Link href={`/meetings/${meeting.id}`} key={meeting.id} passHref>
+            <Card className="hover:border-primary h-full hover:shadow-lg transition-all cursor-pointer flex flex-col">
+              <CardHeader>
+                <CardTitle className="truncate">{meeting.title}</CardTitle>
+                <CardDescription>
+                  {meeting.lastActivityAt?.toDate ? 
+                    formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true }) : 
+                    'Just now'
+                  }
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="flex-grow">
+                <p className="text-sm text-muted-foreground line-clamp-3">{meeting.summary}</p>
+              </CardContent>
+              <CardFooter className="flex justify-between items-center text-xs text-muted-foreground">
+                  <span>{meeting.attendees.length} Attendee{meeting.attendees.length !== 1 && 's'}</span>
+                  <Badge variant="secondary">{meeting.extractedTasks.length} Action Item{meeting.extractedTasks.length !== 1 && 's'}</Badge>
+              </CardFooter>
+            </Card>
+          </Link>
         ))}
       </div>
     );

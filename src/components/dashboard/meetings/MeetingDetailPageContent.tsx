@@ -1,0 +1,121 @@
+// src/components/dashboard/meetings/MeetingDetailPageContent.tsx
+"use client";
+
+import React, { useEffect, useState } from 'react';
+import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
+import { Loader2, Video, Users, ListChecks, FileText } from 'lucide-react';
+import DashboardHeader from '../DashboardHeader';
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { ScrollArea } from '@/components/ui/scroll-area';
+
+const getInitials = (name: string) => name ? name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) : 'U';
+
+export default function MeetingDetailPageContent({ meetingId }: { meetingId: string }) {
+  const { meetings, isLoadingMeetingHistory } = useMeetingHistory();
+  const [meeting, setMeeting] = useState(meetings.find(m => m.id === meetingId));
+
+  useEffect(() => {
+    if (!isLoadingMeetingHistory) {
+      setMeeting(meetings.find(m => m.id === meetingId));
+    }
+  }, [meetingId, meetings, isLoadingMeetingHistory]);
+
+  if (isLoadingMeetingHistory) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!meeting) {
+    return (
+      <div className="flex flex-col h-full">
+        <DashboardHeader pageIcon={Video} pageTitle="Meeting Not Found" />
+        <div className="flex-grow flex items-center justify-center">
+          <p className="text-muted-foreground">Could not find the specified meeting.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      <DashboardHeader
+        pageIcon={Video}
+        pageTitle={<h1 className="text-2xl font-bold font-headline truncate" title={meeting.title}>{meeting.title}</h1>}
+      />
+      <ScrollArea className="flex-grow">
+        <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 space-y-6">
+              {/* Summary and Action Items */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>AI Summary</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-base text-foreground/90 whitespace-pre-wrap">{meeting.summary}</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Action Items ({meeting.extractedTasks.length})</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {meeting.extractedTasks.map(task => (
+                    <div key={task.id} className="p-3 rounded-lg border bg-background">
+                      <p className="font-semibold">{task.title}</p>
+                      {task.description && <p className="text-sm text-muted-foreground mt-1">{task.description}</p>}
+                      <div className="flex items-center justify-between mt-2 text-xs text-muted-foreground">
+                        <Badge variant={task.priority === 'high' ? 'destructive' : 'secondary'} className="capitalize">{task.priority}</Badge>
+                        {task.assigneeName && <span>Assigned to: {task.assigneeName}</span>}
+                      </div>
+                    </div>
+                  ))}
+                  {meeting.extractedTasks.length === 0 && <p className="text-sm text-muted-foreground">No action items were extracted from this meeting.</p>}
+                </CardContent>
+              </Card>
+            </div>
+            <div className="space-y-6">
+              {/* Attendees */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Attendees ({meeting.attendees.length})</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {meeting.attendees.map((attendee, index) => (
+                    <div key={index} className="flex items-center gap-3">
+                      <Avatar>
+                        <AvatarImage src={`https://api.dicebear.com/8.x/initials/svg?seed=${attendee.name}`} />
+                        <AvatarFallback>{getInitials(attendee.name)}</AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <p className="font-semibold">{attendee.name}</p>
+                        {attendee.title && <p className="text-xs text-muted-foreground">{attendee.title}</p>}
+                      </div>
+                    </div>
+                  ))}
+                   {meeting.attendees.length === 0 && <p className="text-sm text-muted-foreground">No attendees identified.</p>}
+                </CardContent>
+              </Card>
+              {/* Full Transcript */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Full Transcript</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ScrollArea className="h-96 rounded-md border p-4 bg-background">
+                     <p className="text-sm text-foreground/80 whitespace-pre-wrap">{meeting.originalTranscript}</p>
+                  </ScrollArea>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </div>
+      </ScrollArea>
+    </div>
+  );
+}
