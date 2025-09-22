@@ -1,5 +1,5 @@
 /**
- * @fileOverview A general-purpose webhook to receive text data and create a new Plan.
+ * @fileOverview A general-purpose webhook to receive text data and create a new Meeting record.
  * This is an HTTP-triggered Cloud Function, updated to V2.
  */
 
@@ -52,23 +52,28 @@ export const generalWebhook = onRequest({ cors: true }, async (req, res) => {
     const userId = user.id;
     logger.info(`Request authenticated for user ID: ${userId}`);
 
-    const title = req.body.title || `New Plan from Webhook - ${new Date().toLocaleDateString()}`;
+    const title = req.body.title || `New Meeting from Webhook - ${new Date().toLocaleDateString()}`;
 
-    const newPlanData = {
+    // Create a Meeting record instead of a PlanningSession
+    const newMeetingData = {
       userId: userId,
       title: title,
-      inputText: text,
+      originalTranscript: text,
+      summary: "Processing...", // Placeholder for AI processing
+      attendees: [], // Initially empty
       extractedTasks: [], // Initially empty
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
       lastActivityAt: admin.firestore.FieldValue.serverTimestamp(),
       folderId: null,
+      chatSessionId: null,
+      planningSessionId: null,
     };
 
-    const planningSessionsRef = db.collection(`users/${userId}/planningSessions`);
-    const newPlanRef = await planningSessionsRef.add(newPlanData);
+    const meetingsRef = db.collection(`users/${userId}/meetings`);
+    const newMeetingRef = await meetingsRef.add(newMeetingData);
 
-    logger.info(`Successfully created new plan with ID: ${newPlanRef.id} for user ${userId}`);
-    res.status(200).json({ success: true, message: "Plan created successfully.", planId: newPlanRef.id });
+    logger.info(`Successfully created new meeting with ID: ${newMeetingRef.id} for user ${userId}`);
+    res.status(200).json({ success: true, message: "Meeting record created successfully.", meetingId: newMeetingRef.id });
 
   } catch (error) {
     logger.error("Error processing webhook:", error);
