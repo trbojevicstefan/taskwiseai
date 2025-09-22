@@ -26,8 +26,8 @@ interface DayColumnProps {
   onToggleDay: (day: DayData, isSelected: boolean) => void;
   onViewDetails: (task: ExtractedTaskSchema, session: ChatSession) => void;
   onHover: (date: Date | null) => void;
-  width: string;
   isExpanded: boolean;
+  style: React.CSSProperties;
 }
 
 const getHeatLevel = (taskCount: number) => {
@@ -39,7 +39,7 @@ const getHeatLevel = (taskCount: number) => {
     return 5;
 };
 
-const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTask, onToggleSession, onToggleDay, onViewDetails, onHover, width, isExpanded }) => {
+const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTask, onToggleSession, onToggleDay, onViewDetails, onHover, isExpanded, style }) => {
   const isFutureDay = isFuture(day.date) && !isSameDay(day.date, new Date());
   const isTodayDay = isToday(day.date);
 
@@ -51,9 +51,9 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
   return (
     <motion.div
       layout
+      style={style}
       onHoverStart={() => onHover(day.date)}
       onHoverEnd={() => onHover(null)}
-      animate={{ width }}
       transition={{ type: "spring", stiffness: 400, damping: 30 }}
       className={cn(
         "h-full flex flex-col rounded-xl transition-all duration-300 group relative border z-10",

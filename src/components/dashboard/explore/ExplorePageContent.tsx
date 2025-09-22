@@ -30,7 +30,7 @@ const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
   return ids;
 };
 
-const EmptyDaysBlock: React.FC<{ days: DayData[], width: string }> = ({ days, width }) => {
+const EmptyDaysBlock: React.FC<{ days: DayData[], style: React.CSSProperties }> = ({ days, style }) => {
   const startDay = days[0].date;
   const endDay = days[days.length - 1].date;
   const isSingleDay = days.length === 1;
@@ -40,7 +40,7 @@ const EmptyDaysBlock: React.FC<{ days: DayData[], width: string }> = ({ days, wi
   return (
     <motion.div
       layout
-      animate={{ width }}
+      style={style}
       transition={{ type: "spring", stiffness: 400, damping: 30 }}
       className="h-full flex flex-col rounded-lg bg-muted/20 border border-border/20 opacity-60"
     >
@@ -230,26 +230,17 @@ export default function ExplorePageContent() {
           emptyGroup.push(weekData[i]);
           i++;
         }
-        const width = `calc(${emptyGroup.length} * (100% / ${weekData.length}) - ${emptyGroup.length * 0.5}rem)`;
-        content.push(<EmptyDaysBlock key={`empty-${emptyGroup[0].date.toString()}`} days={emptyGroup} width={width} />);
+        const style = { flexBasis: '5rem', flexShrink: 1, flexGrow: emptyGroup.length };
+        content.push(<EmptyDaysBlock key={`empty-${emptyGroup[0].date.toString()}`} days={emptyGroup} style={style} />);
       } else {
         const dayItem = weekData[i];
         const isExpanded = isMobile ? isSameDay(dayItem.date, currentDate) : expandedDay?.getTime() === dayItem.date?.getTime();
 
-        let width;
-        if (activeDaysCount > 1) {
-            if (isExpanded) {
-                width = '60%'; // Greatly expand the hovered/active day
-            } else {
-                 const remainingPercentage = 100 - 60;
-                 const otherActiveDays = activeDaysCount -1;
-                 const compressedWidth = remainingPercentage / otherActiveDays;
-                 width = `${compressedWidth}%`
-            }
-        } else {
-            width = '100%';
+        const style = {
+          flexGrow: isExpanded ? 50 : 1,
+          flexShrink: 0,
+          flexBasis: '10rem',
         }
-
 
         content.push(
           <DayColumn
@@ -261,8 +252,8 @@ export default function ExplorePageContent() {
             onToggleDay={handleToggleDaySelection}
             onViewDetails={handleViewDetails}
             onHover={setExpandedDay}
-            width={width}
             isExpanded={isExpanded}
+            style={style}
           />
         );
         i++;
@@ -335,18 +326,6 @@ export default function ExplorePageContent() {
       
       <motion.div 
         className="flex-grow w-full overflow-hidden p-4"
-        drag={isMobile ? "x" : false}
-        dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={0.1}
-        onDragEnd={(event, info) => {
-        if (isMobile) {
-            if (info.offset.x > 100) {
-                handleSwipeToNextActiveDay('prev');
-            } else if (info.offset.x < -100) {
-                handleSwipeToNextActiveDay('next');
-            }
-        }
-        }}
         >
         <div
             className="flex h-full gap-2"
