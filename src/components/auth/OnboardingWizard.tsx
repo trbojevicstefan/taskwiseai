@@ -1,3 +1,4 @@
+
 // src/components/auth/OnboardingWizard.tsx
 "use client";
 
@@ -150,9 +151,12 @@ const OnboardingWizard = () => {
 
     const handleFinishOnboarding = async () => {
         setIsLoading(true);
+        // The completeOnboarding function now hides the wizard immediately
+        // and handles the backend update.
         await completeOnboarding();
         toast({ title: "Welcome to TaskWiseAI!", description: "Let's get started." });
-        router.push(destinationPage); // Navigate to the correct page after finishing
+        // The router push is now a secondary action. The primary action is closing the wizard.
+        router.push(destinationPage);
         setIsLoading(false);
     }
     

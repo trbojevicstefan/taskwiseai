@@ -52,11 +52,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<AppUser | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUserType | null>(null);
   const [loading, setLoading] = useState(true); // Start with loading true
+  const [showWizard, setShowWizard] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    // FonAuthStateChanged now safely handles uninitialized Firebase
     const unsubscribe = FonAuthStateChanged(async (fbUser) => {
       setFirebaseUser(fbUser);
       if (fbUser) {
@@ -69,34 +69,31 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               email: fbUser.email, 
               avatarUrl: fbUser.photoURL,
               workspace: { name: `${fbUser.displayName || fbUser.email?.split('@')[0]}'s Workspace` },
-              onboardingCompleted: false, // New user default
+              onboardingCompleted: false,
             });
             profile = await getUserProfile(fbUser.uid);
           } else if (profile.onboardingCompleted === undefined) {
-            // Backfill missing fields for existing users
             const updates: Partial<AppUser> = {};
             if (!profile.workspace) {
               updates.workspace = { name: `${profile.name}'s Workspace` };
             }
-            if (profile.onboardingCompleted === undefined) {
-              updates.onboardingCompleted = true; // Assume existing users are onboarded
-            }
+            updates.onboardingCompleted = true; // Assume existing users are onboarded
             await FupdateUserProfile(fbUser.uid, updates);
-            profile = { ...profile, ...updates }; // Update local profile object
+            profile = { ...profile, ...updates };
           }
-
+          
           setUser(profile as AppUser);
-          const isAuthPage = pathname === '/login' || pathname === '/signup';
-
+          
+          const isAuthPage = pathname === '/login' || pathname === '/signup' || pathname === '/';
           if (profile) {
-              if (profile.onboardingCompleted && isAuthPage) {
-                  router.push('/chat');
-              } else if (!profile.onboardingCompleted) {
-                  // This is the fix: redirect to the app to trigger onboarding
-                  router.push('/chat');
-              }
+            if (!profile.onboardingCompleted) {
+                setShowWizard(true);
+                // Don't redirect here, let the wizard control the flow.
+                // The main layout will render, and the wizard will overlay it.
+            } else if (isAuthPage) {
+                router.push('/chat');
+            }
           }
-
 
         } catch (error) {
           console.error("Error fetching/creating user profile in AuthContext:", error);
@@ -106,8 +103,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         }
       } else {
         setUser(null);
+        setShowWizard(false);
         const authPaths = ['/login', '/signup', '/'];
-        // If user is not logged in and not on a public path, redirect to login
         if (!authPaths.includes(pathname)) {
             router.push('/login');
         }
@@ -202,17 +199,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const completeOnboarding = async () => {
     if (!user) return;
     try {
-      await updateUserProfile({ onboardingCompleted: true });
-       setUser(prevUser => prevUser ? { ...prevUser, onboardingCompleted: true } : null);
+      // Update state immediately for a responsive feel
+      setUser(prevUser => prevUser ? { ...prevUser, onboardingCompleted: true } : null);
+      setShowWizard(false); 
+      // Then update the backend
+      await updateUserProfile({ onboardingCompleted: true }, true); // avoid global loader
     } catch (error) {
       console.error("Error completing onboarding:", error);
-      // Handle error appropriately, maybe show a toast
+      // Revert state on error
+      setUser(prevUser => prevUser ? { ...prevUser, onboardingCompleted: false } : null);
+      setShowWizard(true);
     }
   };
 
 
   return (
     <AuthContext.Provider value={{ user, firebaseUser, loading, login, signup, logout, loginWithGoogle, updateUserProfile, completeOnboarding }}>
+      {showWizard && <OnboardingWizard />}
       {children}
     </AuthContext.Provider>
   );
