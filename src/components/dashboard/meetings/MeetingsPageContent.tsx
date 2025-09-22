@@ -1,9 +1,9 @@
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Video, Loader2, Info, Users, ListChecks, Calendar, Trash2, MoreVertical, Search, CheckCircle } from 'lucide-react';
+import { Video, Loader2, Info, Users, ListChecks, Calendar, Trash2, MoreVertical, Search, CheckCircle, X, Check } from 'lucide-react';
 import DashboardHeader from '../DashboardHeader';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
@@ -17,21 +17,34 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { motion, AnimatePresence } from 'framer-motion';
+import { cn } from '@/lib/utils';
 
 export default function MeetingsPageContent() {
   const { meetings, isLoadingMeetingHistory, deleteMeeting } = useMeetingHistory();
   const [selectedMeetings, setSelectedMeetings] = useState<Set<string>>(new Set());
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [meetingToDelete, setMeetingToDelete] = useState<string | null>(null);
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
   const { toast } = useToast();
 
-  const handleSelectMeeting = (meetingId: string, isSelected: boolean) => {
+  useEffect(() => {
+    // If no meetings are selected, automatically exit selection mode
+    if (selectedMeetings.size === 0) {
+      setIsSelectionMode(false);
+    }
+  }, [selectedMeetings]);
+
+  const handleSelectMeeting = (meetingId: string) => {
+    // The first selection enables selection mode
+    if (!isSelectionMode) {
+      setIsSelectionMode(true);
+    }
     setSelectedMeetings(prev => {
       const newSet = new Set(prev);
-      if (isSelected) {
-        newSet.add(meetingId);
-      } else {
+      if (newSet.has(meetingId)) {
         newSet.delete(meetingId);
+      } else {
+        newSet.add(meetingId);
       }
       return newSet;
     });
@@ -108,49 +121,104 @@ export default function MeetingsPageContent() {
 
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {meetings.map(meeting => (
-          <Card key={meeting.id} className="hover:border-primary hover:shadow-lg transition-all flex flex-col group relative">
-             <div className="absolute top-3 left-3 z-10">
-                <Checkbox
-                    checked={selectedMeetings.has(meeting.id)}
-                    onCheckedChange={(checked) => handleSelectMeeting(meeting.id, !!checked)}
-                    className="h-5 w-5 bg-background"
+        {meetings.map(meeting => {
+          const isSelected = selectedMeetings.has(meeting.id);
+          return (
+            <div key={meeting.id} className={cn("relative group rounded-xl transition-all", isSelected && "ring-2 ring-primary ring-offset-2 ring-offset-background")}>
+                <div 
+                    className="absolute inset-0 bg-primary/10 rounded-xl transition-opacity opacity-0 group-hover:opacity-100"
+                    style={{ opacity: isSelected ? 1 : undefined }}
                 />
-             </div>
-             <div className="absolute top-2 right-2 z-10">
-                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <MoreVertical size={16} />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                        <DropdownMenuItem onClick={() => handleDeleteRequest(meeting.id)} className="text-destructive focus:text-destructive">
-                            <Trash2 className="mr-2 h-4 w-4" /> Delete
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                 </DropdownMenu>
-             </div>
-            <Link href={`/meetings/${meeting.id}`} passHref className="flex flex-col h-full">
-              <CardHeader className="pt-8">
-                <CardTitle className="truncate pr-8">{meeting.title}</CardTitle>
-                <CardDescription>
-                  {meeting.lastActivityAt?.toDate ? 
-                    formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true }) : 
-                    'Just now'
-                  }
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="flex-grow">
-                <p className="text-sm text-muted-foreground line-clamp-3">{meeting.summary}</p>
-              </CardContent>
-              <CardFooter className="flex justify-between items-center text-xs text-muted-foreground bg-muted/50 p-3 border-t">
-                  <div className="flex items-center gap-1.5"><Users size={14}/> <span>{meeting.attendees.length} Attendee{meeting.attendees.length !== 1 && 's'}</span></div>
-                  <Badge variant="secondary" className="flex items-center gap-1.5"><ListChecks size={12}/> {meeting.extractedTasks.length} Action{meeting.extractedTasks.length !== 1 && 's'}</Badge>
-              </CardFooter>
-            </Link>
-          </Card>
-        ))}
+
+                <Card 
+                    className={cn(
+                        "h-full flex flex-col transition-all w-full relative",
+                        isSelected ? "border-primary" : "hover:border-primary/50"
+                    )}
+                >
+                    <AnimatePresence>
+                        {(isSelectionMode || isSelected) && (
+                            <motion.div
+                                initial={{ opacity: 0, scale: 0.8 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                exit={{ opacity: 0, scale: 0.8 }}
+                                transition={{ duration: 0.2 }}
+                                className="absolute top-3 left-3 z-10"
+                            >
+                                <Checkbox
+                                    checked={isSelected}
+                                    onCheckedChange={() => handleSelectMeeting(meeting.id)}
+                                    className="h-5 w-5 bg-background border-primary"
+                                />
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+
+                    <div className="absolute top-2 right-2 z-10">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <MoreVertical size={16} />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent>
+                                <DropdownMenuItem onClick={() => handleDeleteRequest(meeting.id)} className="text-destructive focus:text-destructive">
+                                    <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+
+                    <Link href={`/meetings/${meeting.id}`} passHref className="flex flex-col h-full cursor-pointer">
+                        <CardHeader className="pt-4 pl-12 pr-4">
+                            <CardTitle className="truncate">{meeting.title}</CardTitle>
+                            <CardDescription>
+                                {meeting.lastActivityAt?.toDate ? 
+                                    formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true }) : 
+                                    'Just now'
+                                }
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="flex-grow">
+                            <p className="text-sm text-muted-foreground line-clamp-3">{meeting.summary}</p>
+                        </CardContent>
+                        <CardFooter className="flex justify-between items-center text-xs text-muted-foreground bg-muted/50 p-3 border-t">
+                            <div className="flex items-center gap-1.5"><Users size={14}/> <span>{meeting.attendees.length} Attendee{meeting.attendees.length !== 1 && 's'}</span></div>
+                            <Badge variant="secondary" className="flex items-center gap-1.5"><ListChecks size={12}/> {meeting.extractedTasks.length} Action{meeting.extractedTasks.length !== 1 && 's'}</Badge>
+                        </CardFooter>
+                    </Link>
+                </Card>
+            </div>
+          )
+        })}
+      </div>
+    );
+  };
+
+  const HeaderActions = () => {
+    if (isSelectionMode) {
+      return (
+        <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setSelectedMeetings(new Set())}>
+                <X className="mr-2 h-4 w-4"/> Clear ({selectedMeetings.size})
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleSelectAll}>
+                <Check className="mr-2 h-4 w-4"/>
+                {selectedMeetings.size === meetings.length ? 'Deselect All' : 'Select All'}
+            </Button>
+        </div>
+      );
+    }
+    return (
+      <div className="hidden md:flex items-center gap-2">
+        <div className="relative w-64">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input placeholder="Search meetings..." className="pl-9" />
+        </div>
+         <Button variant="outline"><Calendar className="mr-2 h-4 w-4"/> Filter by date</Button>
+         <Button variant="outline" onClick={() => setIsSelectionMode(true)} disabled={meetings.length === 0}>
+           <CheckCircle className="mr-2 h-4 w-4"/> Select
+         </Button>
       </div>
     );
   };
@@ -159,13 +227,7 @@ export default function MeetingsPageContent() {
   return (
     <div className="flex flex-col h-full">
       <DashboardHeader pageIcon={Users} pageTitle={<h1 className="text-2xl font-bold font-headline">Meetings</h1>}>
-         <div className="hidden md:flex items-center gap-2">
-            <div className="relative w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Search meetings..." className="pl-9" />
-            </div>
-             <Button variant="outline"><Calendar className="mr-2 h-4 w-4"/> Filter by date</Button>
-         </div>
+         <HeaderActions />
       </DashboardHeader>
       <div className="flex-grow p-4 sm:p-6 lg:p-8 overflow-auto">
         <Alert className="mb-6">
@@ -179,7 +241,7 @@ export default function MeetingsPageContent() {
         {renderContent()}
 
          <AnimatePresence>
-            {selectedMeetings.size > 0 && (
+            {isSelectionMode && selectedMeetings.size > 0 && (
                 <motion.div
                     initial={{ y: 100, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
@@ -196,7 +258,7 @@ export default function MeetingsPageContent() {
                             <Trash2 className="mr-2 h-4 w-4"/> Delete Selected
                         </Button>
                          <Button variant="ghost" size="icon" onClick={() => setSelectedMeetings(new Set())} className="rounded-full">
-                            <MoreVertical className="h-4 w-4" />
+                            <X className="h-4 w-4" />
                         </Button>
                     </div>
                 </motion.div>
