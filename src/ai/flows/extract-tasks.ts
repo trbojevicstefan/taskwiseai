@@ -1,4 +1,3 @@
-
 // src/ai/flows/extract-tasks.ts
 'use server';
 
@@ -6,7 +5,8 @@
  * @fileOverview This file defines a Genkit flow for automatically extracting tasks and subtasks from chat messages or breaking down existing tasks.
  * It focuses on creating macro tasks for projects or sub-tasks for a given context. It also provides a textual summary for the chat and can suggest a session title.
  *
- * - extractTasksFromChat - A function that extracts tasks from chat messages or breaks down an existing task.
+ * - extractTasksFromChat - The primary exported function that wraps the Genkit flow.
+ * - processChatForTasks - A pure function containing the business logic for processing AI output, designed for testability.
  * - ExtractTasksFromChatInput - The input type for the extractTasksFromChat function.
  * - ExtractTasksFromChatOutput - The output type for the extractTasksFromChat function.
  */
@@ -28,7 +28,7 @@ const BaseTaskSchema = z.object({
   assigneeName: z.string().optional().describe("The name of the person this task is assigned to. This MUST match a name from the 'people' array if the task is assigned.")
 });
 
-type TaskType = z.infer<typeof BaseTaskSchema> & {
+export type TaskType = z.infer<typeof BaseTaskSchema> & {
   subtasks?: TaskType[];
 };
 
@@ -36,7 +36,7 @@ const TaskSchema: z.ZodType<TaskType> = BaseTaskSchema.extend({
   subtasks: z.array(z.lazy(() => TaskSchema)).optional().describe('A list of sub-topics or sub-items related to this main topic. Only create sub-items if they represent distinct, meaningful steps.'),
 });
 
-const ExtractTasksFromChatInputSchema = z.object({
+export const ExtractTasksFromChatInputSchema = z.object({
   message: z.string().describe('The chat message to extract tasks from, or a topic to create a mind map for.'),
   isFirstMessage: z.boolean().optional().describe('Set to true if this is the first message of a new session, to trigger title generation.'),
   requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).optional().describe("The user's desired level of task breakdown detail. Defaults to 'medium' if not specified."),
@@ -47,7 +47,7 @@ const ExtractTasksFromChatInputSchema = z.object({
 export type ExtractTasksFromChatInput = z.infer<typeof ExtractTasksFromChatInputSchema>;
 
 
-const ExtractTasksFromChatOutputSchema = z.object({
+export const ExtractTasksFromChatOutputSchema = z.object({
   chatResponseText: z.string().describe('A concise textual response for the chat interface, summarizing the action taken.'),
   sessionTitle: z.string().optional().describe('A short, descriptive title for the chat session. This should only be generated if `isFirstMessage` was true.'),
   tasks: z.array(TaskSchema).describe('The final list of tasks. If existingTasks were provided, this should be the modified list. If no existing tasks were provided, this is the newly extracted list.'),
@@ -134,14 +134,12 @@ Current User's Message/Topic (Generate a new task list):
 `,
 });
 
-
 // Helper function to validate if a title is meaningful
 function isValidTitle(title: string | undefined): boolean {
   if (!title || title.trim() === "") {
     return false;
   }
   // Requires at least one letter, allowing numbers/punctuation around it.
-  // This is a basic check; the prompt is the primary defense.
   const hasLetterPattern = /[a-zA-Z]/;
   if (!hasLetterPattern.test(title.trim())) {
      return false;
@@ -159,22 +157,55 @@ function isValidTitle(title: string | undefined): boolean {
 // Recursive helper function to filter out tasks with invalid titles
 function filterTasksRecursive(tasks: TaskType[]): TaskType[] {
   return tasks.filter(task => {
-    // Add a check to ensure the task object itself is not null or undefined
     if (!task) {
       return false;
     }
     if (!isValidTitle(task.title)) {
       console.warn(`Filtering out task with invalid title: "${task.title}"`);
-      return false; // Discard task with invalid title
+      return false;
     }
     if (task.subtasks && task.subtasks.length > 0) {
       task.subtasks = filterTasksRecursive(task.subtasks);
     }
-    return true; // Keep task if title is valid
+    return true;
   });
 }
 
+/**
+ * A pure function to process the output from the AI prompt.
+ * This is separated for testability.
+ * @param aiOutput The direct output from the Genkit prompt.
+ * @returns The processed and filtered chat output.
+ */
+export async function processChatForTasks(aiOutput: ExtractTasksFromChatOutput | null | undefined): Promise<ExtractTasksFromChatOutput> {
+  let filteredTasks: TaskType[] = [];
+  if (aiOutput?.tasks && aiOutput.tasks.length > 0) {
+      filteredTasks = filterTasksRecursive(aiOutput.tasks);
+  }
 
+  return {
+      chatResponseText: aiOutput?.chatResponseText || "I processed your request, but couldn't generate a specific summary.",
+      sessionTitle: aiOutput?.sessionTitle,
+      tasks: filteredTasks,
+      people: aiOutput?.people || [],
+  };
+}
+
+// This is the main function that will be called by the application.
+// It wraps the Genkit flow and the processing logic.
+export async function extractTasksFromChat(input: ExtractTasksFromChatInput): Promise<ExtractTasksFromChatOutput> {
+  const promptInput = {
+    ...input,
+    existingTasksJSON: input.existingTasks ? JSON.stringify(input.existingTasks, null, 2) : undefined,
+  };
+
+  const { output } = await extractTasksPrompt(promptInput);
+
+  return processChatForTasks(output);
+}
+
+
+// The Genkit flow definition. It now simply calls our main testable function.
 const extractTasksFromChatFlow = ai.defineFlow(
   {
     name: 'extractTasksFromChatFlow',
@@ -183,25 +214,3 @@ const extractTasksFromChatFlow = ai.defineFlow(
   },
   async (input) => extractTasksFromChat(input)
 );
-
-export async function extractTasksFromChat(input: ExtractTasksFromChatInput): Promise<ExtractTasksFromChatOutput> {
-  // Pre-process the input to stringify the existingTasks array
-  const promptInput = {
-    ...input,
-    existingTasksJSON: input.existingTasks ? JSON.stringify(input.existingTasks, null, 2) : undefined,
-  };
-  
-  const {output} = await extractTasksPrompt(promptInput);
-  
-  let filteredTasks: TaskType[] = [];
-  if (output?.tasks && output.tasks.length > 0) {
-      filteredTasks = filterTasksRecursive(output.tasks);
-  }
-
-  return { 
-      chatResponseText: output?.chatResponseText || "I processed your request, but couldn't generate a specific summary.", 
-      sessionTitle: output?.sessionTitle,
-      tasks: filteredTasks,
-      people: output?.people || [],
-  };
-}
