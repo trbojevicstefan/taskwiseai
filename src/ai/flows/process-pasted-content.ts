@@ -83,6 +83,7 @@ export async function processPastedContent(input: ProcessPastedContentInput): Pr
         firestoreTaskId: null,
         researchBrief: null,
         aiAssistanceText: null,
+        assigneeName: null,
     }));
   };
   
@@ -199,7 +200,6 @@ const processPastedContentFlow = ai.defineFlow(
 
         // For all other styles, use the original prompt
         const styleInstructions = getStyleInstructions(input.style);
-
         const { output } = await processPastedContentPrompt({
             pastedText: input.pastedText,
             style: input.style,
