@@ -1,4 +1,3 @@
-
 // src/ai/flows/extract-tasks.ts
 'use server';
 
@@ -68,24 +67,7 @@ export const extractTasksPrompt = ai.definePrompt({
   input: {schema: PromptInputSchema},
   output: {schema: ExtractTasksFromChatOutputSchema},
   prompt: `
-{{#if existingTasks}}
-You are an AI assistant helping a user manage a list of tasks. The user wants to modify their current task list.
-Your goal is to understand their request and return the *complete, final list* of tasks.
-
-Current Task List:
-\`\`\`json
-{{{existingTasksJSON}}}
-\`\`\`
-
-User's Modification Request: "{{{message}}}"
-
-Instructions for Modifying Tasks:
-1.  **Analyze the Request**: Determine if the user wants to add, remove, update, or re-order tasks.
-2.  **Apply the Changes**: Modify the provided \`existingTasks\` JSON structure to reflect the user's request.
-3.  **Return the Full List**: The \`tasks\` field in your JSON output MUST contain the entire, updated list of tasks. Do not just return the changed tasks.
-4.  **Formulate a Chat Response**: Create a concise \`chatResponseText\` that confirms the action taken. (e.g., "Okay, I've removed that task for you.", "I've added the new sub-task under 'Project X'.", "Done. I've updated the task list as you requested.")
-
-{{else if contextTaskTitle}}
+{{#if contextTaskTitle}}
 You are an AI assistant helping to break down an existing task into smaller, actionable sub-tasks.
 Existing Task Title: {{{contextTaskTitle}}}
 {{#if contextDescription}}Existing Task Description: {{{contextDescription}}}{{/if}}
@@ -106,6 +88,23 @@ Instructions for Sub-task Generation:
 3.  For each sub-task, extract: \`title\`, \`description\` (optional), \`priority\` (optional, default 'medium'), \`dueAt\` (optional).
 4.  The output MUST be a list of these sub-tasks under the \`tasks\` field of the JSON output.
 5.  Formulate a concise \`chatResponseText\`. This text should confirm the breakdown and mention the number of sub-tasks created. Example: "Okay, I've broken down '{{contextTaskTitle}}' into [N] sub-tasks."
+
+{{else if existingTasks}}
+You are an AI assistant helping a user manage a list of tasks. The user wants to modify their current task list.
+Your goal is to understand their request and return the *complete, final list* of tasks.
+
+Current Task List:
+\`\`\`json
+{{{existingTasksJSON}}}
+\`\`\`
+
+User's Modification Request: "{{{message}}}"
+
+Instructions for Modifying Tasks:
+1.  **Analyze the Request**: Determine if the user wants to add, remove, update, or re-order tasks.
+2.  **Apply the Changes**: Modify the provided \`existingTasks\` JSON structure to reflect the user's request.
+3.  **Return the Full List**: The \`tasks\` field in your JSON output MUST contain the entire, updated list of tasks. Do not just return the changed tasks.
+4.  **Formulate a Chat Response**: Create a concise \`chatResponseText\` that confirms the action taken. (e.g., "Okay, I've removed that task for you.", "I've added the new sub-task under 'Project X'.", "Done. I've updated the task list as you requested.")
 
 {{else}}
 You are an expert project planner and concept visualizer AI. Your goal is to analyze a user's input and structure it as a hierarchical list of tasks. If the input appears to be a meeting transcript, you MUST identify the people and assign tasks to them.

@@ -1,4 +1,3 @@
-
 // src/components/dashboard/planning/PlanningPageContent.tsx
 "use client";
 
@@ -56,7 +55,7 @@ import {
   DropdownMenuPortal,
   DropdownMenuSubContent,
 } from "@/components/ui/dropdown-menu";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   Dialog,
   DialogContent,
@@ -734,8 +733,8 @@ export default function PlanningPageContent() {
         });
 
     } catch (error) {
-        console.error("Error simplifying task:", error);
-        toast({ title: "AI Error", description: "Could not simplify task.", variant: "destructive" });
+      console.error("Error simplifying task:", error);
+      toast({ title: "AI Error", description: "Could not simplify task.", variant: "destructive" });
     } finally {
         setIsProcessingSimplify(false);
         setTaskForSubtaskGenerationId(null);
@@ -1271,9 +1270,9 @@ export default function PlanningPageContent() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setTaskToSimplify(null)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmSimplifyTask} className="bg-primary hover:bg-primary/80" disabled={isProcessingSimplify}>
-                {isProcessingSimplify ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
-                Simplify with AI
+            <AlertDialogAction onClick={confirmSimplifyTask} disabled={isProcessingSimplify} className="bg-primary hover:bg-primary/80">
+              {isProcessingSimplify ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+              Proceed with Simplification
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1284,32 +1283,46 @@ export default function PlanningPageContent() {
         onClose={() => setIsSetDueDateDialogOpen(false)}
         onConfirm={handleConfirmSetDueDate}
       />
-      
-      <AssignPersonDialog
-        isOpen={isAssignPersonDialogOpen}
-        onClose={() => setIsAssignPersonDialogOpen(false)}
-        people={people}
-        isLoadingPeople={isLoadingPeople}
-        onAssign={handleConfirmAssignPerson}
-        onCreatePerson={handleCreatePerson}
-        task={taskToAssign}
-        selectedTaskIds={selectedTaskIds}
-      />
 
       <Dialog open={isFullTextViewerOpen} onOpenChange={setIsFullTextViewerOpen}>
-        <DialogContent className="max-w-3xl">
-          <DialogHeader><DialogTitle>{isEditingPastedContent ? "Edit" : "View"} Pasted Content</DialogTitle><DialogDescription>
-              {isEditingPastedContent ? "Make changes to the attached content." : "The complete original text used to generate this plan."}
-            </DialogDescription></DialogHeader>
-          <div className="py-4"><Textarea
-              value={isEditingPastedContent ? editedPastedContent : pastedContent}
-              onChange={(e) => isEditingPastedContent && setEditedPastedContent(e.target.value)}
-              readOnly={!isEditingPastedContent}
-              className="h-[60vh] max-h-[70vh] min-h-[300px]"
-            /></div>
-          {isEditingPastedContent && (<DialogFooter><Button variant="outline" onClick={() => setIsFullTextViewerOpen(false)}>Cancel</Button><Button onClick={handleSavePastedContent}>Save Content</Button></DialogFooter>)}
+        <DialogContent className="max-w-4xl">
+            <DialogHeader>
+                <DialogTitle>
+                    {isEditingPastedContent ? "Edit Attached Content" : "View Attached Content"}
+                </DialogTitle>
+                <DialogDescription>
+                    {isEditingPastedContent ? "Modify the pasted content below. This will update the attached content for your plan." : "Review the attached content for your plan."}
+                </DialogDescription>
+            </DialogHeader>
+            <Textarea
+                value={editedPastedContent}
+                onChange={(e) => setEditedPastedContent(e.target.value)}
+                rows={12}
+                className="resize-none bg-background"
+                readOnly={!isEditingPastedContent}
+            />
+            <DialogFooter>
+                <Button type="button" variant="secondary" onClick={() => setIsFullTextViewerOpen(false)}>
+                    Cancel
+                </Button>
+                {isEditingPastedContent && (
+                    <Button type="button" onClick={handleSavePastedContent}>
+                        Save Changes
+                    </Button>
+                )}
+            </DialogFooter>
         </DialogContent>
-      </Dialog>
+    </Dialog>
+
+      <AssignPersonDialog
+          isOpen={isAssignPersonDialogOpen}
+          onClose={() => setIsAssignPersonDialogOpen(false)}
+          onConfirm={handleConfirmAssignPerson}
+          people={people}
+          onCreateNew={handleCreatePerson}
+          isLoadingPeople={isLoadingPeople}
+          taskToAssign={taskToAssign}
+      />
     </>
   );
 }
