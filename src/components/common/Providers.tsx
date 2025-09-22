@@ -1,4 +1,4 @@
-
+// src/components/common/Providers.tsx
 "use client";
 
 import { AuthProvider } from '@/contexts/AuthContext';
@@ -16,6 +16,16 @@ import { UIStateProvider } from '@/contexts/UIStateContext';
 import { MeetingHistoryProvider } from '@/contexts/MeetingHistoryContext';
 
 export function Providers({ children }: { children: React.ReactNode }) {
+    // The OnboardingWizard, rendered inside AuthProvider, needs access to these contexts.
+    // Therefore, they must wrap AuthProvider.
+    const OnboardingDependencies = [
+        FolderProvider,
+        PlanningHistoryProvider,
+        ChatHistoryProvider,
+        ExploreHistoryProvider,
+        MeetingHistoryProvider,
+    ];
+
     return (
       <ThemeProvider
         attribute="class"
@@ -24,28 +34,23 @@ export function Providers({ children }: { children: React.ReactNode }) {
         disableTransitionOnChange
       >
         <UIStateProvider>
-            <AuthProvider>
-              <FolderProvider>
-                <TaskProvider>
-                  <IntegrationsProvider>
-                    <MeetingHistoryProvider>
-                      <ChatHistoryProvider>
-                        <PlanningHistoryProvider>
-                          <ExploreHistoryProvider>
-                            <CanvasHistoryProvider>
-                              <PasteActionProvider>
-                                <GlobalPasteHandler />
-                                {children}
-                              </PasteActionProvider>
-                            </CanvasHistoryProvider>
-                          </ExploreHistoryProvider>
-                        </PlanningHistoryProvider>
-                      </ChatHistoryProvider>
-                    </MeetingHistoryProvider>
-                  </IntegrationsProvider>
-                </TaskProvider>
-              </FolderProvider>
-            </AuthProvider>
+            <PasteActionProvider>
+                <GlobalPasteHandler />
+                
+                {/* Nest the providers required by the Onboarding Wizard */}
+                {OnboardingDependencies.reduceRight((acc, Provider) => <Provider>{acc}</Provider>,
+                    <AuthProvider>
+                      <TaskProvider>
+                        <IntegrationsProvider>
+                          <CanvasHistoryProvider>
+                              {children}
+                          </CanvasHistoryProvider>
+                        </IntegrationsProvider>
+                      </TaskProvider>
+                    </AuthProvider>
+                )}
+
+            </PasteActionProvider>
         </UIStateProvider>
       </ThemeProvider>
     )

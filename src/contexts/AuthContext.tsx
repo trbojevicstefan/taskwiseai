@@ -1,4 +1,3 @@
-
 // src/contexts/AuthContext.tsx
 "use client";
 
@@ -17,6 +16,7 @@ import {
   FupdateFirebaseAuthProfile, // Import the new specific function
 } from '@/lib/firebase/auth';
 import type { Person } from '@/types/person'; // Import Person
+import OnboardingWizard from "@/components/auth/OnboardingWizard";
 
 export interface Workspace {
   name: string;
@@ -75,7 +75,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             if (!profile.workspace) {
               updates.workspace = { name: `${profile.name}'s Workspace` };
             }
-            updates.onboardingCompleted = true; // Assume existing users are onboarded
+            // Fix for very old users who might not have this flag.
+            // We assume they are onboarded.
+            updates.onboardingCompleted = true; 
             await FupdateUserProfile(fbUser.uid, updates);
             profile = { ...profile, ...updates };
           }
@@ -186,7 +188,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     }
   };
-
+  
   const completeOnboarding = async () => {
     if (!user) return;
     try {
@@ -205,6 +207,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   return (
     <AuthContext.Provider value={{ user, firebaseUser, loading, login, signup, logout, loginWithGoogle, updateUserProfile, completeOnboarding }}>
       {children}
+      {user && !user.onboardingCompleted && <OnboardingWizard />}
     </AuthContext.Provider>
   );
 };
