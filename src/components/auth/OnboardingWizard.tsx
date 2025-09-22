@@ -22,6 +22,7 @@ import { generateMindMap } from '@/ai/flows/generate-mind-map-flow';
 import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import { v4 as uuidv4 } from 'uuid';
+import CreatingMeetingAnimation from './CreatingMeetingAnimation';
 
 
 const Step = ({ step, currentStep, children }: { step: number; currentStep: number; children: React.ReactNode }) => {
@@ -83,8 +84,8 @@ const cakeTopic = "Bake a delicious chocolate cake";
 const OnboardingWizard = () => {
     const { user, updateUserProfile, completeOnboarding } = useAuth();
     const { addFolder } = useFolders();
-    const { createNewPlanningSession, setActivePlanningSessionId } = usePlanningHistory();
-    const { createNewSession: createNewChatSession, updateSession: updateChatSession } = useChatHistory();
+    const { createNewPlanningSession } = usePlanningHistory();
+    const { createNewSession: createNewChatSession } = useChatHistory();
     const { createNewExploreSession } = useExploreHistory();
     const { createNewMeeting } = useMeetingHistory();
     const { toast } = useToast();
@@ -92,6 +93,8 @@ const OnboardingWizard = () => {
 
     const [currentStep, setCurrentStep] = useState(1);
     const [isLoading, setIsLoading] = useState(false);
+    const [isCreatingTemplate, setIsCreatingTemplate] = useState(false);
+    const [destinationPage, setDestinationPage] = useState<string>('/chat');
 
     // State for individual steps
     const [workspaceName, setWorkspaceName] = useState('');
@@ -146,25 +149,21 @@ const OnboardingWizard = () => {
     };
 
     const handleFinishOnboarding = async () => {
+        setIsLoading(true);
         await completeOnboarding();
         toast({ title: "Welcome to TaskWiseAI!", description: "Let's get started." });
+        router.push(destinationPage); // Navigate to the correct page after finishing
+        setIsLoading(false);
     }
     
     const handleTemplateSelection = async (template: 'chat' | 'plan' | 'explore') => {
-        setIsLoading(true);
-        toast({ title: "Setting up your example...", description: "Please wait a moment." });
-
-        // Recursive function to assign unique IDs to tasks and subtasks
-        const assignUniqueIds = (tasks: any[]): ExtractedTaskSchema[] => {
-            return tasks.map((task) => ({
-                    ...task,
-                    id: uuidv4(),
-                    subtasks: task.subtasks ? assignUniqueIds(task.subtasks) : null,
-                }));
-        };
+        setIsCreatingTemplate(true); // Show animation screen
+        
+        let destination = '/chat';
 
         try {
             if (template === 'chat') {
+                destination = '/meetings';
                 const result = await summarizeAndExtractFromTranscript({ transcript: meetingTranscriptExample });
                 const meetingTitle = `Meeting: ${result.summary.substring(0, 50)}...`;
 
@@ -177,30 +176,38 @@ const OnboardingWizard = () => {
                 };
                 
                 await createNewMeeting(meetingData);
-                router.push('/meetings'); // Navigate to the meetings page
-                setCurrentStep(4);
-
+                
             } else if (template === 'plan') {
-                const tasksWithIds = assignUniqueIds(birthdayPlanTasks);
+                destination = '/planning';
+                const tasksWithIds = birthdayPlanTasks.map(task => ({
+                    ...task,
+                    id: uuidv4(),
+                    subtasks: task.subtasks?.map(sub => ({...sub, id: uuidv4()})) || null
+                }));
                 await createNewPlanningSession("Plan a Birthday Party", tasksWithIds.map(t => sanitizeTaskForFirestore(t)), "Birthday Party Plan");
-                router.push('/planning'); // Navigate to the planning page
-                setCurrentStep(4);
-
+                
             } else if (template === 'explore') {
+                destination = '/explore';
                 const result = await generateMindMap({ topic: cakeTopic });
                  if (result.rootTask) {
-                    const rootTask = assignUniqueIds([result.rootTask])[0];
+                    const assignUniqueIds = (task: any): ExtractedTaskSchema => ({
+                        ...task,
+                        id: uuidv4(),
+                        subtasks: task.subtasks ? task.subtasks.map(assignUniqueIds) : null
+                    });
+                    const rootTask = assignUniqueIds(result.rootTask);
                     await createNewExploreSession(cakeTopic, [sanitizeTaskForFirestore(rootTask)], result.rootTask.title);
                 }
-                router.push('/explore'); // Navigate to the explore page
-                setCurrentStep(4);
             }
+            
+            setDestinationPage(destination);
+            setCurrentStep(4); // Move to the "You're All Set!" step
 
         } catch (error) {
              console.error("Onboarding template error:", error);
             toast({ title: "An error occurred", description: "Could not set up the example. Please try again.", variant: "destructive" });
         } finally {
-             setIsLoading(false);
+             setIsCreatingTemplate(false);
         }
     };
 
@@ -213,6 +220,20 @@ const OnboardingWizard = () => {
     };
 
     const renderStepContent = () => {
+        if(isCreatingTemplate) {
+            return (
+                 <Step key="creating-template" step={currentStep} currentStep={currentStep}>
+                    <div className="animated-gradient-border-wrapper--active h-full">
+                        <div className="p-6 bg-card rounded-xl shadow-2xl flex flex-col h-full items-center justify-center text-center">
+                            <CreatingMeetingAnimation />
+                            <h2 className="text-xl font-bold font-headline mt-6">AI is Processing Your Example</h2>
+                            <p className="text-muted-foreground mt-2">Just a moment while we set up the demo content for you...</p>
+                        </div>
+                    </div>
+                </Step>
+            )
+        }
+
         switch (currentStep) {
             case 1:
                 return (
@@ -296,7 +317,6 @@ const OnboardingWizard = () => {
                                          </div>
                                       </Button>
                                </div>
-                                {isLoading && <div className="flex items-center justify-center gap-2 mt-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin"/> Generating your example...</div>}
                            </div>
                          </div>
                      </Step>
@@ -344,8 +364,8 @@ const OnboardingWizard = () => {
                                </ScrollArea>
 
                                <div className="flex-shrink-0 mt-4">
-                                   <Button size="lg" className="w-full" onClick={handleFinishOnboarding}>
-                                       Let's Go!
+                                   <Button size="lg" className="w-full" onClick={handleFinishOnboarding} disabled={isLoading}>
+                                       {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : "Let's Go!"}
                                    </Button>
                                </div>
                            </div>
@@ -358,8 +378,8 @@ const OnboardingWizard = () => {
     };
 
     return (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
-            <div className="w-full max-w-md mx-auto h-[90vh] max-h-[600px]">
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
+            <div className="w-full max-w-md mx-auto h-[90vh] max-h-[650px]">
                  <AnimatePresence mode="wait">
                     {renderStepContent()}
                  </AnimatePresence>
@@ -376,5 +396,3 @@ const OnboardingWizard = () => {
 };
 
 export default OnboardingWizard;
-
-    
