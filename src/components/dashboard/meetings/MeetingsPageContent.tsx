@@ -1,9 +1,9 @@
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { Video, Loader2, Info, Users, ListChecks, Calendar, Trash2, MoreVertical, Search, CheckCircle, X, Check, Tag } from 'lucide-react';
+import { Video, Loader2, Info, Users, ListChecks, Calendar, Trash2, MoreVertical, Search, CheckCircle, X, Check, Tag, ListFilter } from 'lucide-react';
 import DashboardHeader from '../DashboardHeader';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { formatDistanceToNow } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
@@ -25,17 +25,33 @@ export default function MeetingsPageContent() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [meetingToDelete, setMeetingToDelete] = useState<string | null>(null);
   const [isSelectionMode, setIsSelectionMode] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedTags, setSelectedTags] = useState<Set<string>>(new Set());
   const { toast } = useToast();
 
   useEffect(() => {
-    // If no meetings are selected, automatically exit selection mode
-    if (selectedMeetings.size === 0) {
+    if (selectedMeetings.size === 0 && !isDeleteDialogOpen) {
       setIsSelectionMode(false);
     }
-  }, [selectedMeetings]);
+  }, [selectedMeetings, isDeleteDialogOpen]);
+
+  const allTags = useMemo(() => {
+    const tags = new Set<string>();
+    meetings.forEach(meeting => {
+      meeting.tags?.forEach(tag => tags.add(tag));
+    });
+    return Array.from(tags).sort();
+  }, [meetings]);
+
+  const filteredMeetings = useMemo(() => {
+    return meetings.filter(meeting => {
+      const matchesSearch = meeting.title.toLowerCase().includes(searchTerm.toLowerCase()) || meeting.summary.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesTags = selectedTags.size === 0 || meeting.tags?.some(tag => selectedTags.has(tag));
+      return matchesSearch && matchesTags;
+    });
+  }, [meetings, searchTerm, selectedTags]);
 
   const handleSelectMeeting = (meetingId: string) => {
-    // The first selection enables selection mode
     if (!isSelectionMode) {
       setIsSelectionMode(true);
     }
@@ -51,10 +67,10 @@ export default function MeetingsPageContent() {
   };
 
   const handleSelectAll = () => {
-    if (selectedMeetings.size === meetings.length) {
+    if (selectedMeetings.size === filteredMeetings.length) {
       setSelectedMeetings(new Set());
     } else {
-      setSelectedMeetings(new Set(meetings.map(m => m.id)));
+      setSelectedMeetings(new Set(filteredMeetings.map(m => m.id)));
     }
   };
 
@@ -93,6 +109,18 @@ export default function MeetingsPageContent() {
     setMeetingToDelete(null);
   };
 
+  const handleTagToggle = (tag: string) => {
+    setSelectedTags(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(tag)) {
+        newSet.delete(tag);
+      } else {
+        newSet.add(tag);
+      }
+      return newSet;
+    });
+  };
+
   const renderContent = () => {
     if (isLoadingMeetingHistory) {
       return (
@@ -118,22 +146,48 @@ export default function MeetingsPageContent() {
           </Card>
       );
     }
+    
+    if (filteredMeetings.length === 0) {
+        return (
+            <Card className="mt-6 border-dashed">
+                <CardContent>
+                <div className="text-center py-12 text-muted-foreground">
+                    <Search className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                    <p className="font-semibold text-lg">No Meetings Found</p>
+                    <p className="text-sm mt-1 max-w-md mx-auto">
+                        No meetings match your current search term or selected tags.
+                    </p>
+                    <Button variant="link" onClick={() => { setSearchTerm(''); setSelectedTags(new Set()); }}>Clear Filters</Button>
+                </div>
+                </CardContent>
+            </Card>
+        )
+    }
 
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {meetings.map(meeting => {
+        {filteredMeetings.map(meeting => {
           const isSelected = selectedMeetings.has(meeting.id);
           return (
-            <div key={meeting.id} className={cn("relative group rounded-xl transition-all", isSelected && "ring-2 ring-primary ring-offset-2 ring-offset-background")}>
+            <div 
+              key={meeting.id} 
+              className={cn(
+                "relative group rounded-xl transition-all duration-300", 
+                isSelected && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+                isSelectionMode && "cursor-pointer"
+              )}
+              onClick={isSelectionMode ? () => handleSelectMeeting(meeting.id) : undefined}
+            >
                 <div 
-                    className="absolute inset-0 bg-primary/10 rounded-xl transition-opacity opacity-0 group-hover:opacity-100"
+                    className="absolute inset-0 bg-primary/10 rounded-xl transition-opacity opacity-0"
                     style={{ opacity: isSelected ? 1 : undefined }}
                 />
 
                 <Card 
                     className={cn(
                         "h-full flex flex-col transition-all w-full relative",
-                        isSelected ? "border-primary" : "hover:border-primary/50"
+                        !isSelectionMode && "hover:border-primary/50",
+                        isSelected ? "border-primary" : ""
                     )}
                 >
                     <AnimatePresence>
@@ -154,6 +208,20 @@ export default function MeetingsPageContent() {
                         )}
                     </AnimatePresence>
 
+                    <AnimatePresence>
+                        {!isSelectionMode && (
+                        <motion.div
+                            initial={{opacity: 0}} animate={{opacity: 1}} exit={{opacity: 0}}
+                            className="absolute top-3 left-3 z-10 opacity-0 group-hover:opacity-100 transition-opacity"
+                        >
+                            <Checkbox
+                                onCheckedChange={() => handleSelectMeeting(meeting.id)}
+                                className="h-5 w-5 bg-background border-primary"
+                            />
+                        </motion.div>
+                        )}
+                    </AnimatePresence>
+
                     <div className="absolute top-2 right-2 z-10">
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -168,7 +236,7 @@ export default function MeetingsPageContent() {
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </div>
-
+                    
                     <Link href={`/meetings/${meeting.id}`} passHref className="flex flex-col h-full cursor-pointer">
                         <CardHeader className="pt-4 pl-12 pr-4">
                             <CardTitle className="truncate">{meeting.title}</CardTitle>
@@ -211,7 +279,7 @@ export default function MeetingsPageContent() {
             </Button>
             <Button variant="outline" size="sm" onClick={handleSelectAll}>
                 <Check className="mr-2 h-4 w-4"/>
-                {selectedMeetings.size === meetings.length ? 'Deselect All' : 'Select All'}
+                {selectedMeetings.size === filteredMeetings.length ? 'Deselect All' : 'Select All'}
             </Button>
         </div>
       );
@@ -220,9 +288,38 @@ export default function MeetingsPageContent() {
       <div className="hidden md:flex items-center gap-2">
         <div className="relative w-64">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input placeholder="Search meetings..." className="pl-9" />
+            <Input placeholder="Search meetings..." className="pl-9" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
         </div>
-         <Button variant="outline"><Calendar className="mr-2 h-4 w-4"/> Filter by date</Button>
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                    <ListFilter className="mr-2 h-4 w-4"/>
+                    Filter by Tag
+                    {selectedTags.size > 0 && <Badge variant="secondary" className="ml-2">{selectedTags.size}</Badge>}
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+                {allTags.length > 0 ? allTags.map(tag => (
+                     <DropdownMenuCheckboxItem
+                        key={tag}
+                        checked={selectedTags.has(tag)}
+                        onCheckedChange={() => handleTagToggle(tag)}
+                     >
+                        {tag}
+                     </DropdownMenuCheckboxItem>
+                )) : (
+                    <DropdownMenuItem disabled>No tags found</DropdownMenuItem>
+                )}
+                {selectedTags.size > 0 && (
+                    <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={() => setSelectedTags(new Set())} className="text-destructive">
+                           Clear Filters
+                        </DropdownMenuItem>
+                    </>
+                )}
+            </DropdownMenuContent>
+        </DropdownMenu>
          <Button variant="outline" onClick={() => setIsSelectionMode(true)} disabled={meetings.length === 0}>
            <CheckCircle className="mr-2 h-4 w-4"/> Select
          </Button>
@@ -233,7 +330,7 @@ export default function MeetingsPageContent() {
 
   return (
     <div className="flex flex-col h-full">
-      <DashboardHeader pageIcon={null} pageTitle={<h1 className="text-2xl font-bold font-headline">Meetings</h1>}>
+      <DashboardHeader pageTitle={<h1 className="text-2xl font-bold font-headline">Meetings</h1>}>
          <HeaderActions />
       </DashboardHeader>
       <div className="flex-grow p-4 sm:p-6 lg:p-8 overflow-auto">
