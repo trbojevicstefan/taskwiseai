@@ -1,3 +1,4 @@
+
 // src/types/chat.ts
 import type { AppUser } from '@/contexts/AuthContext';
 import type { PersonSchema } from '@/ai/flows/process-pasted-content';

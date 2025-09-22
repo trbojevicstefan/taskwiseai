@@ -1,19 +1,28 @@
+
 // src/components/dashboard/meetings/MeetingDetailPageContent.tsx
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
-import { Loader2, Video, Users, ListChecks, FileText } from 'lucide-react';
+import { useChatHistory } from '@/contexts/ChatHistoryContext';
+import { usePlanningHistory } from '@/contexts/PlanningHistoryContext';
+import { Loader2, Video, Users, ListChecks, MessageSquare, Brain } from 'lucide-react';
 import DashboardHeader from '../DashboardHeader';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Button } from '@/components/ui/button';
 
 const getInitials = (name: string) => name ? name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) : 'U';
 
 export default function MeetingDetailPageContent({ meetingId }: { meetingId: string }) {
-  const { meetings, isLoadingMeetingHistory } = useMeetingHistory();
+  const router = useRouter();
+  const { meetings, isLoadingMeetingHistory, updateMeeting } = useMeetingHistory();
+  const { sessions: chatSessions, createNewSession: createNewChatSession } = useChatHistory();
+  const { planningSessions, createNewPlanningSession } = usePlanningHistory();
+  
   const [meeting, setMeeting] = useState(meetings.find(m => m.id === meetingId));
 
   useEffect(() => {
@@ -21,6 +30,37 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
       setMeeting(meetings.find(m => m.id === meetingId));
     }
   }, [meetingId, meetings, isLoadingMeetingHistory]);
+  
+  // Find linked sessions
+  const linkedChatSession = useMemo(() => chatSessions.find(s => s.sourceMeetingId === meetingId), [chatSessions, meetingId]);
+  const linkedPlanningSession = useMemo(() => planningSessions.find(s => s.sourceMeetingId === meetingId), [planningSessions, meetingId]);
+
+  const handleStartChat = async () => {
+    if (!meeting) return;
+    if (linkedChatSession) {
+        router.push('/chat');
+    } else {
+        const newSession = await createNewChatSession(undefined, `Chat about "${meeting.title}"`, meeting.id);
+        if (newSession) {
+            await updateMeeting(meeting.id, { chatSessionId: newSession.id });
+            router.push('/chat');
+        }
+    }
+  };
+
+  const handleStartPlan = async () => {
+    if (!meeting) return;
+    if (linkedPlanningSession) {
+        router.push('/planning');
+    } else {
+        const newSession = await createNewPlanningSession(meeting.summary, meeting.extractedTasks, `Plan from "${meeting.title}"`, meeting.id);
+        if (newSession) {
+            await updateMeeting(meeting.id, { planningSessionId: newSession.id });
+            router.push('/planning');
+        }
+    }
+  };
+
 
   if (isLoadingMeetingHistory) {
     return (
@@ -46,7 +86,18 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
       <DashboardHeader
         pageIcon={Video}
         pageTitle={<h1 className="text-2xl font-bold font-headline truncate" title={meeting.title}>{meeting.title}</h1>}
-      />
+      >
+        <div className="flex items-center gap-2">
+            <Button onClick={handleStartChat} variant="outline" size="sm" className="gem-button bg-background">
+                <MessageSquare className="mr-2 h-4 w-4"/>
+                {linkedChatSession ? "Go to Chat" : "Start Chat"}
+            </Button>
+            <Button onClick={handleStartPlan} variant="outline" size="sm" className="gem-button bg-background">
+                <Brain className="mr-2 h-4 w-4"/>
+                {linkedPlanningSession ? "Go to Plan" : "Start Plan"}
+            </Button>
+        </div>
+      </DashboardHeader>
       <ScrollArea className="flex-grow">
         <div className="p-4 sm:p-6 lg:p-8 space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
