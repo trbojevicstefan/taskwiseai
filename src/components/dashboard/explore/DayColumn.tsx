@@ -33,9 +33,9 @@ interface DayColumnProps {
 const getHeatLevel = (taskCount: number) => {
     if (taskCount === 0) return 0;
     if (taskCount <= 2) return 1;
-    if (taskCount <= 5) return 2;
-    if (taskCount <= 10) return 3;
-    if (taskCount <= 20) return 4;
+    if (taskCount <= 10) return 2;
+    if (taskCount <= 25) return 3;
+    if (taskCount <= 50) return 4;
     return 5;
 };
 
@@ -75,8 +75,10 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
             </div>
              {day.totalTasks > 0 && 
                 <div className="flex items-center gap-2">
-                    <Lightbulb className={cn("h-5 w-5", isSpotlight ? 'text-amber-400' : 'text-muted-foreground')} />
-                    <span className={cn("font-bold", isSpotlight ? 'text-lg text-foreground' : 'text-sm text-muted-foreground')}>{day.totalTasks}</span>
+                    <Badge variant="outline" className={cn("flex items-center gap-1.5",`heat-level-${heatLevel}-badge`)}>
+                        <Lightbulb className={cn("h-4 w-4", `heat-level-${heatLevel}-icon`)} />
+                        <span className={cn("font-bold", isSpotlight ? 'text-lg text-foreground' : 'text-sm')}>{day.totalTasks}</span>
+                    </Badge>
                 </div>
             }
         </div>

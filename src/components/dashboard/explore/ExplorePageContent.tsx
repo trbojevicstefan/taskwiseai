@@ -220,7 +220,7 @@ export default function ExplorePageContent() {
 
   const renderWeekContent = () => {
     const content = [];
-    const activeDaysCount = weekData.filter(d => !d.isEmpty).length;
+    const activeDaysCount = activeDays.length;
     
     let i = 0;
     while (i < weekData.length) {
@@ -236,12 +236,12 @@ export default function ExplorePageContent() {
         if (isMobile) {
             flexBasis = '100%';
         } else if (spotlightDay) {
-            flexBasis = isSpotlight ? '70%' : `${30 / Math.max(1, activeDaysCount -1)}%`;
+            flexBasis = isSpotlight ? '60%' : `${40 / Math.max(1, activeDaysCount -1)}%`;
         }
 
         const style = {
             flexBasis,
-            flexGrow: isSpotlight ? 70 : (spotlightDay ? 10 : 1),
+            flexGrow: isSpotlight ? 60 : (spotlightDay ? 10 : 1),
             flexShrink: 1,
         };
 
