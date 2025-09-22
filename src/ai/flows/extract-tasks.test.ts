@@ -1,7 +1,7 @@
-import { extractTasksFromChat } from './extract-tasks';
-import { extractTasksPrompt } from './extract-tasks'; // Import the prompt itself
 
-// Mock the prompt directly
+import { extractTasksFromChat, extractTasksPrompt } from './extract-tasks';
+
+// Mock the prompt function at the module level
 jest.mock('./extract-tasks', () => ({
   ...jest.requireActual('./extract-tasks'), // Import and retain default exports
   extractTasksPrompt: jest.fn(), // Mock the named export 'extractTasksPrompt'
@@ -9,7 +9,7 @@ jest.mock('./extract-tasks', () => ({
 
 describe('extractTasksFromChat', () => {
 
-  // Cast the mocked import to Jest's mock type for type-safe mocking
+  // Get a typed reference to the mock
   const mockedExtractTasksPrompt = extractTasksPrompt as jest.Mock;
 
   beforeEach(() => {
@@ -18,6 +18,7 @@ describe('extractTasksFromChat', () => {
   });
 
   it('should process a simple message and return tasks', async () => {
+    // Set up the mock to return a resolved value for this specific test
     mockedExtractTasksPrompt.mockResolvedValue({
       output: {
         chatResponseText: 'I have created a task for you.',
@@ -39,23 +40,25 @@ describe('extractTasksFromChat', () => {
       requestedDetailLevel: 'medium' as const,
     };
 
+    // The function under test
     const result = await extractTasksFromChat(input);
 
+    // Assertions
     expect(result.chatResponseText).toBe('I have created a task for you.');
     expect(result.sessionTitle).toBe('New Task Session');
     expect(result.tasks).toHaveLength(1);
     expect(result.tasks[0].title).toBe('Buy milk');
     expect(result.people).toEqual([]);
 
-    // Verify the prompt function was called with the correct input structure
+    // Verify the prompt was called correctly by the flow
     expect(mockedExtractTasksPrompt).toHaveBeenCalledWith({
       ...input,
-      existingTasks: undefined, // ensure this is explicitly undefined for this test case
-      existingTasksJSON: undefined,
+      existingTasksJSON: undefined, // Ensure this is explicitly undefined for this test case
     });
   });
 
   it('should filter out tasks with invalid titles', async () => {
+    // Set up a different mock response for this test
     mockedExtractTasksPrompt.mockResolvedValue({
       output: {
         chatResponseText: 'I processed your request.',
@@ -74,6 +77,7 @@ describe('extractTasksFromChat', () => {
     const input = { message: 'Some request', isFirstMessage: false, requestedDetailLevel: 'medium' as const };
     const result = await extractTasksFromChat(input);
 
+    // Assertions
     expect(result.tasks).toHaveLength(2);
     expect(result.tasks[0].title).toBe('Valid Task');
     expect(result.tasks[1].title).toBe('Another valid one');
