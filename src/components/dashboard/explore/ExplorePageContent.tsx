@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useState, useMemo, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, PanInfo } from 'framer-motion';
 import { startOfWeek, endOfWeek, eachDayOfInterval, format, isSameDay, addWeeks, subWeeks, isToday } from 'date-fns';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -30,13 +30,7 @@ const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
   return ids;
 };
 
-const EmptyDaysBlock: React.FC<{ days: DayData[], style: React.CSSProperties }> = ({ days, style }) => {
-  const startDay = days[0].date;
-  const endDay = days[days.length - 1].date;
-  const isSingleDay = days.length === 1;
-
-  const text = isSingleDay ? format(startDay, 'EEE') : `${format(startDay, 'EEE')} - ${format(endDay, 'EEE')}`;
-
+const EmptyDaysBlock: React.FC<{ style: React.CSSProperties }> = ({ style }) => {
   return (
     <motion.div
       layout
@@ -44,12 +38,6 @@ const EmptyDaysBlock: React.FC<{ days: DayData[], style: React.CSSProperties }> 
       transition={{ type: "spring", stiffness: 400, damping: 30 }}
       className="h-full flex flex-col rounded-lg bg-muted/20 border border-border/20 opacity-60"
     >
-        <div className="flex items-center justify-center p-3 border-b border-border/20">
-            <h3 className="font-semibold text-xs text-muted-foreground">{text}</h3>
-        </div>
-        <div className="flex-1 flex items-center justify-center">
-            <p className="text-xs text-muted-foreground -rotate-90 whitespace-nowrap">No Activity</p>
-        </div>
     </motion.div>
   );
 };
@@ -64,7 +52,7 @@ export default function ExplorePageContent() {
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
   const [showWeekends, setShowWeekends] = useState(true);
   const [contentFilter, setContentFilter] = useState<ContentFilter>('all');
-  const [expandedDay, setExpandedDay] = useState<Date | null>(null);
+  const [spotlightDay, setSpotlightDay] = useState<Date | null>(null);
 
   const [isTaskDetailDialogVisible, setIsTaskDetailDialogVisible] = useState(false);
   const [taskForDetailView, setTaskForDetailView] = useState<ExtractedTaskSchema | null>(null);
@@ -124,13 +112,15 @@ export default function ExplorePageContent() {
       const today = new Date();
       const currentActiveDayIndex = activeDays.findIndex(d => isSameDay(d.date, isToday(currentDate) ? today : currentDate));
       
+      let nextIndex = currentActiveDayIndex;
       if (direction === 'next') {
-          const nextDay = activeDays[currentActiveDayIndex + 1] || activeDays[0];
-          if (nextDay) setCurrentDate(nextDay.date);
+        nextIndex = (currentActiveDayIndex + 1) % activeDays.length;
       } else {
-          const prevDay = activeDays[currentActiveDayIndex - 1] || activeDays[activeDays.length - 1];
-          if (prevDay) setCurrentDate(prevDay.date);
+        nextIndex = (currentActiveDayIndex - 1 + activeDays.length) % activeDays.length;
       }
+      
+      const nextDay = activeDays[nextIndex];
+      if (nextDay) setCurrentDate(nextDay.date);
   };
 
   const handleToggleTaskSelection = useCallback((taskId: string, isSelected: boolean) => {
@@ -217,6 +207,16 @@ export default function ExplorePageContent() {
       toast({ title: "Task Updated", description: "Your changes have been saved." });
   };
 
+  const handleDragEnd = (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    if (isMobile) {
+      if (info.offset.x > 100) {
+        handleSwipeToNextActiveDay('prev');
+      } else if (info.offset.x < -100) {
+        handleSwipeToNextActiveDay('next');
+      }
+    }
+  };
+
 
   const renderWeekContent = () => {
     const content = [];
@@ -225,22 +225,25 @@ export default function ExplorePageContent() {
     let i = 0;
     while (i < weekData.length) {
       if (weekData[i].isEmpty) {
-        let emptyGroup = [];
-        while (i < weekData.length && weekData[i].isEmpty) {
-          emptyGroup.push(weekData[i]);
-          i++;
-        }
-        const style = { flexBasis: '2.25rem', flexGrow: 0, flexShrink: 0 };
-        content.push(<EmptyDaysBlock key={`empty-${emptyGroup[0].date.toString()}`} days={emptyGroup} style={style} />);
+        const style = { flexGrow: 0, flexShrink: 0, flexBasis: '2.25rem' };
+        content.push(<EmptyDaysBlock key={`empty-${weekData[i].date.toString()}`} style={style} />);
+        i++;
       } else {
         const dayItem = weekData[i];
-        const isExpanded = isMobile ? isSameDay(dayItem.date, currentDate) : expandedDay?.getTime() === dayItem.date?.getTime();
+        const isSpotlight = isMobile ? isSameDay(dayItem.date, currentDate) : spotlightDay?.getTime() === dayItem.date.getTime();
+        
+        let flexBasis = '1fr';
+        if (isMobile) {
+            flexBasis = '100%';
+        } else if (spotlightDay) {
+            flexBasis = isSpotlight ? '70%' : `${30 / Math.max(1, activeDaysCount -1)}%`;
+        }
 
         const style = {
-          flexGrow: isExpanded ? 70 : 1,
-          flexShrink: 1,
-          flexBasis: '10rem',
-        }
+            flexBasis,
+            flexGrow: isSpotlight ? 70 : (spotlightDay ? 10 : 1),
+            flexShrink: 1,
+        };
 
         content.push(
           <DayColumn
@@ -251,8 +254,8 @@ export default function ExplorePageContent() {
             onToggleSession={handleToggleSessionSelection}
             onToggleDay={handleToggleDaySelection}
             onViewDetails={handleViewDetails}
-            onHover={setExpandedDay}
-            isExpanded={isExpanded}
+            onHover={isMobile ? () => {} : setSpotlightDay}
+            isSpotlight={isSpotlight}
             style={style}
           />
         );
@@ -324,7 +327,13 @@ export default function ExplorePageContent() {
             </div>
         </DashboardHeader>
       
-      <motion.div className="flex-grow w-full overflow-hidden p-4">
+      <motion.div 
+        className="flex-grow w-full overflow-hidden p-4"
+        drag={isMobile ? "x" : false}
+        dragConstraints={{ left: 0, right: 0 }}
+        dragElastic={0.1}
+        onDragEnd={handleDragEnd}
+      >
         <AnimatePresence>
             <motion.div
               key={currentDate.toISOString()}

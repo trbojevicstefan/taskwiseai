@@ -26,7 +26,7 @@ interface DayColumnProps {
   onToggleDay: (day: DayData, isSelected: boolean) => void;
   onViewDetails: (task: ExtractedTaskSchema, session: ChatSession) => void;
   onHover: (date: Date | null) => void;
-  isExpanded: boolean;
+  isSpotlight: boolean;
   style: React.CSSProperties;
 }
 
@@ -39,7 +39,7 @@ const getHeatLevel = (taskCount: number) => {
     return 5;
 };
 
-const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTask, onToggleSession, onToggleDay, onViewDetails, onHover, isExpanded, style }) => {
+const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTask, onToggleSession, onToggleDay, onViewDetails, onHover, isSpotlight, style }) => {
   const isFutureDay = isFuture(day.date) && !isSameDay(day.date, new Date());
   const isTodayDay = isToday(day.date);
 
@@ -56,11 +56,11 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
       onHoverEnd={() => onHover(null)}
       transition={{ type: "spring", stiffness: 400, damping: 40 }}
       className={cn(
-        "h-full flex flex-col rounded-xl transition-all duration-300 group relative border z-10",
+        "h-full flex flex-col rounded-xl transition-all duration-300 group relative border",
         isTodayDay ? "border-primary/60 shadow-lg" : "border-border/50 shadow-md",
-        isExpanded && "scale-105 shadow-2xl z-20",
         day.isEmpty && "bg-muted/10 opacity-70",
-        !day.isEmpty && "bg-card/50"
+        !day.isEmpty && "bg-card/50",
+        isSpotlight && "scale-[1.02] shadow-2xl z-20 border-primary"
       )}
     >
       <div 
@@ -70,13 +70,13 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
       >
         <div className="flex items-center gap-3 overflow-hidden">
             <div className="flex flex-col items-center">
-              <h3 className={cn("font-semibold text-sm", isFutureDay && "text-muted-foreground", isExpanded && "text-lg")}>{format(day.date, 'E')}</h3>
-              <p className={cn("text-2xl font-bold", isFutureDay && "text-muted-foreground", isExpanded && "text-4xl")}>{format(day.date, 'd')}</p>
+              <h3 className={cn("font-semibold text-sm", isFutureDay && "text-muted-foreground", isSpotlight && "text-lg")}>{format(day.date, 'E')}</h3>
+              <p className={cn("text-2xl font-bold", isFutureDay && "text-muted-foreground", isSpotlight && "text-4xl")}>{format(day.date, 'd')}</p>
             </div>
              {day.totalTasks > 0 && 
                 <div className="flex items-center gap-2">
-                    <Lightbulb className={cn("h-5 w-5", isExpanded ? 'text-amber-400' : 'text-muted-foreground')} />
-                    <span className={cn("font-bold", isExpanded ? 'text-lg text-foreground' : 'text-sm text-muted-foreground')}>{day.totalTasks}</span>
+                    <Lightbulb className={cn("h-5 w-5", isSpotlight ? 'text-amber-400' : 'text-muted-foreground')} />
+                    <span className={cn("font-bold", isSpotlight ? 'text-lg text-foreground' : 'text-sm text-muted-foreground')}>{day.totalTasks}</span>
                 </div>
             }
         </div>
@@ -103,7 +103,7 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
                   onToggleSession={onToggleSession}
                   onToggleTask={onToggleTask}
                   onViewDetails={onViewDetails}
-                  isExpanded={isExpanded}
+                  isExpanded={isSpotlight}
               />
             ))}
             {day.isEmpty && (

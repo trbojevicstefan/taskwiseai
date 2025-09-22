@@ -63,7 +63,7 @@ const TaskItem: React.FC<TaskItemProps> = ({ task, level = 0, selectedIds, onTog
           <span className={cn(
               "leading-none cursor-pointer",
               level === 0 ? "text-sm font-bold text-foreground/90" : "text-xs font-medium text-muted-foreground",
-              isSelected && "text-foreground"
+              isSelected && "text-foreground font-semibold"
           )}>
             {task.title}
           </span>
@@ -71,9 +71,9 @@ const TaskItem: React.FC<TaskItemProps> = ({ task, level = 0, selectedIds, onTog
         <AnimatePresence>
           {isHovered && (
             <motion.div
-                initial={{ opacity: 0, x: -10 }}
+                initial={{ opacity: 0, x: 10 }}
                 animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -10 }}
+                exit={{ opacity: 0, x: 10 }}
                 transition={{ duration: 0.2 }}
                 className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center bg-background/80 backdrop-blur-sm rounded-full border px-1 py-0.5"
             >
