@@ -1,62 +1,83 @@
 
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper function to check if the user is authenticated
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-
-    // Helper function to check if the user owns the data
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
+    //
+    // All user-specific data is stored in a `users` collection.
+    //
+    // A user can only access their own user document.
+    //
     match /users/{userId} {
-      allow read, update, delete: if isOwner(userId);
-      allow create: if isAuthenticated();
+      allow read, write: if request.auth != null && request.auth.uid == userId;
 
-      match /tasks/{taskId} {
-        allow read, write: if isOwner(userId);
-      }
-      
-      match /projects/{projectId} {
-        allow read, write: if isOwner(userId);
-      }
-
+      //
+      // CHAT SESSIONS
+      //
       match /chatSessions/{sessionId} {
-        allow read, write: if isOwner(userId);
+        allow read, write: if request.auth != null && request.auth.uid == userId;
       }
-
+      
+      //
+      // PLANNING SESSIONS
+      //
       match /planningSessions/{sessionId} {
-        allow read, write: if isOwner(userId);
+        allow read, write: if request.auth != null && request.auth.uid == userId;
       }
       
+      //
+      // EXPLORE SESSIONS
+      //
       match /exploreSessions/{sessionId} {
-        allow read, write: if isOwner(userId);
+        allow read, write: if request.auth != null && request.auth.uid == userId;
       }
 
+      //
+      // CANVAS SESSIONS
+      //
       match /canvasSessions/{sessionId} {
-        allow read, write: if isOwner(userId);
-      }
-
-      match /folders/{folderId} {
-        allow read, write: if isOwner(userId);
-      }
-
-      match /people/{personId} {
-        allow read, write: if isOwner(userId);
-      }
-
-      match /integrations/{integrationId} {
-        allow read, write: if isOwner(userId);
+        allow read, write: if request.auth != null && request.auth.uid == userId;
       }
       
-      // New rule for meetings collection
+      //
+      // PROJECTS
+      //
+      match /projects/{projectId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      //
+      // TASKS
+      //
+      match /tasks/{taskId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      //
+      // FOLDERS
+      //
+      match /folders/{folderId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      
+      //
+      // PEOPLE
+      //
+      match /people/{personId} {
+          allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      //
+      // INTEGRATIONS
+      //
+      match /integrations/{integrationId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+      
+      //
+      // MEETINGS
+      //
       match /meetings/{meetingId} {
-        allow read, write: if isOwner(userId);
+        allow read, write: if request.auth != null && request.auth.uid == userId;
       }
     }
   }
