@@ -1,0 +1,77 @@
+import { extractTasksFromChat } from './extract-tasks';
+import { ai } from '@/ai/genkit';
+
+// Mock the ai.definePrompt function
+jest.mock('@/ai/genkit', () => ({
+  ai: {
+    definePrompt: jest.fn(),
+    defineFlow: jest.fn((config, implementation) => implementation),
+  },
+}));
+
+describe('extractTasksFromChat', () => {
+  it('should process a simple message and return tasks', async () => {
+    const mockPromptFn = jest.fn().mockResolvedValue({
+      output: {
+        chatResponseText: 'I have created a task for you.',
+        sessionTitle: 'New Task Session',
+        tasks: [
+          {
+            title: 'Buy milk',
+            description: 'Get a gallon of whole milk.',
+            priority: 'medium',
+          },
+        ],
+        people: [],
+      },
+    });
+
+    (ai.definePrompt as jest.Mock).mockReturnValue(mockPromptFn);
+
+    const input = {
+      message: 'I need to buy milk',
+      isFirstMessage: true,
+      requestedDetailLevel: 'medium' as const,
+    };
+
+    const result = await extractTasksFromChat(input);
+
+    expect(result.chatResponseText).toBe('I have created a task for you.');
+    expect(result.sessionTitle).toBe('New Task Session');
+    expect(result.tasks).toHaveLength(1);
+    expect(result.tasks[0].title).toBe('Buy milk');
+    expect(result.people).toEqual([]);
+
+    // Verify the prompt function was called with the correct input structure
+    expect(mockPromptFn).toHaveBeenCalledWith({
+      ...input,
+      existingTasksJSON: undefined,
+    });
+  });
+
+  it('should filter out tasks with invalid titles', async () => {
+    const mockPromptFn = jest.fn().mockResolvedValue({
+      output: {
+        chatResponseText: 'I processed your request.',
+        tasks: [
+          { title: 'Valid Task' },
+          { title: '' }, // Invalid empty title
+          { title: ' ' }, // Invalid whitespace title
+          { title: '1.' }, // Invalid simple list marker
+          { title: 'a)' }, // Invalid simple list marker
+          { title: 'Another valid one' },
+        ],
+        people: [],
+      },
+    });
+
+    (ai.definePrompt as jest.Mock).mockReturnValue(mockPromptFn);
+
+    const input = { message: 'Some request' };
+    const result = await extractTasksFromChat(input);
+
+    expect(result.tasks).toHaveLength(2);
+    expect(result.tasks[0].title).toBe('Valid Task');
+    expect(result.tasks[1].title).toBe('Another valid one');
+  });
+});
