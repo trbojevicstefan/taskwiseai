@@ -16,7 +16,6 @@ import {
   FupdateUserProfile, // Import the update function
   FupdateFirebaseAuthProfile, // Import the new specific function
 } from '@/lib/firebase/auth';
-import OnboardingWizard from "@/components/auth/OnboardingWizard";
 import type { Person } from '@/types/person'; // Import Person
 
 export interface Workspace {
@@ -52,7 +51,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<AppUser | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUserType | null>(null);
   const [loading, setLoading] = useState(true); // Start with loading true
-  const [showWizard, setShowWizard] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -85,14 +83,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setUser(profile as AppUser);
           
           const isAuthPage = pathname === '/login' || pathname === '/signup' || pathname === '/';
-          if (profile) {
-            if (!profile.onboardingCompleted) {
-                setShowWizard(true);
-                // Don't redirect here, let the wizard control the flow.
-                // The main layout will render, and the wizard will overlay it.
-            } else if (isAuthPage) {
-                router.push('/chat');
-            }
+          if (profile && profile.onboardingCompleted && isAuthPage) {
+            router.push('/chat');
           }
 
         } catch (error) {
@@ -103,7 +95,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         }
       } else {
         setUser(null);
-        setShowWizard(false);
         const authPaths = ['/login', '/signup', '/'];
         if (!authPaths.includes(pathname)) {
             router.push('/login');
@@ -201,21 +192,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       // Update state immediately for a responsive feel
       setUser(prevUser => prevUser ? { ...prevUser, onboardingCompleted: true } : null);
-      setShowWizard(false); 
       // Then update the backend
       await updateUserProfile({ onboardingCompleted: true }, true); // avoid global loader
     } catch (error) {
       console.error("Error completing onboarding:", error);
       // Revert state on error
       setUser(prevUser => prevUser ? { ...prevUser, onboardingCompleted: false } : null);
-      setShowWizard(true);
     }
   };
 
 
   return (
     <AuthContext.Provider value={{ user, firebaseUser, loading, login, signup, logout, loginWithGoogle, updateUserProfile, completeOnboarding }}>
-      {showWizard && <OnboardingWizard />}
       {children}
     </AuthContext.Provider>
   );

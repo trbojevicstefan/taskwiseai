@@ -13,7 +13,7 @@ import { CanvasHistoryProvider } from '@/contexts/CanvasHistoryContext';
 import { FolderProvider } from '@/contexts/FolderContext';
 import { TaskProvider } from '@/contexts/TaskContext';
 import { UIStateProvider } from '@/contexts/UIStateContext';
-import { MeetingHistoryProvider } from '@/contexts/MeetingHistoryContext'; // New
+import { MeetingHistoryProvider } from '@/contexts/MeetingHistoryContext';
 
 export function Providers({ children }: { children: React.ReactNode }) {
     return (

@@ -15,6 +15,7 @@ import {
   SidebarContent,
 } from '@/components/ui/sidebar'; 
 import AnimatedTaskHero from '@/components/landing/AnimatedTaskHero';
+import OnboardingWizard from '@/components/auth/OnboardingWizard';
 
 const DashboardContentWrapper = ({ children }: { children: ReactNode }) => {
   const { user, loading } = useAuth();
@@ -26,7 +27,7 @@ const DashboardContentWrapper = ({ children }: { children: ReactNode }) => {
     }
   }, [user, loading, router]);
 
-  if (loading || (!user && typeof window !== 'undefined' && !['/login', '/signup', '/'].includes(window.location.pathname))) {
+  if (loading || !user) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-background p-4 overflow-hidden">
         <Logo size="lg" className="mb-6" />
@@ -40,9 +41,12 @@ const DashboardContentWrapper = ({ children }: { children: ReactNode }) => {
     );
   }
 
-  // The AuthContext now handles showing the wizard.
-  // This component's only job is to show a loading screen or the dashboard.
-  return <>{children}</>;
+  return (
+    <>
+      {!user.onboardingCompleted && <OnboardingWizard />}
+      {children}
+    </>
+  );
 };
 
 export default function DashboardPageLayout({ children }: { children: ReactNode }) {
