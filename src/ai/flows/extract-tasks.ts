@@ -37,7 +37,7 @@ const TaskSchema: z.ZodType<TaskType> = BaseTaskSchema.extend({
   subtasks: z.array(z.lazy(() => TaskSchema)).optional().describe('A list of sub-topics or sub-items related to this main topic. Only create sub-items if they represent distinct, meaningful steps.'),
 });
 
-export const ExtractTasksFromChatInputSchema = z.object({
+const ExtractTasksFromChatInputSchema = z.object({
   message: z.string().describe('The chat message to extract tasks from, or a topic to create a mind map for.'),
   isFirstMessage: z.boolean().optional().describe('Set to true if this is the first message of a new session, to trigger title generation.'),
   requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).optional().describe("The user's desired level of task breakdown detail. Defaults to 'medium' if not specified."),
@@ -48,7 +48,7 @@ export const ExtractTasksFromChatInputSchema = z.object({
 export type ExtractTasksFromChatInput = z.infer<typeof ExtractTasksFromChatInputSchema>;
 
 
-export const ExtractTasksFromChatOutputSchema = z.object({
+const ExtractTasksFromChatOutputSchema = z.object({
   chatResponseText: z.string().describe('A concise textual response for the chat interface, summarizing the action taken.'),
   sessionTitle: z.string().optional().describe('A short, descriptive title for the chat session. This should only be generated if `isFirstMessage` was true.'),
   tasks: z.array(TaskSchema).describe('The final list of tasks. If existingTasks were provided, this should be the modified list. If no existing tasks were provided, this is the newly extracted list.'),

@@ -30,13 +30,13 @@ const ActionItemSchema = z.object({
 });
 
 // Define the input schema for the flow
-export const MeetingAnalysisInputSchema = z.object({
+const MeetingAnalysisInputSchema = z.object({
   transcript: z.string().describe('The full text of the meeting transcript to be analyzed.'),
 });
 export type MeetingAnalysisInput = z.infer<typeof MeetingAnalysisInputSchema>;
 
 // Define the structured output schema that the AI must adhere to
-export const MeetingAnalysisOutputSchema = z.object({
+const MeetingAnalysisOutputSchema = z.object({
   summary: z.string().describe('A concise, paragraph-form summary of the key discussion points and decisions from the meeting.'),
   attendees: z.array(AttendeeSchema).describe('A list of all unique people who participated or were mentioned in the meeting.'),
   actionItems: z.array(ActionItemSchema).describe('A list of all actionable tasks or action items identified in the transcript.'),
