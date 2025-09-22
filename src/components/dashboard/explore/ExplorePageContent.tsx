@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useState, useMemo, useCallback } from 'react';
-import { motion, AnimatePresence, PanInfo } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { startOfWeek, endOfWeek, eachDayOfInterval, format, isSameDay, addWeeks, subWeeks, isToday } from 'date-fns';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -25,23 +25,10 @@ import { useIsMobile } from '@/hooks/use-mobile';
 const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
   const ids = [task.id];
   if (task.subtasks) {
-    sub.forEach(sub => ids.push(...getTaskAndAllDescendantIds(sub)));
+    task.subtasks.forEach(sub => ids.push(...getTaskAndAllDescendantIds(sub)));
   }
   return ids;
 };
-
-const EmptyDaysBlock: React.FC<{ style: React.CSSProperties }> = ({ style }) => {
-  return (
-    <motion.div
-      layout
-      style={style}
-      transition={{ type: "spring", stiffness: 400, damping: 30 }}
-      className="h-full flex flex-col rounded-lg bg-muted/20 border border-border/20 opacity-60"
-    >
-    </motion.div>
-  );
-};
-
 
 type ContentFilter = 'all' | 'chats' | 'meetings' | 'people';
 
@@ -52,7 +39,7 @@ export default function ExplorePageContent() {
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
   const [showWeekends, setShowWeekends] = useState(true);
   const [contentFilter, setContentFilter] = useState<ContentFilter>('all');
-  const [spotlightDay, setSpotlightDay] = useState<Date | null>(null);
+  const [activeDayIndex, setActiveDayIndex] = useState<number | null>(null);
 
   const [isTaskDetailDialogVisible, setIsTaskDetailDialogVisible] = useState(false);
   const [taskForDetailView, setTaskForDetailView] = useState<ExtractedTaskSchema | null>(null);
@@ -207,62 +194,6 @@ export default function ExplorePageContent() {
       toast({ title: "Task Updated", description: "Your changes have been saved." });
   };
 
-  const handleDragEnd = (event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    if (isMobile) {
-      if (info.offset.x > 100) {
-        handleSwipeToNextActiveDay('prev');
-      } else if (info.offset.x < -100) {
-        handleSwipeToNextActiveDay('next');
-      }
-    }
-  };
-
-  const renderWeekContent = () => {
-    const content = [];
-    const activeDaysCount = activeDays.length;
-    
-    let i = 0;
-    while (i < weekData.length) {
-      if (weekData[i].isEmpty) {
-        const style = { flexGrow: 0, flexShrink: 0, flexBasis: '2.25rem' };
-        content.push(<EmptyDaysBlock key={`empty-${weekData[i].date.toString()}`} style={style} />);
-        i++;
-      } else {
-        const dayItem = weekData[i];
-        const isSpotlight = isMobile ? isSameDay(dayItem.date, currentDate) : spotlightDay?.getTime() === dayItem.date.getTime();
-        
-        let flexBasis = '1fr';
-        if (isMobile) {
-            flexBasis = '100%';
-        } else if (spotlightDay) {
-            flexBasis = isSpotlight ? '60%' : '10%';
-        }
-
-        const style = {
-            flexBasis,
-            flexGrow: isSpotlight ? 60 : (spotlightDay ? 10 : 1),
-            flexShrink: 1,
-        };
-
-        content.push(
-          <DayColumn
-            key={dayItem.date.toString()}
-            day={dayItem}
-            selectedTaskIds={selectedTaskIds}
-            onToggleTask={handleToggleTaskSelection}
-            onToggleSession={handleToggleSessionSelection}
-            onToggleDay={handleToggleDaySelection}
-            onViewDetails={handleViewDetails}
-            onHover={isMobile ? () => {} : setSpotlightDay}
-            isSpotlight={isSpotlight}
-            style={style}
-          />
-        );
-        i++;
-      }
-    }
-    return content;
-  }
 
   if (isLoadingHistory) {
     return (
@@ -326,25 +257,25 @@ export default function ExplorePageContent() {
             </div>
         </DashboardHeader>
       
-      <motion.div 
-        className="flex-grow w-full overflow-hidden p-4"
-        drag={isMobile ? "x" : false}
-        dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={0.1}
-        onDragEnd={handleDragEnd}
-      >
-        <AnimatePresence>
-            <motion.div
-              key={currentDate.toISOString()}
-              className="flex h-full gap-2"
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.5, ease: 'easeInOut' }}
-            >
-              {renderWeekContent()}
-            </motion.div>
-        </AnimatePresence>
-      </motion.div>
+      <div className="flex-grow w-full overflow-hidden p-0 flex">
+        {weekData.map((day, i) => {
+            const isActive = activeDayIndex === i;
+            return (
+                <DayColumn
+                    key={day.date.toString()}
+                    day={day}
+                    isActive={isActive}
+                    onHoverStart={() => setActiveDayIndex(i)}
+                    onHoverEnd={() => setActiveDayIndex(null)}
+                    selectedTaskIds={selectedTaskIds}
+                    onToggleTask={handleToggleTaskSelection}
+                    onToggleSession={handleToggleSessionSelection}
+                    onToggleDay={handleToggleDaySelection}
+                    onViewDetails={handleViewDetails}
+                />
+            );
+        })}
+      </div>
        <SelectionToolbar
         selectedCount={selectedTaskIds.size}
         onClear={() => setSelectedTaskIds(new Set())}

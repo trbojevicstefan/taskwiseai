@@ -39,19 +39,19 @@ const SessionCard: React.FC<SessionCardProps> = ({ session, selectedTaskIds, onT
   };
   
   return (
-     <Card className="shadow-md bg-background/70 backdrop-blur-sm flex flex-col">
+     <Card className="shadow-md bg-neutral-800/50 border border-neutral-700/80 flex flex-col text-white">
       <CardHeader 
         className="p-3 flex flex-row items-center justify-between space-y-0 cursor-pointer"
         onClick={() => setIsTasksVisible(!isTasksVisible)}
       >
-        <div className={cn("flex items-center gap-2 min-w-0 flex-1", isExpanded && "flex-col items-start gap-1")}>
+        <div className={cn("flex items-center gap-2 min-w-0 flex-1")}>
             <div className="flex items-center gap-2">
                 <ChevronDown className={cn("h-4 w-4 transition-transform text-muted-foreground", !isTasksVisible && "-rotate-90")} />
-                <CardTitle className={cn("text-sm font-semibold truncate", isExpanded && "text-base")} title={session.title}>
-                  {isExpanded ? session.title : `Chat: ${session.title}`}
+                <CardTitle className={cn("text-sm font-semibold truncate")} title={session.title}>
+                  {`Chat: ${session.title}`}
                 </CardTitle>
             </div>
-            <Badge variant="secondary" className="font-mono text-xs">
+            <Badge variant="secondary" className="font-mono text-xs bg-neutral-700 text-neutral-300">
               {selectedTaskCount > 0
                 ? `${selectedTaskCount}/${allTaskIdsInSession.length}`
                 : allTaskIdsInSession.length}
@@ -65,7 +65,7 @@ const SessionCard: React.FC<SessionCardProps> = ({ session, selectedTaskIds, onT
               )}
               aria-label='Select all tasks in session'
           >
-              <Flame className="flame-icon" />
+              <Flame className="flame-icon text-neutral-400" />
           </button>
         </div>
       </CardHeader>
@@ -84,7 +84,7 @@ const SessionCard: React.FC<SessionCardProps> = ({ session, selectedTaskIds, onT
             className="overflow-hidden"
           >
             {session.suggestedTasks && session.suggestedTasks.length > 0 && (
-              <CardContent className="p-3 border-t">
+              <CardContent className="p-3 border-t border-neutral-700/80">
                 <div className="space-y-1 text-sm">
                   {session.suggestedTasks.map((task: ExtractedTaskSchema) => (
                     <TaskItem key={task.id} task={task} selectedIds={selectedTaskIds} onToggle={onToggleTask} onViewDetails={(task) => onViewDetails(task, session)} />
