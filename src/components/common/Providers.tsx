@@ -9,10 +9,11 @@ import { ThemeProvider } from "next-themes";
 import { PasteActionProvider } from '@/contexts/PasteActionContext';
 import GlobalPasteHandler from '@/components/common/GlobalPasteHandler';
 import { ExploreHistoryProvider } from '@/contexts/ExploreHistoryContext';
-import { CanvasHistoryProvider } from '@/contexts/CanvasHistoryContext'; // New
+import { CanvasHistoryProvider } from '@/contexts/CanvasHistoryContext';
 import { FolderProvider } from '@/contexts/FolderContext';
 import { TaskProvider } from '@/contexts/TaskContext';
 import { UIStateProvider } from '@/contexts/UIStateContext';
+import { MeetingHistoryProvider } from '@/contexts/MeetingHistoryContext'; // New
 
 export function Providers({ children }: { children: React.ReactNode }) {
     return (
@@ -27,18 +28,20 @@ export function Providers({ children }: { children: React.ReactNode }) {
             <TaskProvider>
               <FolderProvider>
                 <IntegrationsProvider>
-                  <ChatHistoryProvider>
-                    <PlanningHistoryProvider>
-                      <ExploreHistoryProvider>
-                        <CanvasHistoryProvider>
-                          <PasteActionProvider>
-                            <GlobalPasteHandler />
-                            {children}
-                          </PasteActionProvider>
-                        </CanvasHistoryProvider>
-                      </ExploreHistoryProvider>
-                    </PlanningHistoryProvider>
-                  </ChatHistoryProvider>
+                  <MeetingHistoryProvider>
+                    <ChatHistoryProvider>
+                      <PlanningHistoryProvider>
+                        <ExploreHistoryProvider>
+                          <CanvasHistoryProvider>
+                            <PasteActionProvider>
+                              <GlobalPasteHandler />
+                              {children}
+                            </PasteActionProvider>
+                          </CanvasHistoryProvider>
+                        </ExploreHistoryProvider>
+                      </PlanningHistoryProvider>
+                    </ChatHistoryProvider>
+                  </MeetingHistoryProvider>
                 </IntegrationsProvider>
               </FolderProvider>
             </TaskProvider>
@@ -47,5 +50,3 @@ export function Providers({ children }: { children: React.ReactNode }) {
       </ThemeProvider>
     )
 }
-
-    
