@@ -207,7 +207,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   return (
     <AuthContext.Provider value={{ user, firebaseUser, loading, login, signup, logout, loginWithGoogle, updateUserProfile, completeOnboarding }}>
       {children}
-      {user && !user.onboardingCompleted && <OnboardingWizard />}
     </AuthContext.Provider>
   );
 };

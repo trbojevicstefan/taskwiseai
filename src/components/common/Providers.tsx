@@ -16,16 +16,8 @@ import { UIStateProvider } from '@/contexts/UIStateContext';
 import { MeetingHistoryProvider } from '@/contexts/MeetingHistoryContext';
 
 export function Providers({ children }: { children: React.ReactNode }) {
-    // The OnboardingWizard, rendered inside AuthProvider, needs access to these contexts.
-    // Therefore, they must wrap AuthProvider.
-    const OnboardingDependencies = [
-        FolderProvider,
-        PlanningHistoryProvider,
-        ChatHistoryProvider,
-        ExploreHistoryProvider,
-        MeetingHistoryProvider,
-    ];
-
+    // This provides a clear, hierarchical structure.
+    // AuthProvider is at the top, as other providers may depend on the user's auth state.
     return (
       <ThemeProvider
         attribute="class"
@@ -34,24 +26,29 @@ export function Providers({ children }: { children: React.ReactNode }) {
         disableTransitionOnChange
       >
         <UIStateProvider>
-            <PasteActionProvider>
-                <GlobalPasteHandler />
-                
-                {/* Nest the providers required by the Onboarding Wizard */}
-                {OnboardingDependencies.reduceRight((acc, Provider) => <Provider>{acc}</Provider>,
-                    <AuthProvider>
-                      <TaskProvider>
-                        <IntegrationsProvider>
-                          <CanvasHistoryProvider>
-                              {children}
-                          </CanvasHistoryProvider>
-                        </IntegrationsProvider>
-                      </TaskProvider>
-                    </AuthProvider>
-                )}
-
-            </PasteActionProvider>
+          <PasteActionProvider>
+            <GlobalPasteHandler />
+            <AuthProvider>
+              <FolderProvider>
+                <TaskProvider>
+                    <MeetingHistoryProvider>
+                      <ChatHistoryProvider>
+                        <PlanningHistoryProvider>
+                          <ExploreHistoryProvider>
+                            <CanvasHistoryProvider>
+                              <IntegrationsProvider>
+                                {children}
+                              </IntegrationsProvider>
+                            </CanvasHistoryProvider>
+                          </ExploreHistoryProvider>
+                        </PlanningHistoryProvider>
+                      </ChatHistoryProvider>
+                    </MeetingHistoryProvider>
+                </TaskProvider>
+              </FolderProvider>
+            </AuthProvider>
+          </PasteActionProvider>
         </UIStateProvider>
       </ThemeProvider>
-    )
+    );
 }

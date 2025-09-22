@@ -12,8 +12,9 @@ import {
   Sidebar,
   SidebarHeader,
   SidebarContent,
-} from '@/components/ui/sidebar';
+} from '@/components/ui/sidebar'; 
 import AnimatedTaskHero from '@/components/landing/AnimatedTaskHero';
+import OnboardingWizard from '@/components/auth/OnboardingWizard';
 
 const DashboardContentWrapper = ({ children }: { children: ReactNode }) => {
   const { user, loading } = useAuth();
@@ -38,9 +39,13 @@ const DashboardContentWrapper = ({ children }: { children: ReactNode }) => {
       </div>
     );
   }
-  
-  // The OnboardingWizard is now correctly rendered from within the AuthProvider
-  return <>{children}</>;
+
+  return (
+    <>
+      {!user.onboardingCompleted && <OnboardingWizard />}
+      {children}
+    </>
+  );
 };
 
 export default function DashboardPageLayout({ children }: { children: ReactNode }) {
