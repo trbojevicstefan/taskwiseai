@@ -28,7 +28,7 @@ const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
   return ids;
 };
 
-const EmptyDaysBlock: React.FC<{ days: DayData[] }> = ({ days }) => {
+const EmptyDaysBlock: React.FC<{ days: DayData[], width: string }> = ({ days, width }) => {
   const startDay = days[0].date;
   const endDay = days[days.length - 1].date;
   const isSingleDay = days.length === 1;
@@ -38,9 +38,9 @@ const EmptyDaysBlock: React.FC<{ days: DayData[] }> = ({ days }) => {
   return (
     <motion.div
       layout
+      animate={{ width }}
       transition={{ type: "spring", stiffness: 400, damping: 30 }}
       className="h-full flex flex-col rounded-lg bg-muted/20 border border-border/20 opacity-60"
-      style={{ flexGrow: days.length * 0.2 }} // Make it take less space
     >
         <div className="flex items-center justify-center p-3 border-b border-border/20">
             <h3 className="font-semibold text-xs text-muted-foreground">{text}</h3>
@@ -201,6 +201,12 @@ export default function ExplorePageContent() {
 
   const renderWeekContent = () => {
     const content = [];
+    const activeDaysCount = weekData.filter(d => !d.isEmpty).length;
+    
+    // Define expanded and collapsed widths
+    const expandedWidth = activeDaysCount > 1 ? '40%' : '100%';
+    const collapsedWidth = activeDaysCount > 1 ? `${(100 - 40) / (activeDaysCount - 1)}%` : '0%';
+
     let i = 0;
     while (i < weekData.length) {
       if (weekData[i].isEmpty) {
@@ -209,10 +215,13 @@ export default function ExplorePageContent() {
           emptyGroup.push(weekData[i]);
           i++;
         }
-        content.push(<EmptyDaysBlock key={`empty-${emptyGroup[0].date.toString()}`} days={emptyGroup} />);
+        const width = `calc(${emptyGroup.length} * (100% / ${weekData.length}) - ${emptyGroup.length * 0.5}rem)`;
+        content.push(<EmptyDaysBlock key={`empty-${emptyGroup[0].date.toString()}`} days={emptyGroup} width={width} />);
       } else {
         const dayItem = weekData[i];
         const isExpanded = expandedDay?.getTime() === dayItem.date?.getTime();
+        const width = activeDaysCount > 1 ? (isExpanded ? expandedWidth : collapsedWidth) : '100%';
+
         content.push(
           <DayColumn
             key={dayItem.date.toString()}
@@ -223,7 +232,7 @@ export default function ExplorePageContent() {
             onToggleDay={handleToggleDaySelection}
             onViewDetails={handleViewDetails}
             onHover={setExpandedDay}
-            isExpanded={isExpanded}
+            width={width}
           />
         );
         i++;

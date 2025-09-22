@@ -28,7 +28,7 @@ interface DayColumnProps {
   onToggleDay: (day: DayData, isSelected: boolean) => void;
   onViewDetails: (task: ExtractedTaskSchema, session: ChatSession) => void;
   onHover: (date: Date | null) => void;
-  isExpanded: boolean;
+  width: string;
 }
 
 const SessionCard: React.FC<{
@@ -38,7 +38,7 @@ const SessionCard: React.FC<{
   onToggleTask: (taskId: string, isSelected: boolean) => void;
   onViewDetails: (task: ExtractedTaskSchema, session: ChatSession) => void;
 }> = ({ session, selectedTaskIds, onToggleSession, onToggleTask, onViewDetails }) => {
-  const [isTasksVisible, setIsTasksVisible] = useState(false); // Default to collapsed
+  const [isTasksVisible, setIsTasksVisible] = useState(true);
 
   const allTaskIdsInSession = session.suggestedTasks.flatMap(getTaskAndAllDescendantIds);
   const selectedTaskCount = allTaskIdsInSession.filter(id => selectedTaskIds.has(id)).length;
@@ -119,7 +119,7 @@ const getHeatLevel = (taskCount: number) => {
 };
 
 
-const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTask, onToggleSession, onToggleDay, onViewDetails, onHover, isExpanded }) => {
+const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTask, onToggleSession, onToggleDay, onViewDetails, onHover, width }) => {
   const isFutureDay = isFuture(day.date) && !isSameDay(day.date, new Date());
   const isTodayDay = isToday(day.date);
 
@@ -133,12 +133,11 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
       layout
       onHoverStart={() => onHover(day.date)}
       onHoverEnd={() => onHover(null)}
-      animate={{ flexGrow: isExpanded ? 3 : 1 }}
+      animate={{ width }}
       transition={{ type: "spring", stiffness: 400, damping: 30 }}
       className={cn(
-        "h-full flex flex-col rounded-lg transition-all duration-300 group relative border z-10", // Added z-10
-        isExpanded ? "shadow-2xl" : "shadow-md", // Enhanced shadow on expand
-        isTodayDay ? "border-primary/60" : "border-border/50",
+        "h-full flex flex-col rounded-lg transition-all duration-300 group relative border z-10",
+        isTodayDay ? "border-primary/60 shadow-lg" : "border-border/50 shadow-md",
         day.isEmpty && "bg-muted/10 opacity-70",
         !day.isEmpty && "bg-card/50"
       )}
@@ -150,8 +149,8 @@ const DayColumn: React.FC<DayColumnProps> = ({ day, selectedTaskIds, onToggleTas
       >
         <div className="flex items-center gap-2 overflow-hidden">
             <div className="flex flex-col items-center">
-              <h3 className={cn("font-semibold text-sm", isFutureDay && "text-muted-foreground", isExpanded && "text-base")}>{format(day.date, 'E')}</h3>
-              <p className={cn("text-2xl font-bold", isFutureDay && "text-muted-foreground", isExpanded && "text-3xl")}>{format(day.date, 'd')}</p>
+              <h3 className={cn("font-semibold text-sm", isFutureDay && "text-muted-foreground")}>{format(day.date, 'E')}</h3>
+              <p className={cn("text-2xl font-bold", isFutureDay && "text-muted-foreground")}>{format(day.date, 'd')}</p>
             </div>
             {day.totalTasks > 0 && <Badge variant="destructive" className={cn("transition-opacity border-none", `heat-level-${heatLevel}-badge`)}>{day.totalTasks} Tasks</Badge>}
         </div>
