@@ -1,8 +1,8 @@
 // src/components/dashboard/explore/TaskItem.tsx
 import React, { useMemo, useState } from 'react';
-import type { ExtractedTaskSchema, ChatSession } from '@/types/chat';
+import type { ExtractedTaskSchema } from '@/types/chat';
 import { cn } from '@/lib/utils';
-import { Flame, Share2, UserPlus, CalendarDays, Trash2, MoreVertical, Edit3 } from 'lucide-react';
+import { Flame, Share2, UserPlus, Edit3, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -43,8 +43,7 @@ const TaskItem: React.FC<TaskItemProps> = ({ task, level = 0, selectedIds, onTog
 
   return (
     <div
-      className="group"
-      style={{ marginLeft: `${level * 1.25}rem` }}
+      className={cn("group", level > 0 && "ml-5 pl-3 border-l border-dashed border-border/50")}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onDoubleClick={() => onViewDetails(task)}
@@ -60,9 +59,15 @@ const TaskItem: React.FC<TaskItemProps> = ({ task, level = 0, selectedIds, onTog
         >
           <Flame className="flame-icon" />
         </button>
-        <span className={cn("text-sm font-medium leading-none cursor-pointer", isSelected && "text-foreground/90")}>
-          {task.title}
-        </span>
+        <div className="flex-1 min-w-0">
+          <span className={cn(
+              "font-medium leading-none cursor-pointer",
+              level === 0 ? "text-sm text-foreground/90" : "text-xs text-muted-foreground",
+              isSelected && "text-foreground"
+          )}>
+            {task.title}
+          </span>
+        </div>
         <AnimatePresence>
           {isHovered && (
             <motion.div

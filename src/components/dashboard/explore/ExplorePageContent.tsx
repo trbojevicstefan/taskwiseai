@@ -6,19 +6,19 @@ import { motion } from 'framer-motion';
 import { startOfWeek, endOfWeek, eachDayOfInterval, format, isSameDay, addWeeks, subWeeks } from 'date-fns';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { useAuth } from '@/contexts/AuthContext';
-import { Loader2, Calendar, ChevronLeft, ChevronRight, ToggleRight, ToggleLeft, ListFilter, Users, MessageSquare, Briefcase } from 'lucide-react';
+import { Loader2, Calendar, ChevronLeft, ChevronRight, ToggleRight, ToggleLeft, ListFilter } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@/components/ui/dropdown-menu';
 import DashboardHeader from '../DashboardHeader';
 import DayColumn from './DayColumn';
-import type { ChatSession, ExtractedTaskSchema } from '@/types/chat';
+import type { ChatSession } from '@/types/chat';
+import type { ExtractedTaskSchema } from '@/types/chat';
 import SelectionToolbar from './SelectionToolbar';
 import { cn } from '@/lib/utils';
 import type { DayData } from './types';
 import { useToast } from "@/hooks/use-toast";
 import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog';
-
 
 const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
   const ids = [task.id];
@@ -203,10 +203,6 @@ export default function ExplorePageContent() {
     const content = [];
     const activeDaysCount = weekData.filter(d => !d.isEmpty).length;
     
-    // Define expanded and collapsed widths
-    const expandedWidth = activeDaysCount > 1 ? '40%' : '100%';
-    const collapsedWidth = activeDaysCount > 1 ? `${(100 - 40) / (activeDaysCount - 1)}%` : '0%';
-
     let i = 0;
     while (i < weekData.length) {
       if (weekData[i].isEmpty) {
@@ -220,7 +216,17 @@ export default function ExplorePageContent() {
       } else {
         const dayItem = weekData[i];
         const isExpanded = expandedDay?.getTime() === dayItem.date?.getTime();
-        const width = activeDaysCount > 1 ? (isExpanded ? expandedWidth : collapsedWidth) : '100%';
+        
+        let width;
+        if (activeDaysCount > 1) {
+            if (isExpanded) {
+                width = '40%';
+            } else {
+                width = `${(100 - 40) / (activeDaysCount - 1)}%`;
+            }
+        } else {
+            width = '100%';
+        }
 
         content.push(
           <DayColumn
