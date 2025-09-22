@@ -1,4 +1,3 @@
-
 // src/components/auth/OnboardingWizard.tsx
 "use client";
 
@@ -9,15 +8,16 @@ import { useFolders } from '@/contexts/FolderContext';
 import { usePlanningHistory } from '@/contexts/PlanningHistoryContext';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { useExploreHistory } from '@/contexts/ExploreHistoryContext';
+import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import { summarizeAndExtractFromTranscript } from '@/ai/flows/summarize-and-extract-from-transcript';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Loader2, Building, FolderPlus, Sparkles, Check, PartyPopper, MessageSquare, Brain, MousePointer, Share2, MoveHorizontal } from 'lucide-react';
 import { Logo } from '@/components/ui/logo';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { extractTasksFromChat } from '@/ai/flows/extract-tasks';
 import { generateMindMap } from '@/ai/flows/generate-mind-map-flow';
 import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 import type { ExtractedTaskSchema } from '@/types/chat';
@@ -86,6 +86,7 @@ const OnboardingWizard = () => {
     const { createNewPlanningSession, setActivePlanningSessionId } = usePlanningHistory();
     const { createNewSession: createNewChatSession, updateSession: updateChatSession } = useChatHistory();
     const { createNewExploreSession } = useExploreHistory();
+    const { createNewMeeting } = useMeetingHistory();
     const { toast } = useToast();
     const router = useRouter();
 
@@ -164,28 +165,26 @@ const OnboardingWizard = () => {
 
         try {
             if (template === 'chat') {
-                const { tasks, chatResponseText, people } = await extractTasksFromChat({ message: meetingTranscriptExample, isFirstMessage: true });
-                const tasksWithIds = assignUniqueIds(tasks);
+                const result = await summarizeAndExtractFromTranscript({ transcript: meetingTranscriptExample });
+                const meetingTitle = `Meeting: ${result.summary.substring(0, 50)}...`;
+
+                const meetingData = {
+                    title: meetingTitle,
+                    originalTranscript: meetingTranscriptExample,
+                    summary: result.summary,
+                    attendees: result.attendees,
+                    extractedTasks: result.actionItems.map(item => ({...item, subtasks: [] })),
+                };
                 
-                const newSession = await createNewChatSession({ text: "Here is a meeting transcript, can you pull out the action items?", sender: 'user', id: 'onboarding-msg-1', name: 'You', timestamp: Date.now(), attachedContent: meetingTranscriptExample });
-                if (newSession) {
-                    await updateChatSession(newSession.id, { 
-                        title: "Meeting Summary Example",
-                        suggestedTasks: tasksWithIds,
-                        people: people, // Save the discovered people
-                        messages: [
-                            ...newSession.messages,
-                            { id: `ai-msg-${Date.now()}`, text: chatResponseText, sender: 'ai', timestamp: Date.now(), name: "TaskWise AI" }
-                        ]
-                    });
-                }
+                await createNewMeeting(meetingData);
+                router.push('/meetings'); // Navigate to the meetings page
                 setCurrentStep(4);
 
             } else if (template === 'plan') {
                 const tasksWithIds = assignUniqueIds(birthdayPlanTasks);
                 await createNewPlanningSession("Plan a Birthday Party", tasksWithIds.map(t => sanitizeTaskForFirestore(t)), "Birthday Party Plan");
+                router.push('/planning'); // Navigate to the planning page
                 setCurrentStep(4);
-                // No need to route here, the final step will handle it.
 
             } else if (template === 'explore') {
                 const result = await generateMindMap({ topic: cakeTopic });
@@ -193,6 +192,7 @@ const OnboardingWizard = () => {
                     const rootTask = assignUniqueIds([result.rootTask])[0];
                     await createNewExploreSession(cakeTopic, [sanitizeTaskForFirestore(rootTask)], result.rootTask.title);
                 }
+                router.push('/explore'); // Navigate to the explore page
                 setCurrentStep(4);
             }
 
@@ -277,8 +277,8 @@ const OnboardingWizard = () => {
                                     <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleTemplateSelection('chat')} disabled={isLoading}>
                                         <MessageSquare className="mr-4 h-6 w-6 text-blue-500"/>
                                         <div>
-                                            <p className="font-semibold">Meeting Task Extraction</p>
-                                            <p className="text-xs text-muted-foreground">Extract action items from a sample meeting transcript.</p>
+                                            <p className="font-semibold">Process a Meeting</p>
+                                            <p className="text-xs text-muted-foreground">Extract summary & tasks from a sample meeting transcript.</p>
                                         </div>
                                     </Button>
                                      <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleTemplateSelection('plan')} disabled={isLoading}>
@@ -376,3 +376,5 @@ const OnboardingWizard = () => {
 };
 
 export default OnboardingWizard;
+
+    
