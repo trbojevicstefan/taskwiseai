@@ -197,7 +197,7 @@ export default function PlanningPageContent() {
     updatePlanningSession,
   } = usePlanningHistory();
   const { folders } = useFolders();
-  const { showCopyHint, setShowCopyHint, generationStyle, setGenerationStyle } = useUIState();
+  const { showCopyHint, setShowCopyHint } = useUIState();
   
   const [isInputAreaVisible, setIsInputAreaVisible] = useState(true);
 
@@ -374,8 +374,7 @@ export default function PlanningPageContent() {
   const handleNewPlan = async () => {
     setIsGeneratingInitialPlan(true);
     await createNewPlanningSession("", []); 
-    // useEffect listening to activePlanningSessionId will clear component states
-    // and setEditableTitle to "New Plan" or similar from the newly created session.
+    setPastedContent('');
     toast({title: "New Plan Started"});
     setIsGeneratingInitialPlan(false);
   };
@@ -837,10 +836,21 @@ export default function PlanningPageContent() {
 
   const handleSavePastedContent = () => {
     setPastedContent(editedPastedContent);
+    if (activePlanningSessionId) {
+        updateActivePlanningSession({ inputText: editedPastedContent });
+    }
     setIsFullTextViewerOpen(false);
     toast({ title: "Content Updated", description: "The attached content has been saved."});
   };
   
+  const handleClearPastedContent = () => {
+    setPastedContent('');
+    if (activePlanningSessionId) {
+        updateActivePlanningSession({ inputText: '' });
+    }
+    toast({ title: "Content Cleared" });
+  };
+
   const handleOpenAssignPersonDialog = (task: DisplayTask | null = null) => {
     if (task) {
       setTaskToAssign(task);
@@ -988,7 +998,6 @@ export default function PlanningPageContent() {
   };
 
   const anyProcessing = isGeneratingInitialPlan || isProcessingSubtasks || isProcessingBatchBriefs || isProcessingSimplify;
-  const CurrentStyleIcon = styleOptions.find(opt => opt.id === generationStyle)?.icon || Sparkles;
   
   const headerTitle = (
       <div className="flex items-center gap-2 flex-grow min-w-0">
@@ -1047,7 +1056,7 @@ export default function PlanningPageContent() {
                         <div className="flex items-center gap-1">
                             <Button size="xs" variant="ghost" className="h-7" onClick={() => {setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(true);}}>Edit</Button>
                             <Button size="xs" variant="ghost" className="h-7" onClick={() => {setEditedPastedContent(pastedContent); setIsFullTextViewerOpen(true); setIsEditingPastedContent(false);}}>View</Button>
-                            <Button size="xs" variant="ghost" className="h-7 text-destructive hover:text-destructive" onClick={() => setPastedContent('')}><ClearIcon className="mr-1.5 h-3 w-3" />Clear</Button>
+                            <Button size="xs" variant="ghost" className="h-7 text-destructive hover:text-destructive" onClick={handleClearPastedContent}><ClearIcon className="mr-1.5 h-3 w-3" />Clear</Button>
                         </div>
                     </div>
                   </div>
@@ -1078,32 +1087,6 @@ export default function PlanningPageContent() {
                        <X className="mr-2 h-4 w-4" /> Cancel Edit
                     </Button>
                 )}
-                <div className="flex items-center gap-2 ml-auto">
-                    <Popover>
-                        <PopoverTrigger asChild>
-                          <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-primary gap-2">
-                            <CurrentStyleIcon className="h-4 w-4" />
-                            <span className="text-xs">{styleOptions.find(o => o.id === generationStyle)?.label}</span>
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-1">
-                           <div className="grid grid-cols-2 gap-1">
-                             {styleOptions.map(opt => (
-                                <Button
-                                    key={opt.id}
-                                    variant={generationStyle === opt.id ? "secondary" : "ghost"}
-                                    size="sm"
-                                    onClick={() => setGenerationStyle(opt.id)}
-                                    className="justify-start"
-                                >
-                                    <opt.icon className="mr-2 h-4 w-4"/>
-                                    {opt.label}
-                                </Button>
-                             ))}
-                           </div>
-                        </PopoverContent>
-                      </Popover>
-                </div>
               </div>
             </div>
           )}
