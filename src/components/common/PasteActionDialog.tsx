@@ -3,7 +3,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { usePasteAction } from '@/contexts/PasteActionContext';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { usePlanningHistory } from '@/contexts/PlanningHistoryContext';
@@ -14,6 +14,7 @@ import { processPastedContent } from '@/ai/flows/process-pasted-content';
 import { Button } from '@/components/ui/button';
 import { X, MessageSquare, Brain, Users } from 'lucide-react';
 import CreatingMeetingAnimation from '../auth/CreatingMeetingAnimation';
+import { updateMeetingInFirestore } from '@/lib/firebase/firestore';
 
 const Step = ({ children }: { children: React.ReactNode }) => (
     <motion.div
@@ -48,7 +49,7 @@ const PasteActionDialog = () => {
     const { isDialogOpen, closePasteDialog, pastedText } = usePasteAction();
     const { createNewSession: createNewChatSession } = useChatHistory();
     const { createNewPlanningSession } = usePlanningHistory();
-    const { createNewMeeting } = useMeetingHistory();
+    const { createNewMeeting, updateMeeting } = useMeetingHistory();
 
     const [isProcessing, setIsProcessing] = useState(false);
 
@@ -84,7 +85,7 @@ const PasteActionDialog = () => {
                     
                     // 4. Update meeting with links
                     if (newChat && newPlan) {
-                        await updateMeetingInFirestore(newMeeting.id, {
+                        await updateMeeting(newMeeting.id, {
                             chatSessionId: newChat.id,
                             planningSessionId: newPlan.id
                         });
@@ -141,7 +142,7 @@ const PasteActionDialog = () => {
                             <p className="text-muted-foreground">How should we process this content?</p>
                         </div>
 
-                        <div className="flex-grow my-4 p-3 bg-background/50 rounded-lg border overflow-hidden relative text-sm">
+                        <div className="flex-grow my-4 p-3 bg-background/50 rounded-lg border overflow-hidden relative text-sm max-h-40">
                              <pre className="text-xs text-muted-foreground whitespace-pre-wrap font-mono break-words h-full overflow-y-auto">
                                 <code>{pastedText?.substring(0, 500) + (pastedText && pastedText.length > 500 ? "..." : "")}</code>
                             </pre>
@@ -196,12 +197,5 @@ const PasteActionDialog = () => {
         </div>
     );
 };
-
-// Helper function not exported from the module
-async function updateMeetingInFirestore(meetingId: string, data: any) {
-  // This is a mock function for the dialog.
-  // The real one is in the MeetingHistoryContext.
-  console.log("Updating meeting in Firestore (mock):", meetingId, data);
-}
 
 export default PasteActionDialog;
