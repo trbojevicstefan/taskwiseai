@@ -1,4 +1,3 @@
-
 // src/components/common/Providers.tsx
 "use client";
 
@@ -27,29 +26,29 @@ export function Providers({ children }: { children: React.ReactNode }) {
         disableTransitionOnChange
       >
         <UIStateProvider>
-          <PasteActionProvider>
-            <AuthProvider>
-              <FolderProvider>
-                <TaskProvider>
-                  <MeetingHistoryProvider>
-                    <ChatHistoryProvider>
-                      <PlanningHistoryProvider>
-                        <ExploreHistoryProvider>
-                          <CanvasHistoryProvider>
-                            <IntegrationsProvider>
-                              {/* GlobalPasteHandler must be INSIDE all the providers it might need to use */}
-                              <GlobalPasteHandler />
-                              {children}
-                            </IntegrationsProvider>
-                          </CanvasHistoryProvider>
-                        </ExploreHistoryProvider>
-                      </PlanningHistoryProvider>
-                    </ChatHistoryProvider>
-                  </MeetingHistoryProvider>
-                </TaskProvider>
-              </FolderProvider>
-            </AuthProvider>
-          </PasteActionProvider>
+          <AuthProvider>
+            <FolderProvider>
+              <TaskProvider>
+                <MeetingHistoryProvider>
+                  <ChatHistoryProvider>
+                    <PlanningHistoryProvider>
+                      <ExploreHistoryProvider>
+                        <CanvasHistoryProvider>
+                          <IntegrationsProvider>
+                             <PasteActionProvider>
+                                {/* GlobalPasteHandler must be INSIDE all the providers it might need to use */}
+                                <GlobalPasteHandler />
+                                {children}
+                              </PasteActionProvider>
+                          </IntegrationsProvider>
+                        </CanvasHistoryProvider>
+                      </ExploreHistoryProvider>
+                    </PlanningHistoryProvider>
+                  </ChatHistoryProvider>
+                </MeetingHistoryProvider>
+              </TaskProvider>
+            </FolderProvider>
+          </AuthProvider>
         </UIStateProvider>
       </ThemeProvider>
     );

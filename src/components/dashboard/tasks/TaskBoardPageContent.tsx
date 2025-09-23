@@ -23,7 +23,7 @@ import type { NestedTask } from '@/types/task-board';
 
 export default function TaskBoardPageContent() {
   const { user } = useAuth();
-  const { tasks: allTasks, updateTask, isLoadingTasks, projects, isLoadingProjects } from useTasks();
+  const { tasks: allTasks, updateTask, isLoadingTasks, projects, isLoadingProjects } = useTasks();
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
 
   // Set the first project as active by default
@@ -94,14 +94,13 @@ export default function TaskBoardPageContent() {
 
     if (active.id !== over?.id && over) {
         const activeTask = allTasks.find(t => t.id === active.id);
-        const overTask = allTasks.find(t => t.id === over.id);
-
+        
         if (!activeTask) return;
 
         // Determine the new status from the column the task was dropped into.
-        const overColumnStatus = (over.data.current?.sortable.containerId || overTask?.status) as Task['status'];
+        const overColumnStatus = over.data.current?.sortable.containerId as Task['status'];
         
-        if (activeTask.status !== overColumnStatus) {
+        if (activeTask.status !== overColumnStatus && overColumnStatus) {
             await updateTask(active.id as string, { status: overColumnStatus });
             toast({ title: "Task Moved", description: `Task status updated to "${overColumnStatus}".`});
         }
