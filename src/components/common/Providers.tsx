@@ -8,7 +8,6 @@ import { IntegrationsProvider } from '@/contexts/IntegrationsContext';
 import { ThemeProvider } from "next-themes";
 import { PasteActionProvider } from '@/contexts/PasteActionContext';
 import GlobalPasteHandler from '@/components/common/GlobalPasteHandler';
-import { ExploreHistoryProvider } from '@/contexts/ExploreHistoryContext';
 import { FolderProvider } from '@/contexts/FolderContext';
 import { TaskProvider } from '@/contexts/TaskContext';
 import { UIStateProvider } from '@/contexts/UIStateContext';
@@ -30,7 +29,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
                 <MeetingHistoryProvider>
                   <ChatHistoryProvider>
                     <PlanningHistoryProvider>
-                      <ExploreHistoryProvider>
                           <IntegrationsProvider>
                              <PasteActionProvider>
                                 <TaskProvider>
@@ -40,7 +38,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
                                 </TaskProvider>
                               </PasteActionProvider>
                           </IntegrationsProvider>
-                      </ExploreHistoryProvider>
                     </PlanningHistoryProvider>
                   </ChatHistoryProvider>
                 </MeetingHistoryProvider>

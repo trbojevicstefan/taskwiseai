@@ -26,7 +26,6 @@ import type { Project } from "@/types/project";
 import type { Task } from "@/types/project";
 import type { ChatSession, Message } from "@/types/chat";
 import type { PlanningSession } from "@/types/chat";
-import type { ExploreSession } from "@/types/chat";
 import type { ExtractedTaskSchema } from "@/types/chat";
 import type { Folder } from '@/types/folder';
 import type { Person, PersonWithTaskCount } from '@/types/person';
@@ -154,21 +153,17 @@ export const deleteFolder = async (userId: string, folderId: string) => {
   // 2. Find all sessions in the deleted folder and un-file them
   const chatSessionsRef = collection(db, chatSessionCollectionPath(userId));
   const planningSessionsRef = collection(db, planningSessionCollectionPath(userId));
-  const exploreSessionsRef = collection(db, exploreSessionCollectionPath(userId));
 
   const qChat = query(chatSessionsRef, where("folderId", "==", folderId));
   const qPlan = query(planningSessionsRef, where("folderId", "==", folderId));
-  const qExplore = query(exploreSessionsRef, where("folderId", "==", folderId));
 
-  const [chatSnap, planSnap, exploreSnap] = await Promise.all([
+  const [chatSnap, planSnap] = await Promise.all([
     getDocs(qChat),
     getDocs(qPlan),
-    getDocs(qExplore),
   ]);
   
   chatSnap.forEach(doc => batch.update(doc.ref, { folderId: null }));
   planSnap.forEach(doc => batch.update(doc.ref, { folderId: null }));
-  exploreSnap.forEach(doc => batch.update(doc.ref, { folderId: null }));
   
   // 3. Find all sub-folders and un-file them (set parentId to null)
   const allFoldersRef = collection(db, folderPath(userId));
@@ -276,32 +271,6 @@ export const updatePlanningSessionInFirestore = (userId: string, sessionId: stri
 
 export const deletePlanningSessionFromFirestore = (userId: string, sessionId: string): Promise<void> =>
   deleteDocument(planningSessionCollectionPath(userId), sessionId);
-
-
-// --- Explore Sessions ---
-const exploreSessionCollectionPath = (userId: string) => `users/${userId}/exploreSessions`;
-
-export const addExploreSessionToFirestore = async (userId: string, sessionData: Omit<ExploreSession, 'id' | 'userId' | 'createdAt' | 'lastActivityAt'>): Promise<string> => {
-  const { db } = getFirebaseServices();
-  if (!db) throw new Error("Firestore not initialized.");
-  const dataWithTimestamps = {
-    ...sessionData,
-    userId,
-    createdAt: serverTimestamp(),
-    lastActivityAt: serverTimestamp(),
-  };
-  const docRef = await addDoc(collection(db, exploreSessionCollectionPath(userId)), dataWithTimestamps);
-  return docRef.id;
-};
-
-export const onUserExploreSessionsSnapshot = (userId: string, callback: (sessions: ExploreSession[]) => void): (() => void) =>
-  onCollectionSnapshot<ExploreSession>(exploreSessionCollectionPath(userId), callback, [orderBy("lastActivityAt", "desc")]);
-
-export const updateExploreSessionInFirestore = (userId: string, sessionId: string, data: Partial<ExploreSession>): Promise<void> =>
-  updateDocument(exploreSessionCollectionPath(userId), sessionId, { ...data, lastActivityAt: serverTimestamp() });
-
-export const deleteExploreSessionFromFirestore = (userId: string, sessionId: string): Promise<void> =>
-  deleteDocument(exploreSessionCollectionPath(userId), sessionId);
 
 // --- Meetings ---
 const meetingCollectionPath = (userId: string) => `users/${userId}/meetings`;

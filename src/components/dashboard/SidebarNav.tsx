@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { usePlanningHistory } from '@/contexts/PlanningHistoryContext';
-import { useExploreHistory } from '@/contexts/ExploreHistoryContext';
 import { useFolders } from '@/contexts/FolderContext';
 import type { Folder } from '@/types/folder';
 import {
@@ -93,16 +92,6 @@ export default function SidebarNav() {
     isLoadingPlanningHistory,
   } = usePlanningHistory();
 
-  const {
-    exploreSessions,
-    activeExploreSessionId,
-    setActiveExploreSessionId,
-    deleteExploreSession,
-    updateExploreSessionTitle,
-    updateExploreSession,
-    isLoadingExploreHistory,
-  } = useExploreHistory();
-
   const [editingId, setEditingId] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState("");
   const [creatingFolderWithParent, setCreatingFolderWithParent] = useState<string | null | 'root'>(null);
@@ -121,7 +110,6 @@ export default function SidebarNav() {
          switch (item.type) {
            case 'chat': updateChatSessionTitle(item.id, newTitle.trim()); break;
            case 'plan': updatePlanningSessionTitle(item.id, newTitle.trim()); break;
-           case 'explore': updateExploreSessionTitle(item.id, newTitle.trim()); break;
          }
       }
     }
@@ -129,7 +117,7 @@ export default function SidebarNav() {
     setNewTitle("");
   };
   
-  const handleSelectSession = (sessionType: 'chat' | 'plan' | 'explore', sessionId: string) => {
+  const handleSelectSession = (sessionType: 'chat' | 'plan', sessionId: string) => {
       switch (sessionType) {
         case 'chat':
             setActiveChatSessionId(sessionId);
@@ -138,10 +126,6 @@ export default function SidebarNav() {
         case 'plan':
             setActivePlanningSessionId(sessionId);
             if (pathname !== '/planning') router.push('/planning');
-            break;
-        case 'explore':
-            setActiveExploreSessionId(sessionId);
-            if (pathname !== '/explore') router.push('/explore');
             break;
     }
   };
@@ -154,7 +138,6 @@ export default function SidebarNav() {
           switch (item.type) {
               case 'chat': updateChatSession(item.id, updatePayload); break;
               case 'plan': updatePlanningSession(item.id, updatePayload); break;
-              case 'explore': updateExploreSession(item.id, updatePayload); break;
           }
       }
   };
@@ -171,13 +154,12 @@ export default function SidebarNav() {
     return [
       ...chatSessions.map(s => ({...s, type: 'chat', icon: MessageCircleIcon})),
       ...planningSessions.map(s => ({...s, type: 'plan', icon: Brain})),
-      ...exploreSessions.map(s => ({...s, type: 'explore', icon: Search})),
     ].sort((a,b) => {
         const timeA = a.lastActivityAt?.toMillis ? a.lastActivityAt.toMillis() : (a.lastActivityAt ? new Date(a.lastActivityAt).getTime() : 0);
         const timeB = b.lastActivityAt?.toMillis ? b.lastActivityAt.toMillis() : (b.lastActivityAt ? new Date(b.lastActivityAt).getTime() : 0);
         return timeB - timeA;
     });
-  }, [chatSessions, planningSessions, exploreSessions]);
+  }, [chatSessions, planningSessions]);
 
   const folderStructure = useMemo(() => {
       const folderMap: Map<string, Folder & { children: Folder[] }> = new Map(
@@ -272,10 +254,6 @@ export default function SidebarNav() {
             isActive = activePlanningSessionId === id && pathname === '/planning';
             handleDelete = () => deletePlanningSession(id);
             break;
-        case 'explore':
-             isActive = activeExploreSessionId === id && pathname === '/explore';
-             handleDelete = () => deleteExploreSession(id);
-             break;
      }
 
      const isEditing = editingId === `session-${id}`;
@@ -461,11 +439,10 @@ export default function SidebarNav() {
             </AccordionItem>
         </Accordion>
     );
-  }, [allHistoryItems, folders, editingId, newTitle, creatingFolderWithParent, newFolderName, pathname, activeChatSessionId, activePlanningSessionId, activeExploreSessionId, folderStructure]);
+  }, [allHistoryItems, folders, editingId, newTitle, creatingFolderWithParent, newFolderName, pathname, activeChatSessionId, activePlanningSessionId, folderStructure]);
 
   const unfiledChats = useMemo(() => allHistoryItems.filter(item => item.type === 'chat' && !item.folderId), [allHistoryItems]);
   const unfiledPlans = useMemo(() => allHistoryItems.filter(item => item.type === 'plan' && !item.folderId), [allHistoryItems]);
-  const unfiledExplores = useMemo(() => allHistoryItems.filter(item => item.type === 'explore' && !item.folderId), [allHistoryItems]);
   
   return (
     <nav className="flex flex-col h-full">
@@ -499,7 +476,7 @@ export default function SidebarNav() {
       </div>
 
         <div className="group-data-[collapsible=icon]:hidden px-2">
-            <Accordion type="multiple" className="w-full" defaultValue={['folders', 'chats', 'plans', 'explores']}>
+            <Accordion type="multiple" className="w-full" defaultValue={['folders', 'chats', 'plans']}>
                 <AccordionItem value="folders">
                      <div className="flex items-center justify-between py-2 text-sidebar-foreground/70 hover:text-sidebar-foreground/90 text-xs font-semibold">
                       <div className="flex items-center gap-2">
@@ -560,21 +537,6 @@ export default function SidebarNav() {
                         <AccordionContent>
                            <div className="space-y-0.5">
                               {unfiledPlans.map(renderSessionItem)}
-                           </div>
-                        </AccordionContent>
-                    </AccordionItem>
-                 )}
-                 {unfiledExplores.length > 0 && (
-                    <AccordionItem value="explores">
-                        <AccordionTrigger className="text-sidebar-foreground/70 hover:no-underline hover:text-sidebar-foreground/90 text-xs font-semibold py-2">
-                           <div className="flex items-center gap-2">
-                              <Search size={14}/>
-                              <span>Explorations</span>
-                           </div>
-                        </AccordionTrigger>
-                        <AccordionContent>
-                           <div className="space-y-0.5">
-                              {unfiledExplores.map(renderSessionItem)}
                            </div>
                         </AccordionContent>
                     </AccordionItem>

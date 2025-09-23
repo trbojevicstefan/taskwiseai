@@ -8,7 +8,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useFolders } from '@/contexts/FolderContext';
 import { usePlanningHistory } from '@/contexts/PlanningHistoryContext';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
-import { useExploreHistory } from '@/contexts/ExploreHistoryContext';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
@@ -79,15 +78,11 @@ const birthdayPlanTasks: ExtractedTaskSchema[] = [
     ], description: null, dueAt: null, aiAssistanceText: null, firestoreTaskId: null, addedToProjectId: null, addedToProjectName: null, researchBrief: null, assigneeName: null },
 ];
 
-const cakeTopic = "Bake a delicious chocolate cake";
-
-
 const OnboardingWizard = () => {
     const { user, updateUserProfile, completeOnboarding } = useAuth();
     const { addFolder } = useFolders();
     const { createNewPlanningSession } = usePlanningHistory();
     const { createNewSession: createNewChatSession } = useChatHistory();
-    const { createNewExploreSession } = useExploreHistory();
     const { createNewMeeting } = useMeetingHistory();
     const { toast } = useToast();
     const router = useRouter();
@@ -160,7 +155,7 @@ const OnboardingWizard = () => {
         setIsLoading(false);
     }
     
-    const handleTemplateSelection = async (template: 'chat' | 'plan' | 'explore') => {
+    const handleTemplateSelection = async (template: 'chat' | 'plan') => {
         setIsCreatingTemplate(true); // Show animation screen
         
         let destination = '/chat';
@@ -190,19 +185,6 @@ const OnboardingWizard = () => {
                 }));
                 await createNewPlanningSession("Plan a Birthday Party", tasksWithIds.map(t => sanitizeTaskForFirestore(t)), "Birthday Party Plan");
                 
-            } else if (template === 'explore') {
-                destination = '/explore';
-                const result = await generateMindMap({ topic: cakeTopic });
-                 if (result.rootTask) {
-                    const assignUniqueIds = (task: any): ExtractedTaskSchema => ({
-                        ...task,
-                        id: uuidv4(),
-                        subtasks: task.subtasks ? task.subtasks.map(assignUniqueIds) : null,
-                        assigneeName: null,
-                    });
-                    const rootTask = assignUniqueIds(result.rootTask);
-                    await createNewExploreSession(cakeTopic, [sanitizeTaskForFirestore(rootTask)], result.rootTask.title);
-                }
             }
             
             setDestinationPage(destination);
@@ -314,13 +296,6 @@ const OnboardingWizard = () => {
                                             <p className="text-xs text-muted-foreground">See a pre-made hierarchical plan with tasks and sub-tasks.</p>
                                         </div>
                                      </Button>
-                                      <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleTemplateSelection('explore')} disabled={isLoading}>
-                                         <Brain className="mr-4 h-6 w-6 text-orange-500"/>
-                                         <div>
-                                             <p className="font-semibold">Explore "Bake a Cake"</p>
-                                             <p className="text-xs text-muted-foreground">Visualize all the steps in an interactive mind map.</p>
-                                         </div>
-                                      </Button>
                                </div>
                            </div>
                          </div>
