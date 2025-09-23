@@ -60,3 +60,12 @@ export interface ExploreSession extends BaseSession {
   inputText: string;
   exploredTasks: ExtractedTaskSchema[]; 
 }
+
+export interface Meeting extends BaseSession {
+  originalTranscript: string;
+  summary: string;
+  attendees: PersonSchema[];
+  extractedTasks: ExtractedTaskSchema[];
+  chatSessionId?: string | null; // ID of the ChatSession created from this meeting
+  planningSessionId?: string | null; // ID of the PlanningSession created from this meeting
+}

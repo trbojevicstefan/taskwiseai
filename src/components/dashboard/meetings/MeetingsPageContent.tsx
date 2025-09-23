@@ -1,3 +1,4 @@
+
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
@@ -413,6 +414,7 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
               <div className={`absolute inset-x-0 -top-24 h-32 bg-gradient-to-r ${f.gradient} opacity-25 blur-2xl`} />
               <SheetHeader>
                 <SheetTitle className="text-xl tracking-tight">{meeting.title}</SheetTitle>
+
                 <SheetDescription asChild>
                   <div className="text-muted-foreground flex items-center gap-2 text-xs">
                     <FlavorBadge flavor={meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'} />

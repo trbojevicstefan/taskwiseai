@@ -1,3 +1,4 @@
+
 // src/types/meeting.ts
 import type { BaseSession } from './chat';
 import type { PersonSchema } from '@/ai/flows/process-pasted-content';
