@@ -228,12 +228,8 @@ export default function ExplorePageContent() {
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden">
         <DashboardHeader
-          pageIcon={Calendar}
-          pageTitle={
-            <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold font-headline">Weekly Exploration</h1>
-            </div>
-          }
+          pageIcon={null}
+          pageTitle={<div />}
         >
             <div className="flex items-center gap-1">
                  <DropdownMenu>

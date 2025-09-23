@@ -1,7 +1,7 @@
 // src/components/dashboard/explore/DayColumn.tsx
 import React from 'react';
 import type { DayData, ChatSession } from './types';
-import { format } from 'date-fns';
+import { format, isToday } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -61,7 +61,13 @@ const DayColumn: React.FC<DayColumnProps> = ({
         }}
         transition={{ type: "spring", stiffness: 200, damping: 20 }}
     >
-        <div className="absolute top-4 text-xs opacity-70">{format(day.date, 'E')}</div>
+        <div className="absolute top-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{format(day.date, 'E')}</div>
+        <div className={cn(
+            "absolute inset-0 flex items-center justify-center font-bold pointer-events-none text-neutral-800",
+            isToday(day.date) && "text-primary/10"
+        )}>
+            <span style={{ fontSize: 'clamp(2rem, 18vw, 12rem)'}}>{format(day.date, 'd')}</span>
+        </div>
         
         <AnimatePresence>
         {!isActive && hasSessions && (
@@ -69,7 +75,7 @@ const DayColumn: React.FC<DayColumnProps> = ({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="flex flex-col items-center gap-y-2"
+                className="flex flex-col items-center gap-y-2 z-10"
             >
                 {Array.from({ length: dotsToShow }).map((_, i) => (
                     <div key={i} className={cn("w-2 h-2 rounded-full", heatColor)} />
