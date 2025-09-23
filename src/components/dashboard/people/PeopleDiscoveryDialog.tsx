@@ -31,8 +31,6 @@ export default function PeopleDiscoveryDialog({
   existingPeople,
 }: PeopleDiscoveryDialogProps) {
   const [peopleToCreate, setPeopleToCreate] = useState<Set<string>>(new Set());
-  const [isAutoClosing, setIsAutoClosing] = useState(false);
-  const [countdown, setCountdown] = useState(5);
 
   const { newPeople, existingDiscoveredPeople } = useMemo(() => {
     const existingNames = new Set(existingPeople.map(p => p.name.toLowerCase()));
@@ -54,28 +52,8 @@ export default function PeopleDiscoveryDialog({
     if (isOpen) {
       // Pre-select all new people by default
       setPeopleToCreate(new Set(newPeople.map(p => p.name)));
-      
-      // Handle auto-close logic
-      if (newPeople.length === 0 && discoveredPeople.length > 0) {
-        setIsAutoClosing(true);
-        let count = 5;
-        setCountdown(count); // Initialize countdown
-        const interval = setInterval(() => {
-          count--;
-          setCountdown(count);
-          if (count <= 0) {
-            clearInterval(interval);
-            onClose([]);
-          }
-        }, 1000);
-        return () => {
-            clearInterval(interval);
-        };
-      } else {
-        setIsAutoClosing(false);
-      }
     }
-  }, [isOpen, newPeople, discoveredPeople.length, onClose]);
+  }, [isOpen, newPeople]);
 
   const handleTogglePerson = (name: string) => {
     setPeopleToCreate(prev => {
@@ -101,31 +79,28 @@ export default function PeopleDiscoveryDialog({
   
   if (!isOpen) return null;
   
-  // This state is hit when the dialog auto-closes because everyone already exists.
-  if (isAutoClosing) {
-    return (
+  // This state handles if the dialog was opened but there are no people.
+  if (discoveredPeople.length === 0) {
+       return (
         <Dialog open={isOpen} onOpenChange={() => onClose([])}>
             <DialogContent className="sm:max-w-[425px]">
                 <DialogHeader>
-                    <DialogTitle>People Synced</DialogTitle>
+                    <DialogTitle>People</DialogTitle>
                 </DialogHeader>
-                <Alert>
-                    <UserCheck className="h-4 w-4" />
-                    <AlertTitle>No New People Found</AlertTitle>
+                 <Alert>
+                    <Info className="h-4 w-4" />
+                    <AlertTitle>No People Found</AlertTitle>
                     <AlertDescription>
-                        All people mentioned in the transcript already exist in your directory.
+                        The AI did not identify any people in this session.
                     </AlertDescription>
                 </Alert>
-                <DialogFooter className="text-sm text-muted-foreground">
-                    Closing in {countdown} seconds...
+                <DialogFooter>
+                    <Button variant="outline" onClick={() => onClose([])}>Close</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
     );
   }
-  
-  // This state handles if the dialog was opened but there are no people.
-  if (discoveredPeople.length === 0) return null;
 
   const totalDiscovered = discoveredPeople.length;
   const totalNew = newPeople.length;
@@ -138,7 +113,7 @@ export default function PeopleDiscoveryDialog({
         <DialogHeader>
           <DialogTitle>People Discovered</DialogTitle>
           <DialogDescription>
-            The AI found {totalDiscovered} people ({totalNew} new, {totalExisting} existing). Uncheck any new people you don't want to add to your directory.
+            The AI found {totalDiscovered} people. {totalNew > 0 ? `${totalNew} are new and will be added to your directory.` : `All people found already exist in your directory.`}
           </DialogDescription>
         </DialogHeader>
         <ScrollArea className="max-h-80 -mx-6 px-6">
