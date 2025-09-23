@@ -1,43 +1,37 @@
 
 "use client";
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useCallback } from 'react';
 import { usePasteAction } from '@/contexts/PasteActionContext';
 import PasteActionDialog from './PasteActionDialog';
 
 const GlobalPasteHandler = () => {
-    const { openPasteDialog } = usePasteAction();
+    const { openPasteDialog, isDialogOpen } = usePasteAction();
+
+    const handlePaste = useCallback((event: ClipboardEvent) => {
+        // Only trigger if a dialog/input isn't already the main focus
+        const target = event.target as HTMLElement;
+        const isWithinInput = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
+        
+        if (isDialogOpen || isWithinInput) {
+            return;
+        }
+
+        const pastedText = event.clipboardData?.getData('text/plain');
+        if (pastedText && pastedText.trim().length > 0) {
+            event.preventDefault();
+            console.log("Global paste detected, opening dialog with text:", pastedText);
+            openPasteDialog(pastedText);
+        }
+    }, [openPasteDialog, isDialogOpen]);
 
     useEffect(() => {
-        const handlePaste = (event: ClipboardEvent) => {
-            // Prevent the default paste behavior
-            // But only if we're not inside an input, textarea, or contenteditable element
-            const target = event.target as HTMLElement;
-            if (
-                target.tagName === 'INPUT' ||
-                target.tagName === 'TEXTAREA' ||
-                target.isContentEditable
-            ) {
-                // If it's one of these, let the default paste happen and do nothing.
-                return;
-            }
-
-            const pastedText = event.clipboardData?.getData('text/plain');
-            if (pastedText && pastedText.trim().length > 0) {
-                event.preventDefault(); // Stop the browser from pasting the text into the page
-                console.log("Global paste detected, opening dialog with text:", pastedText);
-                openPasteDialog(pastedText);
-            }
-        };
-
         document.addEventListener('paste', handlePaste);
-
         return () => {
             document.removeEventListener('paste', handlePaste);
         };
-    }, [openPasteDialog]);
+    }, [handlePaste]);
 
-    // This component renders the dialog, which is controlled by the context.
     return <PasteActionDialog />;
 };
 

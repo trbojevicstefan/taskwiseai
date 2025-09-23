@@ -3,6 +3,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { motion, AnimatePresence } from 'framer-motion';
 import { usePasteAction } from '@/contexts/PasteActionContext';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { usePlanningHistory } from '@/contexts/PlanningHistoryContext';
@@ -10,19 +11,22 @@ import { useExploreHistory } from '@/contexts/ExploreHistoryContext';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
 import { useToast } from '@/hooks/use-toast';
 import { processPastedContent } from '@/ai/flows/process-pasted-content';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Loader2, MessageSquare, Brain, Search } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Loader2, MessageSquare, Brain, Search, X } from 'lucide-react';
+import CreatingMeetingAnimation from '../auth/CreatingMeetingAnimation';
 
-type Destination = 'chat' | 'plan' | 'explore' | 'meeting';
-
-const destinationOptions = [
-    { id: 'chat' as Destination, label: 'Chat', icon: MessageSquare, description: 'Start a conversation', color: 'text-blue-500' },
-    { id: 'plan' as Destination, label: 'Plan', icon: Brain, description: 'Create a structured plan', color: 'text-fuchsia-500' },
-    { id: 'explore' as Destination, label: 'Explore', icon: Search, description: 'Visualize concepts', color: 'text-orange-500' },
-];
+const Step = ({ children }: { children: React.ReactNode }) => (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.95, y: 20 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.95, y: -20 }}
+      transition={{ type: 'spring', stiffness: 400, damping: 30, duration: 0.3 }}
+      className="h-full w-full"
+    >
+      {children}
+    </motion.div>
+);
 
 const PasteActionDialog = () => {
     const router = useRouter();
@@ -36,11 +40,12 @@ const PasteActionDialog = () => {
     const [isProcessing, setIsProcessing] = useState(false);
 
     const handleClose = () => {
+        // Don't close if it's processing
+        if (isProcessing) return;
         closePasteDialog();
-        setIsProcessing(false);
     };
 
-    const handleSelection = async (destination: Destination) => {
+    const handleSelection = async (destination: 'chat' | 'plan' | 'explore' | 'meeting') => {
         if (!pastedText) return;
 
         setIsProcessing(true);
@@ -57,15 +62,12 @@ const PasteActionDialog = () => {
                     router.push(`/meetings/${newMeeting.id}`);
                 }
             } else {
-                 // It's general text, send to the selected destination
-                const { tasks, titleSuggestion } = result;
+                 const { tasks, titleSuggestion } = result;
                 switch (destination) {
                     case 'chat':
-                        const newChatSession = await createNewChatSession({ id: `msg-${Date.now()}`, text: pastedText, sender: 'user', timestamp: Date.now(), name: 'You' }, titleSuggestion);
-                        if (newChatSession) {
-                            toast({ title: 'Success!', description: `Created new chat: "${titleSuggestion}"` });
-                            router.push('/chat');
-                        }
+                        await createNewChatSession({ title: titleSuggestion, initialMessage: { id: `msg-${Date.now()}`, text: pastedText, sender: 'user', timestamp: Date.now(), name: 'You' }});
+                        toast({ title: 'Success!', description: `Created new chat: "${titleSuggestion}"` });
+                        router.push('/chat');
                         break;
                     case 'plan':
                         await createNewPlanningSession(pastedText, tasks, titleSuggestion);
@@ -79,58 +81,92 @@ const PasteActionDialog = () => {
                         break;
                 }
             }
-
-            handleClose();
         } catch (error) {
             console.error("Error processing pasted content:", error);
             toast({ title: 'AI Error', description: 'Could not process the pasted content. Please try again.', variant: 'destructive' });
+        } finally {
+            // We are navigating away, so resetting state and closing isn't as critical,
+            // but it's good practice.
             setIsProcessing(false);
+            closePasteDialog();
         }
     };
-
-    const OptionCard = ({ option, onSelect, disabled }: { option: { id: any, label: string, icon?: React.ElementType, description: string, color?: string }, onSelect: (id: any) => void, disabled: boolean }) => (
-        <Card
-            className={cn(
-                "p-4 text-center hover:shadow-lg hover:border-primary transition-all cursor-pointer",
-                disabled && "opacity-50 cursor-not-allowed"
-            )}
-            onClick={() => !disabled && onSelect(option.id)}
-        >
-            {option.icon && <option.icon className={cn("h-8 w-8 mx-auto mb-2", option.color || "text-primary")} />}
-            <h3 className="font-semibold">{option.label}</h3>
-            <p className="text-xs text-muted-foreground mt-1">{option.description}</p>
-        </Card>
-    );
 
     const renderContent = () => {
         if (isProcessing) {
             return (
-                <div className="flex flex-col items-center justify-center gap-4 py-16">
-                    <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                    <p className="text-muted-foreground">AI is analyzing your content...</p>
-                </div>
+                 <Step key="processing">
+                    <div className="animated-gradient-border-wrapper--active h-full">
+                        <div className="p-6 bg-card rounded-xl shadow-2xl flex flex-col h-full items-center justify-center text-center">
+                            <CreatingMeetingAnimation />
+                            <h2 className="text-xl font-bold font-headline mt-6">AI is Analyzing Your Content</h2>
+                            <p className="text-muted-foreground mt-2">Just a moment while we structure your pasted text...</p>
+                        </div>
+                    </div>
+                </Step>
             );
         }
 
         return (
-            <>
-                <DialogHeader>
-                    <DialogTitle>Process Pasted Content</DialogTitle>
-                    <DialogDescription>The AI will automatically detect if this is a meeting transcript. Otherwise, choose where to send the generated tasks.</DialogDescription>
-                </DialogHeader>
-                <div className="grid grid-cols-3 gap-4 py-4">
-                    {destinationOptions.map(opt => <OptionCard key={opt.id} option={opt} onSelect={handleSelection} disabled={isProcessing} />)}
+             <Step key="selection">
+                <div className="animated-gradient-border-wrapper--active h-full">
+                    <div className="p-6 bg-card rounded-xl shadow-2xl flex flex-col h-full">
+                        <div className="flex-shrink-0 mb-4">
+                            <h2 className="text-2xl font-bold font-headline">Content Pasted!</h2>
+                            <p className="text-muted-foreground">The AI will automatically detect if this is a meeting. Otherwise, choose a destination below.</p>
+                        </div>
+
+                        <div className="flex-grow my-4 p-4 bg-background/50 rounded-lg border overflow-hidden relative">
+                             <div className="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-transparent pointer-events-none" />
+                             <pre className="text-xs text-muted-foreground whitespace-pre-wrap font-mono break-all max-h-full overflow-y-auto">
+                                <code>{pastedText}</code>
+                            </pre>
+                        </div>
+                        
+                        <div className="flex-shrink-0 grid grid-cols-1 md:grid-cols-3 gap-3">
+                             <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleSelection('chat')}>
+                                <MessageSquare className="mr-4 h-6 w-6 text-blue-500"/>
+                                <div>
+                                    <p className="font-semibold">Start Chat</p>
+                                    <p className="text-xs text-muted-foreground">Have a conversation about it.</p>
+                                </div>
+                            </Button>
+                             <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleSelection('plan')}>
+                                <Brain className="mr-4 h-6 w-6 text-fuchsia-500"/>
+                                <div>
+                                    <p className="font-semibold">Create Plan</p>
+                                    <p className="text-xs text-muted-foreground">Break it down into tasks.</p>
+                                </div>
+                             </Button>
+                              <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleSelection('explore')}>
+                                 <Search className="mr-4 h-6 w-6 text-orange-500"/>
+                                 <div>
+                                     <p className="font-semibold">Explore Visually</p>
+                                     <p className="text-xs text-muted-foreground">Create an interactive mind map.</p>
+                                 </div>
+                              </Button>
+                        </div>
+                    </div>
                 </div>
-            </>
+            </Step>
         );
     };
 
+    if (!isDialogOpen) {
+        return null;
+    }
+
     return (
-        <Dialog open={isDialogOpen} onOpenChange={handleClose}>
-            <DialogContent className="sm:max-w-xl">
-                {renderContent()}
-            </DialogContent>
-        </Dialog>
+        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
+             <Button variant="ghost" size="icon" className="absolute top-4 right-4 h-9 w-9 rounded-full bg-background/50 border" onClick={handleClose}>
+                <X size={20}/>
+             </Button>
+            <div className="w-full max-w-2xl mx-auto h-[90vh] max-h-[700px]">
+                 <AnimatePresence mode="wait">
+                    {renderContent()}
+                 </AnimatePresence>
+            </div>
+        </div>
     );
 };
 

@@ -17,13 +17,14 @@ export const PasteActionProvider = ({ children }: { children: ReactNode }) => {
     const [pastedText, setPastedText] = useState<string | null>(null);
 
     const openPasteDialog = useCallback((text: string) => {
+        if (isDialogOpen) return; // Prevent opening if already open
         setPastedText(text);
         setIsDialogOpen(true);
-    }, []);
+    }, [isDialogOpen]);
 
     const closePasteDialog = useCallback(() => {
         setIsDialogOpen(false);
-        // We can clear the text after the dialog is fully closed if needed
+        // Delay clearing text to allow for exit animation
         setTimeout(() => setPastedText(null), 300);
     }, []);
 
