@@ -600,7 +600,7 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
                 <div className={`absolute inset-x-0 -top-24 h-32 bg-gradient-to-r ${f.gradient} opacity-25 blur-2xl`} />
                 <SheetHeader>
                   <SheetTitle className="text-xl tracking-tight">{meeting.title}</SheetTitle>
-                  <SheetDescription asChild>
+                  <SheetDescription>
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                         <FlavorBadge flavor={meeting.flavor as any} />
                         <span>{meeting.timeAgo}</span>
@@ -670,22 +670,11 @@ export default function MeetingsGallery() {
   return (
     <div className="min-h-[100dvh] w-full bg-gradient-to-b from-background to-muted/30">
       <div className="mx-auto w-full max-w-7xl px-4 md:px-8 py-6">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">Meetings</h1>
-            <p className="text-sm text-muted-foreground">Your command center for every conversation — summarized, searchable, and actionable.</p>
-          </div>
-          <div className="hidden md:flex items-center gap-2">
-            <Button variant="outline" className="gap-1"><CalendarClock className="h-4 w-4"/>Today</Button>
-            <Button className="gap-1"><Sparkles className="h-4 w-4"/>Create Plan</Button>
-          </div>
-        </div>
+        <DashboardHeader />
 
         <SummaryHeader />
-        <div className="mt-4" />
-        <Toolbar />
-
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-6">
+        
+        <div className="mt-6" style={{ gridAutoRows: '1fr' }} grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-6">
           {meetings.map((m) => (
             <MeetingCard key={m.id} m={m} onOpen={(id) => setOpenId(id)} />
           ))}
