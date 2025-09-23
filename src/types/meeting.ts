@@ -16,5 +16,10 @@ export interface Meeting extends BaseSession {
   extractedTasks: ExtractedTaskSchema[];
   chatSessionId?: string | null; // ID of the ChatSession created from this meeting
   planningSessionId?: string | null; // ID of the PlanningSession created from this meeting
-  tags?: string[]; // New: For categorizing meetings
+  tags?: string[]; // For categorizing meetings
+  // New detailed fields from your design
+  agenda?: string[];
+  keyMoments?: { t: string; label: string; score: number }[];
+  files?: { id: string; name: string; kind: string; size: string }[];
+  recordingUrl?: string;
 }
