@@ -1,4 +1,5 @@
 
+
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -207,7 +208,7 @@ const MessageDisplay: React.FC<{ message: ChatMessageType; onShowFullText: (text
 };
 
 
-type SuggestionFilter = "all" | "people" | "general" | "selected";
+type SuggestionFilter = "all" | "people" | "general";
 const suggestionFilters: { key: SuggestionFilter; label: string }[] = [
     { key: "all", label: "View All" },
     { key: "people", label: "People Tasks" },
@@ -238,12 +239,11 @@ export default function ChatPageContent() {
   const [inputValue, setInputValue] = useState('');
   const [pastedContent, setPastedContent] = useState('');
   const [isSendingMessage, setIsSendingMessage] = useState(false);
-  const [suggestedTasksPanel, setSuggestedTasksPanel] = useState<ExtractedTaskSchema[]>([]);
+  const [suggestedTasks, setSuggestedTasks] = useState<ExtractedTaskSchema[]>([]);
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
   const [lastMessageForTaskGeneration, setLastMessageForTaskGeneration] = useState<string | null>(null);
 
   const [isProcessingAiAction, setIsProcessingAiAction] = useState(false);
-  const [taskForSubtaskGenerationId, setTaskForSubtaskGenerationId] = useState<string | null>(null);
   
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editableTitle, setEditableTitle] = useState("");
@@ -350,7 +350,7 @@ export default function ChatPageContent() {
   useEffect(() => {
     const currentActiveSession = getActiveSession();
     if (currentActiveSession) {
-      setSuggestedTasksPanel(currentActiveSession.suggestedTasks || []);
+      setSuggestedTasks(currentActiveSession.suggestedTasks || []);
        setEditableTitle(currentActiveSession.title);
       if (!lastMessageForTaskGeneration && currentActiveSession.messages.length > 0) {
          const lastUserMsg = [...currentActiveSession.messages].reverse().find(m => m.sender === 'user');
@@ -360,7 +360,7 @@ export default function ChatPageContent() {
       }
 
     } else {
-      setSuggestedTasksPanel([]);
+      setSuggestedTasks([]);
       setLastMessageForTaskGeneration(null);
       setEditableTitle("New Chat");
     }
@@ -409,15 +409,14 @@ export default function ChatPageContent() {
   };
     
   const getCheckboxState = useCallback((task: ExtractedTaskSchema): 'checked' | 'unchecked' | 'indeterminate' => {
-    const allDescendantIds = Array.from(getTaskAndAllDescendantIds(task));
-    
-    // Filter out descendants that are already marked as added
-    const unaddedDescendants = allDescendantIds.filter(id => {
-        const descendantTask = findTaskById(suggestedTasksPanel, id);
+    const allDescendantIdsWithSelf = Array.from(getTaskAndAllDescendantIds(task));
+
+    // Filter out descendants that are already marked as added to a project
+    const unaddedDescendants = allDescendantIdsWithSelf.filter(id => {
+        const descendantTask = findTaskById(suggestedTasks, id);
         return descendantTask && !descendantTask.addedToProjectId;
     });
 
-    // If there are no un-added descendants, the parent is effectively "checked" as there's nothing left to select.
     if (unaddedDescendants.length === 0) return 'checked';
 
     const selectedUnadded = unaddedDescendants.filter(id => selectedTaskIds.has(id));
@@ -425,22 +424,20 @@ export default function ChatPageContent() {
     if (selectedUnadded.length === 0) return 'unchecked';
     if (selectedUnadded.length === unaddedDescendants.length) return 'checked';
     return 'indeterminate';
-  }, [selectedTaskIds, suggestedTasksPanel]);
+  }, [selectedTaskIds, suggestedTasks]);
 
 
   const handleToggleSelection = useCallback((taskId: string, isSelectedNow: boolean) => {
     setSelectedTaskIds(prevSelectedIds => {
       const newSelectedIds = new Set(prevSelectedIds);
-      const taskToToggle = findTaskById(suggestedTasksPanel, taskId);
+      const taskToToggle = findTaskById(suggestedTasks, taskId);
       if (!taskToToggle) return newSelectedIds;
   
-      // Get all descendant IDs, including the task itself
       const idsToUpdate = getTaskAndAllDescendantIds(taskToToggle);
   
-      // Apply the new selection state to the task and all its descendants
       idsToUpdate.forEach(id => {
-        const task = findTaskById(suggestedTasksPanel, id);
-        if (task && !task.addedToProjectId) { // Only toggle un-added tasks
+        const task = findTaskById(suggestedTasks, id);
+        if (task && !task.addedToProjectId) {
           if (isSelectedNow) {
             newSelectedIds.add(id);
           } else {
@@ -450,9 +447,9 @@ export default function ChatPageContent() {
       });
   
       // Update ancestor states
-      const ancestors = getAncestors(taskId, suggestedTasksPanel);
+      const ancestors = getAncestors(taskId, suggestedTasks);
       ancestors.forEach(ancestorId => {
-        const ancestorTask = findTaskById(suggestedTasksPanel, ancestorId);
+        const ancestorTask = findTaskById(suggestedTasks, ancestorId);
         if (ancestorTask?.subtasks) {
           const allChildrenSelected = ancestorTask.subtasks.every(
             sub => getCheckboxState(sub) === 'checked'
@@ -467,7 +464,7 @@ export default function ChatPageContent() {
   
       return newSelectedIds;
     });
-  }, [suggestedTasksPanel, getCheckboxState]);
+  }, [suggestedTasks, getCheckboxState]);
 
   const countUnaddedTasksRecursive = (tasks: ExtractedTaskSchema[]): number => {
       let count = 0;
@@ -478,37 +475,37 @@ export default function ChatPageContent() {
       return count;
   };
 
-    const handleCopySelected = () => {
-        if (selectedTaskIds.size === 0) {
-            toast({ title: "No tasks selected", description: "Please select tasks to copy.", variant: "destructive" });
-            return;
-        }
-        
-        const getSelectedTasksRecursive = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
-            return tasks.reduce((acc, task) => {
-                if (selectedTaskIds.has(task.id)) {
-                    acc.push(task);
-                } else if (task.subtasks) {
-                    const selectedSubtasks = getSelectedTasksRecursive(task.subtasks);
-                    if (selectedSubtasks.length > 0) {
-                        acc.push({ ...task, subtasks: selectedSubtasks });
-                    }
-                }
-                return acc;
-            }, [] as ExtractedTaskSchema[]);
-        };
-
-        const tasksToCopy = getSelectedTasksRecursive(suggestedTasksPanel);
-        const textToCopy = formatTasksToText(tasksToCopy);
-        
-        navigator.clipboard.writeText(textToCopy).then(() => {
-            toast({ title: "Copied!", description: `${selectedTaskIds.size} tasks copied to clipboard.` });
-        }).catch(err => {
-            console.error('Failed to copy tasks: ', err);
-            toast({ title: "Copy Failed", variant: "destructive" });
-        });
-    };
+  const handleCopySelected = () => {
+    if (selectedTaskIds.size === 0) {
+        toast({ title: "No tasks selected", description: "Please select tasks to copy.", variant: "destructive" });
+        return;
+    }
     
+    const getSelectedTasksRecursive = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+        return tasks.reduce((acc, task) => {
+            if (selectedTaskIds.has(task.id)) {
+                acc.push(task);
+            } else if (task.subtasks) {
+                const selectedSubtasks = getSelectedTasksRecursive(task.subtasks);
+                if (selectedSubtasks.length > 0) {
+                    acc.push({ ...task, subtasks: selectedSubtasks });
+                }
+            }
+            return acc;
+        }, [] as ExtractedTaskSchema[]);
+    };
+
+    const tasksToCopy = getSelectedTasksRecursive(suggestedTasks);
+    const textToCopy = formatTasksToText(tasksToCopy);
+    
+    navigator.clipboard.writeText(textToCopy).then(() => {
+        toast({ title: "Copied!", description: `${selectedTaskIds.size} tasks copied to clipboard.` });
+    }).catch(err => {
+        console.error('Failed to copy tasks: ', err);
+        toast({ title: "Copy Failed", variant: "destructive" });
+    });
+};
+  
     // Keyboard shortcut for copying selected tasks
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
@@ -524,7 +521,7 @@ export default function ChatPageContent() {
         return () => {
             window.removeEventListener('keydown', handleKeyDown);
         };
-    }, [selectedTaskIds, suggestedTasksPanel, toast]);
+    }, [selectedTaskIds, suggestedTasks, toast]);
 
     const getSelectedTasks = (): ExtractedTaskSchema[] => {
         const getSelectedTasksRecursive = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
@@ -540,7 +537,7 @@ export default function ChatPageContent() {
                 return acc;
             }, [] as ExtractedTaskSchema[]);
         };
-        return getSelectedTasksRecursive(suggestedTasksPanel);
+        return getSelectedTasksRecursive(suggestedTasks);
     };
 
 
@@ -566,7 +563,7 @@ export default function ChatPageContent() {
     };
 
 
-  const unaddedTasksInPanel = countUnaddedTasksRecursive(suggestedTasksPanel);
+  const unaddedTasksInPanel = countUnaddedTasksRecursive(suggestedTasks);
   const areAllUnaddedSuggestionsSelected = unaddedTasksInPanel > 0 && selectedTaskIds.size === unaddedTasksInPanel;
 
   const handleDiscoveryDialogClose = async (peopleToCreate: any[]) => {
@@ -626,8 +623,8 @@ export default function ChatPageContent() {
       });
     };
 
-    const tasksWithAssignees = assignRecursively(suggestedTasksPanel);
-    setSuggestedTasksPanel(tasksWithAssignees);
+    const tasksWithAssignees = assignRecursively(suggestedTasks);
+    setSuggestedTasks(tasksWithAssignees);
     updateActiveSessionSuggestions(tasksWithAssignees);
     toast({
       title: "Tasks Assigned",
@@ -654,7 +651,7 @@ export default function ChatPageContent() {
     
     let currentSessionId = activeSessionId;
     if (!currentSessionId) {
-        const newSession = await createNewSession(userMessage);
+        const newSession = await createNewSession({initialMessage: userMessage});
         if (!newSession) {
             toast({ title: "Error", description: "Could not start a new chat session.", variant: "destructive" });
             return;
@@ -716,7 +713,7 @@ export default function ChatPageContent() {
           extractedDisplayTasks = assignUniqueIds(tasks);
         }
         
-        setSuggestedTasksPanel(extractedDisplayTasks);
+        setSuggestedTasks(extractedDisplayTasks);
         updateActiveSessionSuggestions(extractedDisplayTasks);
         setSelectedTaskIds(new Set());
         
@@ -769,7 +766,7 @@ export default function ChatPageContent() {
 
   const dismissSuggestion = (taskId: string) => {
     removeSuggestionFromActiveSession(taskId);
-    setSuggestedTasksPanel(prev => prev.filter(task => task.id !== taskId));
+    setSuggestedTasks(prev => prev.filter(task => task.id !== taskId));
     setSelectedTaskIds(prev => {
       const newSet = new Set(prev);
       newSet.delete(taskId);
@@ -781,7 +778,7 @@ export default function ChatPageContent() {
 
   const handleBreakDownTask = async (taskToBreakDown: ExtractedTaskSchema) => {
     setIsProcessingAiAction(true);
-    setTaskForSubtaskGenerationId(taskToBreakDown.id);
+    const taskBeingProcessedId = taskToBreakDown.id;
     toast({ title: "AI Breaking Down Task...", description: `Generating sub-tasks for "${taskToBreakDown.title}".` });
     try {
       const input: ExtractTasksFromChatInput = {
@@ -791,7 +788,7 @@ export default function ChatPageContent() {
       };
       const result = await extractTasksFromChat(input);
       
-      let finalUpdatedTasks = suggestedTasksPanel;
+      let finalUpdatedTasks = suggestedTasks;
 
       if (result.tasks && result.tasks.length > 0) {
         const assignUniqueIdsToBranch = (tasks: any[]): ExtractedTaskSchema[] => 
@@ -823,13 +820,13 @@ export default function ChatPageContent() {
             });
         };
         
-        finalUpdatedTasks = updateTasksRecursively(suggestedTasksPanel, taskToBreakDown.id, newSubTasks);
+        finalUpdatedTasks = updateTasksRecursively(suggestedTasks, taskToBreakDown.id, newSubTasks);
         toast({ title: "Sub-tasks Added", description: `${newSubTasks.length} sub-tasks added under "${taskToBreakDown.title}".` });
       } else {
         toast({ title: "No Sub-tasks Generated", description: `AI didn't find specific sub-tasks for "${taskToBreakDown.title}".` });
       }
       
-      setSuggestedTasksPanel(finalUpdatedTasks);
+      setSuggestedTasks(finalUpdatedTasks);
       updateActiveSessionSuggestions(finalUpdatedTasks);
 
     } catch (error) {
@@ -837,14 +834,13 @@ export default function ChatPageContent() {
       toast({ title: "AI Error", description: "Could not break down task.", variant: "destructive" });
     } finally {
       setIsProcessingAiAction(false);
-      setTaskForSubtaskGenerationId(null);
     }
   };
 
 
   const handleSimplifyTask = async (taskToSimplify: ExtractedTaskSchema) => {
     setIsProcessingAiAction(true);
-    setTaskForSubtaskGenerationId(taskToSimplify.id);
+    const taskBeingProcessedId = taskToSimplify.id;
     toast({ title: "AI Simplifying Task...", description: `Processing "${taskToSimplify.title}".` });
 
     const mapToAISchema = (displayTask: ExtractedTaskSchema): any => ({
@@ -862,7 +858,7 @@ export default function ChatPageContent() {
         };
         const result = await simplifyTaskBranch(input);
         
-        let finalUpdatedTasks = suggestedTasksPanel;
+        let finalUpdatedTasks = suggestedTasks;
 
         if (result.simplifiedTask) {
             const assignUniqueIdsToSimplifiedBranch = (aiTask: any): ExtractedTaskSchema => 
@@ -887,13 +883,13 @@ export default function ChatPageContent() {
                 }).filter(node => node !== null) as ExtractedTaskSchema[]; 
             };
             
-            finalUpdatedTasks = replaceTaskInTree(suggestedTasksPanel, taskToSimplify.id, newSimplifiedBranchRoot);
+            finalUpdatedTasks = replaceTaskInTree(suggestedTasks, taskToSimplify.id, newSimplifiedBranchRoot);
             toast({ title: "Task Simplified", description: result.aiSummaryMessage || `"${taskToSimplify.title}" has been simplified.` });
         } else {
             toast({ title: "Simplification Failed", description: "AI did not return a simplified task.", variant: "destructive" });
         }
         
-        setSuggestedTasksPanel(finalUpdatedTasks);
+        setSuggestedTasks(finalUpdatedTasks);
         updateActiveSessionSuggestions(finalUpdatedTasks);
 
     } catch (error) {
@@ -901,7 +897,6 @@ export default function ChatPageContent() {
       toast({ title: "AI Error", description: "Could not simplify task.", variant: "destructive" });
     } finally {
       setIsProcessingAiAction(false);
-      setTaskForSubtaskGenerationId(null);
     }
   };
 
@@ -912,7 +907,7 @@ export default function ChatPageContent() {
   };
   
   const handleSaveTaskDetails = (updatedTask: ExtractedTaskSchema) => {
-    const newPanelSuggestions = suggestedTasksPanel.map(panelTask => {
+    const newPanelSuggestions = suggestedTasks.map(panelTask => {
       const findAndUpdate = (node: ExtractedTaskSchema): ExtractedTaskSchema => {
         if (node.id === updatedTask.id) {
           return { ...node, ...updatedTask };
@@ -925,14 +920,14 @@ export default function ChatPageContent() {
       return findAndUpdate(panelTask);
     });
   
-    setSuggestedTasksPanel(newPanelSuggestions);
+    setSuggestedTasks(newPanelSuggestions);
     updateActiveSessionSuggestions(newPanelSuggestions);
     setIsTaskDetailDialogVisible(false);
     toast({ title: "Suggestion Updated", description: "Changes saved to the current suggestion."});
   };
 
   const handleShareTask = (task: ExtractedTaskSchema) => {
-    const selectedTask = findTaskById(suggestedTasksPanel, task.id);
+    const selectedTask = findTaskById(suggestedTasks, task.id);
     if (!selectedTask) return;
     toast({ title: "Sharing Task", description: `Preparing to share "${selectedTask.title}"...` });
     setRadialMenuState({ open: false, x: 0, y: 0 });
@@ -1061,9 +1056,9 @@ export default function ChatPageContent() {
       });
     };
     
-    const newExtractedTasks = markTasksAsAdded(suggestedTasksPanel);
+    const newExtractedTasks = markTasksAsAdded(suggestedTasks);
 
-    setSuggestedTasksPanel(newExtractedTasks);
+    setSuggestedTasks(newExtractedTasks);
     if (activeSessionId) {
       updateActiveSessionSuggestions(newExtractedTasks);
     }
@@ -1100,9 +1095,9 @@ export default function ChatPageContent() {
       });
     };
     
-    const newExtractedTasks = updateDueDatesRecursively(suggestedTasksPanel);
+    const newExtractedTasks = updateDueDatesRecursively(suggestedTasks);
 
-    setSuggestedTasksPanel(newExtractedTasks);
+    setSuggestedTasks(newExtractedTasks);
     if (activeSessionId) {
         updateActiveSessionSuggestions(newExtractedTasks);
     }
@@ -1191,18 +1186,53 @@ export default function ChatPageContent() {
   const currentFolderId = getActiveSession()?.folderId;
   const currentSessionPeople = getActiveSession()?.people || [];
   
+  const tasksGroupedByPerson = useMemo(() => {
+    const personMap: { [key: string]: ExtractedTaskSchema[] } = {};
+    const generalTasks: ExtractedTaskSchema[] = [];
+
+    suggestedTasks.forEach(task => {
+        if (task.assigneeName) {
+            if (!personMap[task.assigneeName]) {
+                personMap[task.assigneeName] = [];
+            }
+            personMap[task.assigneeName].push(task);
+        } else {
+            generalTasks.push(task);
+        }
+    });
+
+    const grouped: ExtractedTaskSchema[] = Object.entries(personMap).map(([name, tasks]) => ({
+        id: `person-group-${name}`,
+        title: name,
+        subtasks: tasks,
+        priority: 'medium', // This is a container, priority is less relevant
+    }));
+
+    if (generalTasks.length > 0) {
+        grouped.push({
+            id: 'general-tasks-group',
+            title: 'General Tasks',
+            subtasks: generalTasks,
+            priority: 'medium',
+        });
+    }
+
+    return grouped;
+  }, [suggestedTasks]);
+
+
   const filteredSuggestions = useMemo(() => {
     if (suggestionFilter === 'all') {
-      return suggestedTasksPanel;
+      return tasksGroupedByPerson;
     }
     if (suggestionFilter === 'people') {
-      return suggestedTasksPanel.filter(task => task.title !== 'General Tasks');
+      return tasksGroupedByPerson.filter(task => task.id !== 'general-tasks-group');
     }
     if (suggestionFilter === 'general') {
-      return suggestedTasksPanel.filter(task => task.title === 'General Tasks');
+      return tasksGroupedByPerson.filter(task => task.id === 'general-tasks-group');
     }
     return [];
-  }, [suggestionFilter, suggestedTasksPanel]);
+  }, [suggestionFilter, tasksGroupedByPerson]);
 
   const handleFilterChange = (filter: SuggestionFilter) => {
       setSuggestionFilter(filter);
@@ -1347,7 +1377,7 @@ export default function ChatPageContent() {
                         onViewDetails={handleViewDetails}
                         onAssignPerson={()=>{}}
                         isProcessing={isProcessingAiAction}
-                        taskBeingProcessedId={taskForSubtaskGenerationId}
+                        taskBeingProcessedId={null} // Simplified for now
                         level={0}
                         isSelected={selectedTaskIds.has(task.id)}
                         isIndeterminate={getCheckboxState(task) === 'indeterminate'}
@@ -1412,7 +1442,7 @@ export default function ChatPageContent() {
             className="flex flex-col h-full bg-transparent overflow-hidden"
             onPanEnd={(event, info) => {
               if (info.offset.x < -100 && Math.abs(info.offset.y) < 50) { // Swipe Left
-                if (suggestedTasksPanel.length > 0) setIsSuggestionsPanelOpen(true);
+                if (suggestedTasks.length > 0) setIsSuggestionsPanelOpen(true);
               }
             }}
         >
@@ -1421,7 +1451,7 @@ export default function ChatPageContent() {
                 <Button onClick={handleNewChat} variant="outline" size="sm" disabled={isSendingMessage || isProcessingAiAction} className="gem-button bg-background h-9 px-3">
                     <PlusCircle className="mr-2 h-4 w-4"/> New Chat
                 </Button>
-                {suggestedTasksPanel.length > 0 && (
+                {suggestedTasks.length > 0 && (
                     <Button onClick={() => setIsSuggestionsPanelOpen(prev => !prev)} variant="outline" size="sm" className="gem-button bg-background h-9 px-3 relative">
                       <ListChecks className="mr-2 h-4 w-4"/>
                        Tasks
@@ -1596,12 +1626,12 @@ export default function ChatPageContent() {
           onDelete={handleDeleteSelected}
           onShare={handleShareSelected}
           onBreakDown={() => {
-            const tasksToProcess = Array.from(selectedTaskIds).map(id => findTaskById(suggestedTasksPanel, id)).filter(Boolean) as ExtractedTaskSchema[];
+            const tasksToProcess = Array.from(selectedTaskIds).map(id => findTaskById(suggestedTasks, id)).filter(Boolean) as ExtractedTaskSchema[];
             tasksToProcess.forEach(handleBreakDownTask);
             setRadialMenuState({ open: false, x: 0, y: 0 });
           }}
           onSimplify={() => {
-            const tasksToProcess = Array.from(selectedTaskIds).map(id => findTaskById(suggestedTasksPanel, id)).filter(Boolean) as ExtractedTaskSchema[];
+            const tasksToProcess = Array.from(selectedTaskIds).map(id => findTaskById(suggestedTasks, id)).filter(Boolean) as ExtractedTaskSchema[];
             tasksToProcess.forEach(handleSimplifyTask);
             setRadialMenuState({ open: false, x: 0, y: 0 });
           }}
@@ -1643,3 +1673,5 @@ export default function ChatPageContent() {
     </>
   );
 }
+
+    
