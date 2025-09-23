@@ -1,7 +1,7 @@
 // src/components/dashboard/meetings/MeetingDetailPageContent.tsx
 "use client";
 
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
@@ -14,8 +14,10 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import TaskDisplayItem from '@/components/dashboard/chat/TaskDisplayItem'; // Changed import path
+import TaskDisplayItem from '@/components/dashboard/chat/TaskDisplayItem';
 import type { ExtractedTaskSchema } from '@/types/chat';
+import { useToast } from '@/hooks/use-toast';
+import { v4 as uuidv4 } from 'uuid';
 
 const getInitials = (name: string) => name ? name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) : 'U';
 
@@ -24,34 +26,35 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
   const { meetings, isLoadingMeetingHistory, updateMeeting } = useMeetingHistory();
   const { sessions: chatSessions, createNewSession: createNewChatSession, setActiveSessionId } = useChatHistory();
   const { planningSessions, createNewPlanningSession, setActivePlanningSessionId } = usePlanningHistory();
+  const { toast } = useToast();
   
   const [meeting, setMeeting] = useState(meetings.find(m => m.id === meetingId));
   const [isEditingTags, setIsEditingTags] = useState(false);
   const [newTag, setNewTag] = useState('');
   
-  // Note: Selection state is managed locally here for display, but actions are disabled.
+  const [tasks, setTasks] = useState<ExtractedTaskSchema[]>([]);
   const [selectedTaskIds, setSelectedTaskIds] = useState(new Set<string>());
 
   useEffect(() => {
     if (!isLoadingMeetingHistory) {
       const currentMeeting = meetings.find(m => m.id === meetingId);
       setMeeting(currentMeeting);
-      // If the meeting has a linked chat/plan, make it active
+      setTasks(currentMeeting?.extractedTasks || []);
       if (currentMeeting?.chatSessionId) setActiveSessionId(currentMeeting.chatSessionId);
       if (currentMeeting?.planningSessionId) setActivePlanningSessionId(currentMeeting.planningSessionId);
     }
   }, [meetingId, meetings, isLoadingMeetingHistory, setActiveSessionId, setActivePlanningSessionId]);
   
-  // Find linked sessions by checking the session's sourceMeetingId, which is more reliable
   const linkedChatSession = useMemo(() => chatSessions.find(s => s.sourceMeetingId === meetingId), [chatSessions, meetingId]);
   const linkedPlanningSession = useMemo(() => planningSessions.find(s => s.sourceMeetingId === meetingId), [planningSessions, meetingId]);
   
   const tasksGroupedByPerson = useMemo(() => {
-    if (!meeting) return [];
+    if (!tasks || tasks.length === 0) return [];
+
     const personMap: { [key: string]: ExtractedTaskSchema[] } = {};
     const generalTasks: ExtractedTaskSchema[] = [];
 
-    (meeting.extractedTasks || []).forEach(task => {
+    (tasks || []).forEach(task => {
         if (task.assigneeName) {
             if (!personMap[task.assigneeName]) {
                 personMap[task.assigneeName] = [];
@@ -62,11 +65,12 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
         }
     });
     
-    const personGroups: ExtractedTaskSchema[] = Object.entries(personMap).map(([name, tasks]) => ({
-        id: `person-group-${name}`,
+    const personGroups: ExtractedTaskSchema[] = Object.entries(personMap).map(([name, personTasks]) => ({
+        id: `person-group-${name.replace(/\s+/g, '-')}`,
         title: name,
-        subtasks: tasks,
+        subtasks: personTasks,
         priority: 'medium',
+        isPersonGroup: true,
     }));
 
     if (generalTasks.length > 0) {
@@ -75,30 +79,123 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
             title: 'General Tasks',
             subtasks: generalTasks,
             priority: 'medium',
+            isPersonGroup: true,
         });
     }
 
     return personGroups;
-  }, [meeting]);
+  }, [tasks]);
+
+  const handleUpdateTasks = useCallback((newTasks: ExtractedTaskSchema[]) => {
+      setTasks(newTasks);
+      updateMeeting(meetingId, { extractedTasks: newTasks });
+  }, [meetingId, updateMeeting]);
+
+  const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): Set<string> => {
+    const ids = new Set<string>();
+    const queue: ExtractedTaskSchema[] = [task];
+    while (queue.length > 0) {
+        const current = queue.shift()!;
+        ids.add(current.id);
+        current.subtasks?.forEach(subTask => queue.push(subTask));
+    }
+    return ids;
+  };
+
+  const getAncestors = (taskId: string, allTasks: ExtractedTaskSchema[]): string[] => {
+      const path: string[] = [];
+      const findPath = (currentTask: ExtractedTaskSchema, targetId: string, currentPath: string[]): boolean => {
+        currentPath.push(currentTask.id);
+        if (currentTask.id === targetId) return true;
+        if (currentTask.subtasks) {
+          for (const sub of currentTask.subtasks) {
+            if (findPath(sub, targetId, currentPath)) return true;
+          }
+        }
+        currentPath.pop();
+        return false;
+      };
+      for (const task of allTasks) {
+        if (findPath(task, taskId, path)) break;
+        else path.length = 0;
+      }
+      if (path.length > 0) path.pop();
+      return path;
+  };
+
+  const getCheckboxState = useCallback((task: ExtractedTaskSchema): 'checked' | 'unchecked' | 'indeterminate' => {
+      const allDescendantIdsWithSelf = Array.from(getTaskAndAllDescendantIds(task));
+      const selectedCount = allDescendantIdsWithSelf.filter(id => selectedTaskIds.has(id)).length;
+      if (selectedCount === 0) return 'unchecked';
+      if (selectedCount === allDescendantIdsWithSelf.length) return 'checked';
+      return 'indeterminate';
+  }, [selectedTaskIds]);
+
+  const handleToggleSelection = useCallback((taskId: string, isSelectedNow: boolean) => {
+    setSelectedTaskIds(prevSelectedIds => {
+      const newSelectedIds = new Set(prevSelectedIds);
+      const findTaskRecursive = (searchTasks: ExtractedTaskSchema[], id: string): ExtractedTaskSchema | null => {
+        for (const t of searchTasks) {
+          if (t.id === id) return t;
+          if (t.subtasks) {
+            const found = findTaskRecursive(t.subtasks, id);
+            if (found) return found;
+          }
+        }
+        return null;
+      };
+      const taskToToggle = findTaskRecursive(tasks, taskId);
+      if (!taskToToggle) return newSelectedIds;
+  
+      const idsToUpdate = getTaskAndAllDescendantIds(taskToToggle);
+      idsToUpdate.forEach(id => isSelectedNow ? newSelectedIds.add(id) : newSelectedIds.delete(id));
+  
+      const ancestors = getAncestors(taskId, tasks);
+      ancestors.forEach(ancestorId => {
+        const ancestorTask = findTaskRecursive(tasks, ancestorId);
+        if (ancestorTask?.subtasks) {
+          const allChildrenSelected = ancestorTask.subtasks.every(sub => getCheckboxState(sub) === 'checked');
+          if (allChildrenSelected) {
+            newSelectedIds.add(ancestorId);
+          } else {
+            newSelectedIds.delete(ancestorId);
+          }
+        }
+      });
+      return newSelectedIds;
+    });
+  }, [tasks, getCheckboxState]);
+
+  const handleDismissSuggestion = (taskId: string) => {
+    const filterTasks = (currentTasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+        return currentTasks.filter(t => t.id !== taskId).map(t => {
+            if (t.subtasks) {
+                return { ...t, subtasks: filterTasks(t.subtasks) };
+            }
+            return t;
+        });
+    };
+    const newTasks = filterTasks(tasks);
+    handleUpdateTasks(newTasks);
+    setSelectedTaskIds(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(taskId);
+        return newSet;
+    });
+    toast({ title: "Task Dismissed" });
+  };
 
 
   const handleStartChat = async () => {
     if (!meeting) return;
-    // If a linked session exists, just navigate to it.
     if (linkedChatSession) {
         setActiveSessionId(linkedChatSession.id);
         router.push('/chat');
     } else {
-        // Otherwise, create a new session, link it, and then navigate.
-        const newSession = await createNewChatSession({
-            title: `Chat about "${meeting.title}"`,
-            sourceMeetingId: meeting.id,
-            initialTasks: meeting.extractedTasks,
-            initialPeople: meeting.attendees
-        });
+        const newSession = await createNewChatSession({ title: `Chat about "${meeting.title}"`, sourceMeetingId: meeting.id, initialTasks: tasks, initialPeople: meeting.attendees });
         if (newSession) {
             await updateMeeting(meeting.id, { chatSessionId: newSession.id });
-            setActiveSessionId(newSession.id); // Set the new session as active
+            setActiveSessionId(newSession.id);
             router.push('/chat');
         }
     }
@@ -106,16 +203,14 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
 
   const handleStartPlan = async () => {
     if (!meeting) return;
-    // If a linked session exists, just navigate to it.
     if (linkedPlanningSession) {
         setActivePlanningSessionId(linkedPlanningSession.id);
         router.push('/planning');
     } else {
-        // Otherwise, create, link, and navigate.
-        const newSession = await createNewPlanningSession(meeting.summary, meeting.extractedTasks, `Plan from "${meeting.title}"`, meeting.id);
+        const newSession = await createNewPlanningSession(meeting.summary, tasks, `Plan from "${meeting.title}"`, meeting.id);
         if (newSession) {
             await updateMeeting(meeting.id, { planningSessionId: newSession.id });
-            setActivePlanningSessionId(newSession.id); // Set active
+            setActivePlanningSessionId(newSession.id);
             router.push('/planning');
         }
     }
@@ -179,8 +274,7 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
         <div className="p-4 sm:p-6 lg:p-8 space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 space-y-6">
-              {/* Summary and Action Items */}
-              <Card>
+               <Card>
                 <CardHeader>
                   <CardTitle>AI Summary</CardTitle>
                 </CardHeader>
@@ -190,7 +284,7 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
               </Card>
               <Card>
                 <CardHeader>
-                  <CardTitle>Action Items ({meeting.extractedTasks.length})</CardTitle>
+                  <CardTitle>Action Items ({tasks.length})</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-1 p-2">
                    {tasksGroupedByPerson.length > 0 ? (
@@ -199,9 +293,9 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
                         key={groupTask.id}
                         task={groupTask}
                         currentSelectedIds={selectedTaskIds}
-                        getCheckboxState={() => 'unchecked'}
-                        onToggleSelection={() => {}}
-                        onDismissSuggestion={() => {}}
+                        getCheckboxState={getCheckboxState}
+                        onToggleSelection={handleToggleSelection}
+                        onDismissSuggestion={handleDismissSuggestion}
                         onBreakDown={() => {}}
                         onSimplify={() => {}}
                         onViewDetails={() => {}}
@@ -209,8 +303,8 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
                         isProcessing={false}
                         taskBeingProcessedId={null}
                         level={0}
-                        isSelected={false}
-                        isIndeterminate={false}
+                        isSelected={selectedTaskIds.has(groupTask.id)}
+                        isIndeterminate={getCheckboxState(groupTask) === 'indeterminate'}
                       />
                     ))
                   ) : (
@@ -222,7 +316,6 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
               </Card>
             </div>
             <div className="space-y-6">
-              {/* Tags Card */}
               <Card>
                 <CardHeader>
                   <CardTitle className="flex items-center justify-between">
@@ -264,7 +357,6 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
                     </div>
                 </CardContent>
               </Card>
-              {/* Attendees */}
               <Card>
                 <CardHeader>
                   <CardTitle>Attendees ({meeting.attendees.length})</CardTitle>
@@ -285,7 +377,6 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
                    {meeting.attendees.length === 0 && <p className="text-sm text-muted-foreground">No attendees identified.</p>}
                 </CardContent>
               </Card>
-              {/* Full Transcript */}
               <Card>
                 <CardHeader>
                   <CardTitle>Full Transcript</CardTitle>

@@ -1,4 +1,3 @@
-
 // src/components/dashboard/chat/TaskDisplayItem.tsx
 "use client";
 
@@ -6,7 +5,7 @@ import React, { useState } from 'react';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { ChevronDown, ChevronRight, MoreVertical, XCircle, Brain, Zap as SimplifyIcon, Edit3, Flame, UserIcon, CheckCircle2, UserPlus } from 'lucide-react';
+import { ChevronDown, ChevronRight, MoreVertical, XCircle, Brain, Zap as SimplifyIcon, Edit3, Flame, User as UserIcon, CheckCircle2, UserPlus } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,10 +16,18 @@ import {
 import QuickShare from './QuickShare';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 
+
+const getInitials = (name: string) => name ? name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) : 'U';
+
+// Extend the schema for display purposes
+interface DisplayTask extends ExtractedTaskSchema {
+    isPersonGroup?: boolean;
+}
 
 const TaskDisplayItem: React.FC<{
-  task: ExtractedTaskSchema;
+  task: DisplayTask;
   onDismissSuggestion: (suggestionId: string) => void;
   onBreakDown: (task: ExtractedTaskSchema) => void;
   onSimplify: (task: ExtractedTaskSchema) => void;
@@ -59,41 +66,49 @@ const TaskDisplayItem: React.FC<{
   
   const handleSelectAllSubtasks = () => {
     if (!task.subtasks) return;
-    const allSubtaskIds = task.subtasks.map(sub => sub.id);
-    const areAllSelected = allSubtaskIds.every(id => currentSelectedIds.has(id));
-    allSubtaskIds.forEach(id => onToggleSelection(id, !areAllSelected));
+    // Check if ALL direct children are fully checked
+    const areAllChildrenChecked = task.subtasks.every(sub => getCheckboxState(sub) === 'checked');
+
+    // If all are checked, unselect them. Otherwise, select them all.
+    task.subtasks.forEach(sub => {
+        onToggleSelection(sub.id, !areAllChildrenChecked);
+    });
   };
 
-
-  const areAllSubtasksInSectionSelected = (task: ExtractedTaskSchema): boolean => {
+  const areAllSubtasksInSectionSelected = (task: DisplayTask): boolean => {
     if (!task.subtasks || task.subtasks.length === 0) return false;
     return task.subtasks.every(sub => currentSelectedIds.has(sub.id));
   };
 
 
-  if (level === 0) {
-    // Top-level rendering with Card
+  // This is the new top-level rendering for Person groups
+  if (level === 0 && task.isPersonGroup) {
     return (
         <Card data-task-id={task.id} className={cn("w-full overflow-hidden shadow-lg border text-left rounded-xl bg-background/50", isSelected ? "border-primary" : "")}>
             <CardHeader 
                 className="p-3 border-b flex flex-row items-center justify-between cursor-pointer"
+                onClick={() => setIsExpanded(!isExpanded)}
             >
-                <div className="flex items-center gap-2 flex-grow min-w-0" onClick={() => setIsExpanded(!isExpanded)}>
+                <div className="flex items-center gap-2 flex-grow min-w-0">
                     <ChevronDown className={cn("h-5 w-5 text-muted-foreground transition-transform", !isExpanded && "-rotate-90")} />
+                    
                     <button
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            handleSelectAllSubtasks();
-                        }}
-                        className={cn(
-                            "flame-button",
-                            areAllSubtasksInSectionSelected(task) && "is-lit",
-                        )}
+                        onClick={(e) => { e.stopPropagation(); handleSelectAllSubtasks(); }}
+                        className={cn("flame-button", areAllSubtasksInSectionSelected(task) && "is-lit")}
                         aria-label='Select all sub-tasks'
                     >
                         <Flame className="flame-icon" />
                     </button>
-                    <UserIcon className="h-5 w-5 text-muted-foreground" />
+                    
+                    {task.id === 'general-tasks-group' ? (
+                       <UserIcon className="h-5 w-5 text-muted-foreground" />
+                    ) : (
+                       <Avatar className="h-6 w-6">
+                           <AvatarImage src={`https://api.dicebear.com/8.x/initials/svg?seed=${task.title}`} />
+                           <AvatarFallback>{getInitials(task.title)}</AvatarFallback>
+                       </Avatar>
+                    )}
+
                     <CardTitle className="text-base truncate">{task.title}</CardTitle>
                     <Badge variant="secondary" className="font-mono text-xs">{task.subtasks?.length || 0}</Badge>
                 </div>
@@ -129,7 +144,7 @@ const TaskDisplayItem: React.FC<{
     );
   }
 
-  // Sub-task rendering (without Card)
+  // Sub-task rendering (without Card) - this remains the same
   return (
     <div className={cn("py-1", level > 0 && "ml-4 pl-3 border-l-2 border-border/30")} data-task-id={task.id}>
       <div className={cn("flex items-start justify-between group p-1 rounded-md transition-colors",

@@ -20,6 +20,7 @@ export interface ExtractedTaskSchema {
   researchBrief?: string | null; 
   aiAssistanceText?: string | null; // Added to store task assistance
   sourceSessionId?: string; // To trace back to the session it came from
+  isPersonGroup?: boolean; // Display-only hint for UI
 }
 
 export interface Message {
