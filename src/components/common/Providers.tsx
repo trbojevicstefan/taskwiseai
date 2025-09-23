@@ -9,7 +9,6 @@ import { ThemeProvider } from "next-themes";
 import { PasteActionProvider } from '@/contexts/PasteActionContext';
 import GlobalPasteHandler from '@/components/common/GlobalPasteHandler';
 import { ExploreHistoryProvider } from '@/contexts/ExploreHistoryContext';
-import { CanvasHistoryProvider } from '@/contexts/CanvasHistoryContext';
 import { FolderProvider } from '@/contexts/FolderContext';
 import { TaskProvider } from '@/contexts/TaskContext';
 import { UIStateProvider } from '@/contexts/UIStateContext';
@@ -33,7 +32,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
                   <ChatHistoryProvider>
                     <PlanningHistoryProvider>
                       <ExploreHistoryProvider>
-                        <CanvasHistoryProvider>
                           <IntegrationsProvider>
                              <PasteActionProvider>
                                 {/* GlobalPasteHandler must be INSIDE all the providers it might need to use */}
@@ -41,7 +39,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
                                 {children}
                               </PasteActionProvider>
                           </IntegrationsProvider>
-                        </CanvasHistoryProvider>
                       </ExploreHistoryProvider>
                     </PlanningHistoryProvider>
                   </ChatHistoryProvider>
