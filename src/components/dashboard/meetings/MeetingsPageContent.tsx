@@ -61,6 +61,7 @@ import {
   Webhook,
   ClipboardPaste,
 } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   AreaChart,
   Area,
@@ -219,15 +220,17 @@ function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
   const router = useRouter();
   const isFromWebhook = m.tags?.includes('fireflies-import');
 
-
   const handleNavigation = (e: React.MouseEvent, path: string) => {
     e.stopPropagation();
     router.push(path);
   };
   
   return (
-    <motion.button onClick={() => onOpen(m.id)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="text-left h-full">
-      <Card className="group relative overflow-hidden rounded-2xl border-border/60 shadow-sm hover:shadow-md transition-shadow h-full flex flex-col bg-card">
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="text-left h-full">
+      <Card
+        onClick={() => onOpen(m.id)}
+        className="cursor-pointer group relative overflow-hidden rounded-2xl border-border/60 shadow-sm hover:shadow-md transition-shadow h-full flex flex-col bg-card"
+      >
         <div className={`absolute inset-x-0 -top-16 h-36 bg-gradient-to-r ${f.gradient} opacity-20 blur-2xl`} />
         <CardHeader className="relative pb-3">
           <div className="flex items-start justify-between gap-3">
@@ -241,18 +244,13 @@ function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
               </div>
             </div>
             <div className="text-right shrink-0">
+              <p className="font-semibold text-foreground text-lg">{m.lastActivityAt ? format(m.lastActivityAt.toDate(), 'MMM d') : ''}</p>
               <p className="text-[11px] text-muted-foreground">{m.lastActivityAt ? formatDistanceToNow(m.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}</p>
-              <div className="mt-2 flex items-center justify-end gap-2">
-                <Button size="sm" variant="outline" className="h-8 gap-1" onClick={(e) => handleNavigation(e, `/planning?fromMeeting=${m.id}`)}><Brain className="h-4 w-4"/>Plan</Button>
-                <Button size="sm" className="h-8 gap-1" onClick={(e) => handleNavigation(e, `/chat?fromMeeting=${m.id}`)}><MessageSquareText className="h-4 w-4"/>Chat</Button>
-              </div>
             </div>
           </div>
         </CardHeader>
         <CardContent className="relative flex-grow flex flex-col">
-          <div className="flex flex-wrap items-center justify-between gap-3 mt-auto">
-             <div className="flex items-center gap-2">
-                <AvatarGroup images={(m.attendees || []).map((p: any) => `https://api.dicebear.com/8.x/initials/svg?seed=${p.name}`)} />
+            <div className="flex items-center gap-2">
                  {isFromWebhook && (
                     <div className="flex items-center gap-1.5 p-1.5 bg-muted rounded-full">
                         <Webhook className="h-4 w-4 text-muted-foreground" />
@@ -260,14 +258,18 @@ function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
                     </div>
                 )}
              </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 mt-auto">
+             <AvatarGroup images={(m.attendees || []).map((p: any) => `https://api.dicebear.com/8.x/initials/svg?seed=${p.name}`)} />
             <div className="flex items-center gap-2">
-                <Stat icon={<Users className="h-4 w-4" />} label="people" value={m.attendees?.length || 0} />
-                <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={m.extractedTasks?.length || 0} />
+                <TooltipProvider>
+                    <Tooltip><TooltipTrigger asChild><Button size="icon" variant="outline" className="h-9 w-9" onClick={(e) => handleNavigation(e, `/planning?fromMeeting=${m.id}`)}><Brain className="h-4 w-4"/></Button></TooltipTrigger><TooltipContent><p>Go to Plan</p></TooltipContent></Tooltip>
+                    <Tooltip><TooltipTrigger asChild><Button size="icon" variant="outline" className="h-9 w-9" onClick={(e) => handleNavigation(e, `/chat?fromMeeting=${m.id}`)}><MessageSquareText className="h-4 w-4"/></Button></TooltipTrigger><TooltipContent><p>Go to Chat</p></TooltipContent></Tooltip>
+                </TooltipProvider>
             </div>
           </div>
         </CardContent>
       </Card>
-    </motion.button>
+    </motion.div>
   );
 }
 
