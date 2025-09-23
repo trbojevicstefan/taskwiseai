@@ -59,19 +59,20 @@ export default function PeopleDiscoveryDialog({
       if (newPeople.length === 0 && discoveredPeople.length > 0) {
         setIsAutoClosing(true);
         let count = 5;
+        setCountdown(count); // Initialize countdown
         const interval = setInterval(() => {
           count--;
           setCountdown(count);
-          if (count === 0) {
+          if (count <= 0) {
             clearInterval(interval);
             onClose([]);
           }
         }, 1000);
         return () => {
             clearInterval(interval);
-            setCountdown(5);
-            setIsAutoClosing(false);
         };
+      } else {
+        setIsAutoClosing(false);
       }
     }
   }, [isOpen, newPeople, discoveredPeople.length, onClose]);

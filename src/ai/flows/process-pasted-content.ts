@@ -10,7 +10,7 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import type { ExtractedTaskSchema } from '@/types/chat';
-import { summarizeAndExtractFromTranscript, type MeetingAnalysisOutput } from './summarize-and-extract-from-transcript';
+import { summarizeAndExtractFromTranscript } from './summarize-and-extract-from-transcript';
 import type { Meeting } from '@/types/meeting';
 import { extractTasksFromChat } from './extract-tasks';
 
@@ -25,6 +25,7 @@ const BaseTaskSchema = z.object({
   description: z.string().optional().describe('A more detailed description of the task.'),
   priority: z.enum(['high', 'medium', 'low']).default('medium').describe('The priority of the task.'),
   dueAt: z.string().optional().describe('The due date and time for the task in ISO 8601 format, if mentioned.'),
+  assigneeName: z.string().optional().describe("The name of the person this task is assigned to. This MUST match a name from the 'people' array if the task is assigned.")
 });
 
 type LocalTaskType = z.infer<typeof BaseTaskSchema> & {
@@ -104,8 +105,9 @@ export async function processPastedContent(input: ProcessPastedContentInput): Pr
   }
 
   // Fallback for non-meeting styles
+  const generalTasks = convertToExtractedTaskSchema(result.tasks || []);
   return {
-    tasks: convertToExtractedTaskSchema(result.tasks || []),
+    tasks: generalTasks,
     people: result.people || [],
     titleSuggestion: result.titleSuggestion,
     isMeeting: false,

@@ -47,7 +47,7 @@ const ExtractTasksFromChatOutputSchema = z.object({
   chatResponseText: z.string().describe('A concise textual response for the chat interface, summarizing the action taken.'),
   sessionTitle: z.string().optional().describe('A short, descriptive title for the chat session. This should only be generated if `isFirstMessage` was true.'),
   tasks: z.array(TaskSchema).describe('The final list of tasks. If existingTasks were provided, this should be the modified list. If no existing tasks were provided, this is the newly extracted list.'),
-  people: z.array(z.object(PersonSchema.shape)).optional().describe("An array of unique people identified from the chat, if any. This is especially relevant for meeting transcripts."),
+  people: z.array(PersonSchema).optional().describe("An array of unique people identified from the chat, if any. This is especially relevant for meeting transcripts."),
 });
 
 export type ExtractTasksFromChatOutput = z.infer<typeof ExtractTasksFromChatOutputSchema>;
@@ -68,7 +68,7 @@ You are an expert AI assistant who is exceptional at helping users create and ma
 **Core Directives:**
 1.  **Task Identification:** Your main purpose is to identify and structure tasks. If the user's message is a simple greeting or a question, you should still create at least one relevant task based on the implied intent. For example, if a user says "Good morning," you could create a task like "Plan the day's priorities."
 2.  **People Identification:** If the user's message mentions people (e.g., "I need to talk to Bob" or "Claire is handling this"), you MUST identify them and add them to the 'people' array. This is crucial for task assignment.
-3.  **Task Assignment:** If an action is associated with a person, you MUST set the \`assigneeName\` field for that task to the person's name.
+3.  **Task Assignment:** If an action is associated with a person, you MUST set the \`assigneeName\` field for that task to the person's name. This name MUST match a name from the 'people' array.
 4.  **Granularity Control:** You MUST adhere to the \`requestedDetailLevel\`.
     *   \`light\`: Generate only top-level, high-level macro tasks. Avoid creating sub-tasks.
     *   \`medium\`: Generate the main tasks and one level of important sub-tasks.
