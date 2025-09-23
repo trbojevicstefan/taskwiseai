@@ -248,7 +248,7 @@ function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
           </div>
         </CardHeader>
         <CardContent className="relative flex-grow flex flex-col">
-          <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-3 gap-3">
               <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={m.attendees?.length || 0} />
               <Stat icon={<Clock className="h-4 w-4" />} label="min" value={m.duration || Math.floor(Math.random() * 45) + 15} />
               <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={m.extractedTasks?.length || 0} />
@@ -417,13 +417,13 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
                 <div className={`absolute inset-x-0 -top-24 h-32 bg-gradient-to-r ${f.gradient} opacity-25 blur-2xl`} />
                 <SheetHeader>
                   <SheetTitle className="text-xl tracking-tight">{meeting.title}</SheetTitle>
-                   <div className="text-muted-foreground flex items-center gap-2 text-xs">
-                        <FlavorBadge flavor={meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'} />
-                        <span>{formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true })}</span>
-                        <span>•</span>
-                        <span>{details.duration || Math.floor(Math.random()*30+20)} min</span>
-                        <span>•</span>
-                        <span className="flex items-center gap-1"><Users className="h-3 w-3"/>{meeting.attendees?.length || 0}</span>
+                  <div className="text-muted-foreground flex items-center gap-2 text-xs">
+                      <FlavorBadge flavor={meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'} />
+                      <span>{formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true })}</span>
+                      <span>•</span>
+                      <span>{details.duration || Math.floor(Math.random()*30+20)} min</span>
+                      <span>•</span>
+                      <span className="flex items-center gap-1"><Users className="h-3 w-3"/>{meeting.attendees?.length || 0}</span>
                     </div>
                 </SheetHeader>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -482,9 +482,7 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
 }
 
 export default function MeetingsGallery() {
-  const { user } = useAuth();
   const { meetings, isLoadingMeetingHistory } = useMeetingHistory();
-  const { toast } = useToast();
   const [openId, setOpenId] = useState<string | null>(null);
   const [currentDate, setCurrentDate] = useState(new Date());
 
@@ -546,5 +544,3 @@ export default function MeetingsGallery() {
   }
 })();
 ```
-
-I added the sheet. It seems like the sheet's description can't contain divs, so I removed it. Can you make it work?
