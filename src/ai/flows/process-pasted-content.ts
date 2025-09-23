@@ -10,7 +10,6 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import type { ExtractedTaskSchema } from '@/types/chat';
-import { summarizeAndExtractFromTranscript } from './summarize-and-extract-from-transcript';
 import type { Meeting } from '@/types/meeting';
 import { extractTasksFromChat } from './extract-tasks';
 
@@ -142,35 +141,36 @@ const processPastedContentFlow = ai.defineFlow(
         
         const { output: classification } = await contentClassifierPrompt({ pastedText: input.pastedText });
         
-        if (classification?.contentType === 'meeting_transcript') {
-            const meetingResult = await summarizeAndExtractFromTranscript({ transcript: input.pastedText });
-            const title = `Meeting: ${meetingResult.summary.substring(0, 50)}...`
-            return {
-                isMeeting: true,
-                titleSuggestion: title,
-                people: meetingResult.attendees,
-                tasks: [], // No general tasks when it's a meeting
-                meeting: {
-                    originalTranscript: input.pastedText,
-                    summary: meetingResult.summary,
-                    attendees: meetingResult.attendees,
-                    // Adapt ActionItem to LocalTaskType before returning
-                    extractedTasks: meetingResult.actionItems.map(item => ({...item, subtasks: [] })), 
-                    title: title,
-                }
-            };
-        }
+        const isMeeting = classification?.contentType === 'meeting_transcript';
 
-        // For general text, use the standard task extraction flow
+        // ALWAYS use the powerful extractTasksFromChat flow.
         const taskResult = await extractTasksFromChat({
             message: input.pastedText,
             isFirstMessage: true, // Assume pasted content starts a new "session"
         });
         
         if (!taskResult) {
-            throw new Error("AI failed to process the pasted content as general text.");
+            throw new Error("AI failed to process the pasted content.");
         }
-        
+
+        if (isMeeting) {
+            const meetingTitle = taskResult.sessionTitle || `Meeting: ${input.pastedText.substring(0, 50)}...`;
+            return {
+                isMeeting: true,
+                titleSuggestion: meetingTitle,
+                people: taskResult.people || [],
+                tasks: [], // No general tasks when it's a meeting
+                meeting: {
+                    originalTranscript: input.pastedText,
+                    summary: taskResult.chatResponseText, // Use the chat response as the summary
+                    attendees: taskResult.people || [],
+                    extractedTasks: taskResult.tasks || [], 
+                    title: meetingTitle,
+                }
+            };
+        }
+
+        // For general text
         return {
             isMeeting: false,
             tasks: taskResult.tasks,

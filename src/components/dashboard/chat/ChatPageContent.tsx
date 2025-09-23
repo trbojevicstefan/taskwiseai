@@ -1,6 +1,5 @@
 
 
-
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -238,7 +237,6 @@ export default function ChatPageContent() {
   const { createNewMeeting } = useMeetingHistory();
 
   const [inputValue, setInputValue] = useState('');
-  const [pastedContent, setPastedContent] = useState('');
   const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [suggestedTasks, setSuggestedTasks] = useState<ExtractedTaskSchema[]>([]);
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
@@ -254,8 +252,6 @@ export default function ChatPageContent() {
   const [isSetDueDateDialogOpen, setIsSetDueDateDialogOpen] = useState(false);
 
   const [isFullTextViewerOpen, setIsFullTextViewerOpen] = useState(false);
-  const [editedPastedContent, setEditedPastedContent] = useState("");
-  const [isEditingPastedContent, setIsEditingPastedContent] = useState(false);
   const [textForViewer, setTextForViewer] = useState("");
   
   const [animatedMessages, setAnimatedMessages] = useState<Set<string>>(new Set());
@@ -303,7 +299,6 @@ export default function ChatPageContent() {
 
   const handleShowFullText = (text: string) => {
     setTextForViewer(text);
-    setIsEditingPastedContent(false);
     setIsFullTextViewerOpen(true);
   };
   
@@ -367,7 +362,6 @@ export default function ChatPageContent() {
     }
     setSelectedTaskIds(new Set());
     setIsEditingTitle(false);
-    setPastedContent('');
     // Logic to show/hide panel based on screen size and content
     const shouldShow = currentActiveSession?.suggestedTasks?.length > 0;
     if (shouldShow && !isTabletOrMobile) {
@@ -634,21 +628,19 @@ export default function ChatPageContent() {
   };
 
   const handleSendMessage = async () => {
-    if (inputValue.trim() === '' && pastedContent.trim() === '') return;
+    if (inputValue.trim() === '') return;
 
     const userMessage: ChatMessageType = {
         id: `msg-${Date.now()}`,
         text: inputValue,
-        attachedContent: pastedContent || null,
         sender: 'user',
         timestamp: Date.now(),
         avatar: userAvatar,
         name: userName
     };
 
+    const currentInput = inputValue;
     setInputValue('');
-    let currentPastedContent = pastedContent;
-    setPastedContent('');
     
     let currentSessionId = activeSessionId;
     if (!currentSessionId) {
@@ -662,11 +654,11 @@ export default function ChatPageContent() {
        await addMessageToActiveSession(userMessage);
     }
     
-    await processTaskGeneration(inputValue, currentPastedContent, false);
+    await processTaskGeneration(currentInput, false);
   };
 
 
-  const processTaskGeneration = async (promptText: string, contextText: string | null, isRegeneration: boolean = false) => {
+  const processTaskGeneration = async (promptText: string, isRegeneration: boolean = false) => {
       if (!user?.uid) {
         toast({ title: "Authentication Error", description: "You must be logged in to generate tasks.", variant: "destructive" });
         return;
@@ -685,7 +677,6 @@ export default function ChatPageContent() {
         await addMessageToActiveSession(tempTypingIndicator);
       }
 
-      const fullMessageForAI = contextText ? `${promptText}\n\n--- Attached Content ---\n${contextText}` : promptText;
       let aiChatResponseText = "I'm having a little trouble. Could you rephrase?";
       let extractedDisplayTasks: ExtractedTaskSchema[] = [];
 
@@ -693,7 +684,7 @@ export default function ChatPageContent() {
         const currentTasks = getActiveSession()?.suggestedTasks || [];
         const sanitizedCurrentTasks = sanitizeTasksForAI(currentTasks);
         const extractInput: ExtractTasksFromChatInput = {
-          message: fullMessageForAI,
+          message: promptText,
           existingTasks: sanitizedCurrentTasks.length > 0 ? sanitizedCurrentTasks : undefined,
         };
 
@@ -701,7 +692,7 @@ export default function ChatPageContent() {
         
         aiChatResponseText = chatResponseText;
         if (!isRegeneration) {
-          setLastMessageForTaskGeneration(fullMessageForAI);
+          setLastMessageForTaskGeneration(promptText);
         }
 
         if (tasks) { 
@@ -761,7 +752,7 @@ export default function ChatPageContent() {
       toast({ title: "Cannot Regenerate", description: "No previous message context found for task generation.", variant: "destructive"});
       return;
     }
-    await processTaskGeneration(lastMessageForTaskGeneration, null, true);
+    await processTaskGeneration(lastMessageForTaskGeneration, true);
   };
 
 
@@ -1001,24 +992,6 @@ export default function ChatPageContent() {
     updateSession(activeSessionId, { folderId });
     toast({ title: 'Chat Moved', description: `Chat has been moved successfully.` });
   };
-  
-  const handleSavePastedContent = () => {
-    setPastedContent(editedPastedContent);
-    setIsFullTextViewerOpen(false);
-    toast({ title: "Content Updated", description: "The attached content has been saved."});
-  };
-
-  const handleOpenEditPastedContent = () => {
-    setEditedPastedContent(pastedContent);
-    setIsEditingPastedContent(true);
-    setIsFullTextViewerOpen(true);
-  };
-
-  const handleOpenViewPastedContent = () => {
-    setTextForViewer(pastedContent);
-    setIsEditingPastedContent(false);
-    setIsFullTextViewerOpen(true);
-  };
 
   const handleOpenAssignDialog = () => {
     if (selectedTaskIds.size === 0) {
@@ -1201,8 +1174,9 @@ export default function ChatPageContent() {
             generalTasks.push(task);
         }
     });
-
-    const grouped: ExtractedTaskSchema[] = Object.entries(personMap).map(([name, tasks]) => ({
+    
+    // Convert map to an array of groups, ensuring General Tasks is last
+    const personGroups: ExtractedTaskSchema[] = Object.entries(personMap).map(([name, tasks]) => ({
         id: `person-group-${name}`,
         title: name,
         subtasks: tasks,
@@ -1210,7 +1184,7 @@ export default function ChatPageContent() {
     }));
 
     if (generalTasks.length > 0) {
-        grouped.push({
+        personGroups.push({
             id: 'general-tasks-group',
             title: 'General Tasks',
             subtasks: generalTasks,
@@ -1218,7 +1192,7 @@ export default function ChatPageContent() {
         });
     }
 
-    return grouped;
+    return personGroups;
   }, [suggestedTasks]);
 
 
@@ -1506,25 +1480,6 @@ export default function ChatPageContent() {
                   </div>
               </ScrollArea>
               <div className="p-4 bg-transparent border-t space-y-2">
-                  {pastedContent && (
-                      <div className="relative rounded-md border bg-muted/50 p-3">
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                                <ClipboardPaste className="h-5 w-5 text-muted-foreground" />
-                                <div className="font-semibold">Pasted Content</div>
-                                <Badge variant="secondary">{pastedContent.length.toLocaleString()} chars</Badge>
-                            </div>
-                            <div className="flex items-center gap-1">
-                                <Button size="xs" variant="ghost" className="h-7" onClick={handleOpenEditPastedContent}>Edit</Button>
-                                <Button size="xs" variant="ghost" className="h-7" onClick={handleOpenViewPastedContent}>View</Button>
-                                <Button size="xs" variant="ghost" className="h-7 text-destructive hover:text-destructive" onClick={() => setPastedContent('')}>
-                                    <ClearIcon className="mr-1.5 h-3 w-3" />
-                                    Clear
-                                </Button>
-                            </div>
-                        </div>
-                      </div>
-                    )}
                   <div className="flex w-full items-center gap-2">
                       <div className="animated-gradient-border-wrapper flex-1">
                           <Input
@@ -1534,10 +1489,10 @@ export default function ChatPageContent() {
                               onChange={(e) => setInputValue(e.target.value)}
                               onKeyPress={(e) => e.key === 'Enter' && !isSendingMessage && handleSendMessage()}
                               className="w-full"
-                              disabled={isSendingMessage || (!activeSessionId && !inputValue && !pastedContent) || isProcessingAiAction}
+                              disabled={isSendingMessage || (!activeSessionId && !inputValue) || isProcessingAiAction}
                           />
                       </div>
-                      <Button onClick={handleSendMessage} disabled={isSendingMessage || (!inputValue.trim() && !pastedContent.trim()) || isProcessingAiAction} className="bg-primary text-primary-foreground hover:bg-primary/90"><Send className="h-5 w-5 mr-0 sm:mr-2" /><span className="hidden sm:inline">Send</span></Button>
+                      <Button onClick={handleSendMessage} disabled={isSendingMessage || !inputValue.trim() || isProcessingAiAction} className="bg-primary text-primary-foreground hover:bg-primary/90"><Send className="h-5 w-5 mr-0 sm:mr-2" /><span className="hidden sm:inline">Send</span></Button>
                   </div>
               </div>
             </div>
@@ -1572,22 +1527,15 @@ export default function ChatPageContent() {
       <Dialog open={isFullTextViewerOpen} onOpenChange={setIsFullTextViewerOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>{isEditingPastedContent ? "Edit" : "View"} Attached Content</DialogTitle>
+            <DialogTitle>View Attached Content</DialogTitle>
           </DialogHeader>
           <div className="py-4">
             <Textarea
-              value={isEditingPastedContent ? editedPastedContent : textForViewer}
-              onChange={(e) => isEditingPastedContent && setEditedPastedContent(e.target.value)}
-              readOnly={!isEditingPastedContent}
+              value={textForViewer}
+              readOnly
               className="h-[60vh] max-h-[70vh] min-h-[300px]"
             />
           </div>
-          {isEditingPastedContent && (
-            <DialogFooter>
-                <Button variant="outline" onClick={() => setIsFullTextViewerOpen(false)}>Cancel</Button>
-                <Button onClick={handleSavePastedContent}>Save Content</Button>
-            </DialogFooter>
-          )}
         </DialogContent>
       </Dialog>
       <AssignPersonDialog

@@ -14,7 +14,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import TaskItem from '../explore/TaskItem'; // Import the TaskItem component
+import TaskDisplayItem from '@/components/dashboard/chat/TaskDisplayItem'; // Changed import path
 import type { ExtractedTaskSchema } from '@/types/chat';
 
 const getInitials = (name: string) => name ? name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) : 'U';
@@ -28,6 +28,8 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
   const [meeting, setMeeting] = useState(meetings.find(m => m.id === meetingId));
   const [isEditingTags, setIsEditingTags] = useState(false);
   const [newTag, setNewTag] = useState('');
+  
+  // Note: Selection state is managed locally here for display, but actions are disabled.
   const [selectedTaskIds, setSelectedTaskIds] = useState(new Set<string>());
 
   useEffect(() => {
@@ -43,6 +45,42 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
   // Find linked sessions by checking the session's sourceMeetingId, which is more reliable
   const linkedChatSession = useMemo(() => chatSessions.find(s => s.sourceMeetingId === meetingId), [chatSessions, meetingId]);
   const linkedPlanningSession = useMemo(() => planningSessions.find(s => s.sourceMeetingId === meetingId), [planningSessions, meetingId]);
+  
+  const tasksGroupedByPerson = useMemo(() => {
+    if (!meeting) return [];
+    const personMap: { [key: string]: ExtractedTaskSchema[] } = {};
+    const generalTasks: ExtractedTaskSchema[] = [];
+
+    (meeting.extractedTasks || []).forEach(task => {
+        if (task.assigneeName) {
+            if (!personMap[task.assigneeName]) {
+                personMap[task.assigneeName] = [];
+            }
+            personMap[task.assigneeName].push(task);
+        } else {
+            generalTasks.push(task);
+        }
+    });
+    
+    const personGroups: ExtractedTaskSchema[] = Object.entries(personMap).map(([name, tasks]) => ({
+        id: `person-group-${name}`,
+        title: name,
+        subtasks: tasks,
+        priority: 'medium',
+    }));
+
+    if (generalTasks.length > 0) {
+        personGroups.push({
+            id: 'general-tasks-group',
+            title: 'General Tasks',
+            subtasks: generalTasks,
+            priority: 'medium',
+        });
+    }
+
+    return personGroups;
+  }, [meeting]);
+
 
   const handleStartChat = async () => {
     if (!meeting) return;
@@ -154,19 +192,25 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
                 <CardHeader>
                   <CardTitle>Action Items ({meeting.extractedTasks.length})</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-1">
-                   {meeting.extractedTasks.length > 0 ? (
-                    meeting.extractedTasks.map((task: ExtractedTaskSchema) => (
-                      <TaskItem
-                        key={task.id}
-                        task={task}
-                        selectedIds={selectedTaskIds}
-                        onToggle={(id, isSelected) => {
-                          // Placeholder: selection is disabled in this view for now
-                        }}
-                        onViewDetails={(task) => {
-                          // Placeholder: could open a read-only detail view
-                        }}
+                <CardContent className="space-y-1 p-2">
+                   {tasksGroupedByPerson.length > 0 ? (
+                    tasksGroupedByPerson.map((groupTask: ExtractedTaskSchema) => (
+                      <TaskDisplayItem
+                        key={groupTask.id}
+                        task={groupTask}
+                        currentSelectedIds={selectedTaskIds}
+                        getCheckboxState={() => 'unchecked'}
+                        onToggleSelection={() => {}}
+                        onDismissSuggestion={() => {}}
+                        onBreakDown={() => {}}
+                        onSimplify={() => {}}
+                        onViewDetails={() => {}}
+                        onAssignPerson={() => {}}
+                        isProcessing={false}
+                        taskBeingProcessedId={null}
+                        level={0}
+                        isSelected={false}
+                        isIndeterminate={false}
                       />
                     ))
                   ) : (
