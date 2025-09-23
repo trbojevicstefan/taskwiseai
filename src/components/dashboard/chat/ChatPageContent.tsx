@@ -24,7 +24,7 @@ import type { Message as ChatMessageType, ExtractedTaskSchema } from '@/types/ch
 import type { AppUser } from '@/contexts/AuthContext';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog';
+import TaskDetailDialog from '../planning/TaskDetailDialog';
 import QuickShare from '@/components/dashboard/chat/QuickShare';
 import PeopleDiscoveryDialog from '@/components/dashboard/people/PeopleDiscoveryDialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
