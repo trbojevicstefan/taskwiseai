@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { ChevronDown, ChevronRight, MoreVertical, XCircle, Brain, Zap as SimplifyIcon, Edit3, Flame, UserIcon, CheckCircle2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, MoreVertical, XCircle, Brain, Zap as SimplifyIcon, Edit3, Flame, UserIcon, CheckCircle2, UserPlus } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,7 +25,9 @@ const TaskDisplayItem: React.FC<{
   onBreakDown: (task: ExtractedTaskSchema) => void;
   onSimplify: (task: ExtractedTaskSchema) => void;
   onViewDetails: (task: ExtractedTaskSchema) => void;
+  onAssignPerson: (task: ExtractedTaskSchema) => void;
   isProcessing: boolean;
+  taskBeingProcessedId: string | null;
   level?: number;
   isSelected: boolean;
   isIndeterminate: boolean;
@@ -38,7 +40,9 @@ const TaskDisplayItem: React.FC<{
   onBreakDown,
   onSimplify,
   onViewDetails,
+  onAssignPerson,
   isProcessing,
+  taskBeingProcessedId,
   level = 0,
   isSelected,
   isIndeterminate,
@@ -105,7 +109,9 @@ const TaskDisplayItem: React.FC<{
                             onBreakDown={onBreakDown}
                             onSimplify={onSimplify}
                             onViewDetails={onViewDetails}
+                            onAssignPerson={onAssignPerson}
                             isProcessing={isProcessing}
+                            taskBeingProcessedId={taskBeingProcessedId}
                             level={level + 1}
                             isSelected={currentSelectedIds.has(subtask.id)}
                             isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}
@@ -160,7 +166,7 @@ const TaskDisplayItem: React.FC<{
         <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center shrink-0">
              <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 ml-1" disabled={isProcessing}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 ml-1" disabled={isProcessing && task.id !== taskBeingProcessedId}>
                        <MoreVertical size={16} />
                     </Button>
                   </DropdownMenuTrigger>
@@ -168,6 +174,10 @@ const TaskDisplayItem: React.FC<{
                     <DropdownMenuItem onClick={() => onViewDetails(task)} disabled={isProcessing}>
                       <Edit3 className="mr-2 h-4 w-4" />
                       View/Edit Details
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onAssignPerson(task)} disabled={isProcessing}>
+                      <UserPlus className="mr-2 h-4 w-4" />
+                      Assign Person
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={() => onBreakDown(task)} disabled={isProcessing}>
@@ -197,7 +207,9 @@ const TaskDisplayItem: React.FC<{
               onBreakDown={onBreakDown}
               onSimplify={onSimplify}
               onViewDetails={onViewDetails}
+              onAssignPerson={onAssignPerson}
               isProcessing={isProcessing}
+              taskBeingProcessedId={taskBeingProcessedId}
               level={level + 1}
               isSelected={currentSelectedIds.has(subtask.id)}
               isIndeterminate={getCheckboxState(subtask) === 'indeterminate'}

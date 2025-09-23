@@ -1,3 +1,4 @@
+
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -14,6 +15,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { extractTasksFromChat, type ExtractTasksFromChatInput, type ExtractTasksFromChatOutput } from '@/ai/flows/extract-tasks';
 import { simplifyTaskBranch, type SimplifyTaskBranchInput, type SimplifyTaskBranchOutput } from '@/ai/flows/simplify-task-branch-flow';
+import { summarizeAndExtractFromTranscript } from '@/ai/flows/summarize-and-extract-from-transcript';
 import { useToast } from "@/hooks/use-toast";
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { useFolders } from '@/contexts/FolderContext';
@@ -79,7 +81,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Logo } from '@/components/ui/logo';
-import { sanitizeTaskForFirestore, addPerson, onPeopleSnapshot, type Person, addProject as addProjectToFirestore } from '@/lib/firebase/firestore';
+import { sanitizeTaskForFirestore, addPerson, onPeopleSnapshot, type Person } from '@/lib/firebase/firestore';
 import { shareTasksNative, formatTasksToText } from '@/lib/exportUtils';
 import type { StyleOption } from '@/types/paste-options';
 import AssignPersonDialog from '../planning/AssignPersonDialog';
@@ -89,6 +91,8 @@ import { DragSelectSlider } from './DragSelectSlider';
 import { RadialMenu } from './RadialMenu';
 import TaskDisplayItem from './TaskDisplayItem';
 import ProjectSelectionDialog, { type Project } from './ProjectSelectionDialog';
+import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
+import Link from 'next/link';
 
 
 const findTaskById = (tasks: ExtractedTaskSchema[], taskId: string): ExtractedTaskSchema | null => {
@@ -202,9 +206,7 @@ const MessageDisplay: React.FC<{ message: ChatMessageType; onShowFullText: (text
       )}
       {message.text && (
         <div className={`p-3 rounded-xl shadow-md ${message.sender === 'user' ? 'bg-primary text-primary-foreground' : 'bg-card text-card-foreground border'}`}>
-          <p className="text-sm font-body whitespace-pre-wrap">
-            {displayedText}
-          </p>
+          <div className="text-sm font-body whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: displayedText.replace(/\n/g, '<br />') }} />
         </div>
       )}
     </div>
@@ -243,7 +245,8 @@ export default function ChatPageContent() {
   } = useChatHistory();
   const { folders } = useFolders();
   const { showCopyHint, setShowCopyHint, generationStyle, setGenerationStyle } = useUIState();
-  const { projects, isLoadingProjects, addProject, addHierarchicalTasksToBoard } = useTasks();
+  const { projects, isLoadingProjects, addProject } = useTasks();
+  const { createNewMeeting } = useMeetingHistory();
 
   const [inputValue, setInputValue] = useState('');
   const [pastedContent, setPastedContent] = useState('');
@@ -753,11 +756,12 @@ export default function ChatPageContent() {
     };
 
     setInputValue('');
+    let currentPastedContent = pastedContent;
     setPastedContent('');
     
     let currentSessionId = activeSessionId;
     if (!currentSessionId) {
-        const newSession = await createNewSession(userMessage); // Pass message to set title
+        const newSession = await createNewSession(userMessage);
         if (!newSession) {
             toast({ title: "Error", description: "Could not start a new chat session.", variant: "destructive" });
             return;
@@ -767,7 +771,44 @@ export default function ChatPageContent() {
        await addMessageToActiveSession(userMessage);
     }
     
-    await processTaskGeneration(inputValue, pastedContent, undefined, false);
+    if (generationStyle === 'meeting_transcript') {
+        setIsSendingMessage(true);
+        const tempTypingIndicator: ChatMessageType = { id: 'ai-typing-indicator', text: '', sender: 'ai', timestamp: Date.now(), name: aiName };
+        await addMessageToActiveSession(tempTypingIndicator);
+
+        try {
+            const meetingContent = userMessage.text || currentPastedContent;
+            const result = await summarizeAndExtractFromTranscript({ transcript: meetingContent });
+            const meetingTitle = `Meeting: ${result.summary.substring(0, 50)}...`;
+
+            const meetingData = {
+                title: meetingTitle,
+                originalTranscript: meetingContent,
+                summary: result.summary,
+                attendees: result.attendees,
+                extractedTasks: result.actionItems.map(item => ({...item, subtasks: [] })),
+            };
+            
+            const newMeeting = await createNewMeeting(meetingData);
+            
+            if (newMeeting) {
+                await updateSession(currentSessionId, { sourceMeetingId: newMeeting.id });
+                const aiResponseText = `I've created a new meeting record for you: **"${newMeeting.title}"**. You can view the full details and action items here: <a href="/meetings/${newMeeting.id}" class="text-primary underline hover:text-primary/80">View Meeting</a>.`;
+                await addMessageToActiveSession({ id: `ai-msg-${Date.now()}`, text: aiResponseText, sender: 'ai', timestamp: Date.now(), name: aiName });
+            } else {
+                 throw new Error("Failed to create meeting object.");
+            }
+        } catch (error) {
+             console.error("Error processing meeting transcript from chat:", error);
+             await addMessageToActiveSession({ id: `ai-msg-error-${Date.now()}`, text: "Sorry, I couldn't process that meeting transcript. Please try again.", sender: 'ai', timestamp: Date.now(), name: aiName });
+             toast({ title: "AI Error", description: "Could not process the transcript.", variant: "destructive" });
+        } finally {
+             setIsSendingMessage(false);
+        }
+
+    } else {
+        await processTaskGeneration(inputValue, currentPastedContent, undefined, false);
+    }
 };
 
   const handleRegenerateSuggestions = async (level: 'light' | 'medium' | 'detailed') => {
@@ -793,6 +834,7 @@ export default function ChatPageContent() {
 
   const handleBreakDownTask = async (taskToBreakDown: ExtractedTaskSchema) => {
     setIsProcessingAiAction(true);
+    setTaskForSubtaskGenerationId(taskToBreakDown.id);
     toast({ title: "AI Breaking Down Task...", description: `Generating sub-tasks for "${taskToBreakDown.title}".` });
     try {
       const input: ExtractTasksFromChatInput = {
@@ -849,12 +891,14 @@ export default function ChatPageContent() {
       toast({ title: "AI Error", description: "Could not break down task.", variant: "destructive" });
     } finally {
       setIsProcessingAiAction(false);
+      setTaskForSubtaskGenerationId(null);
     }
   };
 
 
   const handleSimplifyTask = async (taskToSimplify: ExtractedTaskSchema) => {
     setIsProcessingAiAction(true);
+    setTaskForSubtaskGenerationId(taskToSimplify.id);
     toast({ title: "AI Simplifying Task...", description: `Processing "${taskToSimplify.title}".` });
 
     const mapToAISchema = (displayTask: ExtractedTaskSchema): any => ({
@@ -911,6 +955,7 @@ export default function ChatPageContent() {
       toast({ title: "AI Error", description: "Could not simplify task.", variant: "destructive" });
     } finally {
       setIsProcessingAiAction(false);
+      setTaskForSubtaskGenerationId(null);
     }
   };
 
@@ -1053,53 +1098,13 @@ export default function ChatPageContent() {
 
   const handleConfirmAssignPerson = async (person: Person) => {
     if (!user) return;
-    
-    let defaultProject = projects.find(p => p.name === "AI-Assisted Tasks");
-    if (!defaultProject) {
-        const newProjectId = await addProject("AI-Assisted Tasks");
-        if (newProjectId) {
-            defaultProject = { id: newProjectId, name: "AI-Assisted Tasks", userId: user.uid, createdAt: new Date() };
-        } else {
-            toast({ title: "Error", description: "Could not create default project.", variant: "destructive" });
-            return;
-        }
-    }
-    const projectId = defaultProject.id;
-    const projectName = defaultProject.name;
     const assigneeInfo = { uid: person.id, name: person.name, email: person.email, photoURL: person.avatarUrl };
 
-    let tasksToProcess: ExtractedTaskSchema[] = [];
-    let rootTaskIds = new Set<string>();
-
-    selectedTaskIds.forEach(id => {
-      const ancestors = getAncestors(id, suggestedTasksPanel);
-      if (ancestors.every(ancId => !selectedTaskIds.has(ancId))) {
-        const task = findTaskById(suggestedTasksPanel, id);
-        if (task) {
-          rootTaskIds.add(id);
-          tasksToProcess.push(task);
-        }
-      }
-    });
-
-    const addedTaskIds = await addHierarchicalTasksToBoard(tasksToProcess, projectId, {
-        assignee: assigneeInfo,
-        sourceSessionId: activeSessionId,
-        sourceSessionName: currentSessionTitle,
-    });
-    if (!addedTaskIds || addedTaskIds.length === 0) {
-        toast({ title: "Assignment Failed", description: "Could not save tasks to the board.", variant: "destructive"});
-        setIsAssignPersonDialogOpen(false);
-        return;
-    }
-    
     let tasksMarked = 0;
     const markTasksAsAdded = (nodes: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
       return nodes.map(node => {
         let newNode = { ...node };
-        if (selectedTaskIds.has(node.id) && !node.addedToProjectId) {
-          newNode.addedToProjectId = projectId;
-          newNode.addedToProjectName = projectName;
+        if (selectedTaskIds.has(node.id)) {
           newNode.assignee = assigneeInfo;
           tasksMarked++;
         }
@@ -1116,9 +1121,8 @@ export default function ChatPageContent() {
     if (activeSessionId) {
       updateActiveSessionSuggestions(newExtractedTasks);
     }
-    setSelectedTaskIds(new Set());
     
-    toast({ title: "Tasks Assigned & Added", description: `${tasksMarked} tasks assigned to ${person.name} and added to "${projectName}".` });
+    toast({ title: "Tasks Assigned", description: `${tasksMarked} tasks assigned to ${person.name}.` });
     setIsAssignPersonDialogOpen(false);
   };
 
@@ -1173,34 +1177,10 @@ export default function ChatPageContent() {
   
   const handleConfirmProjectSelection = async (project: Project) => {
     if (!user) return;
-    const addedTaskIds = await addHierarchicalTasksToBoard(tasksForProject, project.id, {
-      sourceSessionId: activeSessionId,
-      sourceSessionName: currentSessionTitle,
-    });
-    
-    if (addedTaskIds && addedTaskIds.length > 0) {
-      const markTasksAsAdded = (nodes: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
-        return nodes.map(node => {
-          let newNode = { ...node };
-          if (selectedTaskIds.has(node.id)) {
-            newNode.addedToProjectId = project.id;
-            newNode.addedToProjectName = project.name;
-          }
-          if (node.subtasks) {
-            newNode.subtasks = markTasksAsAdded(node.subtasks);
-          }
-          return newNode;
-        });
-      };
-      
-      const newExtractedTasks = markTasksAsAdded(suggestedTasksPanel);
-      setSuggestedTasksPanel(newExtractedTasks);
-      updateActiveSessionSuggestions(newExtractedTasks);
-      setSelectedTaskIds(new Set());
-      toast({ title: "Tasks Added", description: `Added ${tasksForProject.length} task(s) to project "${project.name}".`});
-    } else {
-      toast({ title: "Error", description: "Could not add tasks to project.", variant: "destructive" });
-    }
+    // This function will need to be re-implemented or adapted if Task board is re-introduced
+    console.log("Adding tasks to project is currently disabled.", project.id, tasksForProject);
+    toast({ title: "Feature Disabled", description: "Adding tasks to projects is temporarily disabled."});
+
     setIsProjectDialogVisible(false);
     setTasksForProject([]);
   };
@@ -1421,7 +1401,9 @@ export default function ChatPageContent() {
                         onBreakDown={handleBreakDownTask}
                         onSimplify={handleSimplifyTask}
                         onViewDetails={handleViewDetails}
+                        onAssignPerson={handleOpenAssignDialog}
                         isProcessing={isProcessingAiAction}
+                        taskBeingProcessedId={taskForSubtaskGenerationId}
                         level={0}
                         isSelected={selectedTaskIds.has(task.id)}
                         isIndeterminate={getCheckboxState(task) === 'indeterminate'}
