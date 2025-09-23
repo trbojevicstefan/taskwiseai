@@ -1,4 +1,3 @@
-
 // src/contexts/UIStateContext.tsx
 "use client";
 
@@ -11,6 +10,8 @@ interface UIStateContextType {
     setUiScale: (scale: UIScale) => void;
     showCopyHint: boolean;
     setShowCopyHint: (show: boolean) => void;
+    showWeekends: boolean;
+    setShowWeekends: (show: boolean) => void;
 }
 
 const UIStateContext = createContext<UIStateContextType | undefined>(undefined);
@@ -18,6 +19,7 @@ const UIStateContext = createContext<UIStateContextType | undefined>(undefined);
 export const UIStateProvider = ({ children }: { children: ReactNode }) => {
     const [uiScale, setUiScale] = useState<UIScale>('medium');
     const [showCopyHint, setShowCopyHint] = useState(false);
+    const [showWeekends, setShowWeekends] = useState(true);
     const [isMounted, setIsMounted] = useState(false);
 
     useEffect(() => {
@@ -27,6 +29,10 @@ export const UIStateProvider = ({ children }: { children: ReactNode }) => {
         if (storedScale && ['small', 'medium', 'large', 'very-large'].includes(storedScale)) {
             setUiScale(storedScale as UIScale);
         }
+        const storedShowWeekends = localStorage.getItem('showWeekends');
+        if (storedShowWeekends) {
+            setShowWeekends(JSON.parse(storedShowWeekends));
+        }
     }, []);
 
     useEffect(() => {
@@ -35,6 +41,12 @@ export const UIStateProvider = ({ children }: { children: ReactNode }) => {
             localStorage.setItem('uiScale', uiScale);
         }
     }, [uiScale, isMounted]);
+
+    useEffect(() => {
+        if (isMounted) {
+            localStorage.setItem('showWeekends', JSON.stringify(showWeekends));
+        }
+    }, [showWeekends, isMounted]);
 
     const handleSetUiScale = useCallback((scale: UIScale) => {
         setUiScale(scale);
@@ -51,6 +63,8 @@ export const UIStateProvider = ({ children }: { children: ReactNode }) => {
         setUiScale: handleSetUiScale,
         showCopyHint,
         setShowCopyHint,
+        showWeekends,
+        setShowWeekends,
     };
 
     return (

@@ -21,6 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog';
 import { useIsMobile } from '@/hooks/use-mobile';
 import SelectionViewDialog from './SelectionViewDialog';
+import { useUIState } from '@/contexts/UIStateContext';
 
 
 const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
@@ -38,7 +39,7 @@ export default function ExplorePageContent() {
   const { sessions: chatSessions, isLoadingHistory, updateSession } = useChatHistory();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
-  const [showWeekends, setShowWeekends] = useState(true);
+  const { showWeekends, setShowWeekends } = useUIState();
   const [contentFilter, setContentFilter] = useState<ContentFilter>('all');
   const [activeDayIndex, setActiveDayIndex] = useState<number | null>(null);
 
@@ -259,7 +260,12 @@ export default function ExplorePageContent() {
                  <TooltipProvider>
                     <Tooltip>
                         <TooltipTrigger asChild>
-                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setShowWeekends(!showWeekends)}>
+                            <Button
+                              variant={showWeekends ? "secondary" : "outline"}
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => setShowWeekends(!showWeekends)}
+                            >
                                 {showWeekends ? <ToggleRight size={16}/> : <ToggleLeft size={16}/>}
                             </Button>
                         </TooltipTrigger>
