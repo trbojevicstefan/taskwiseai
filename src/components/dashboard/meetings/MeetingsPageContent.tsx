@@ -1,4 +1,3 @@
-
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
@@ -228,7 +227,7 @@ function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
   
   return (
     <motion.button onClick={() => onOpen(m.id)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="text-left h-full">
-      <Card className="group relative overflow-hidden rounded-2xl border-border/60 shadow-sm hover:shadow-md transition-shadow h-full flex flex-col">
+      <Card className="group relative overflow-hidden rounded-2xl border-border/60 shadow-sm hover:shadow-md transition-shadow h-full flex flex-col bg-card">
         <div className={`absolute inset-x-0 -top-16 h-36 bg-gradient-to-r ${f.gradient} opacity-20 blur-2xl`} />
         <CardHeader className="relative pb-3">
           <div className="flex items-start justify-between gap-3">
@@ -538,7 +537,7 @@ export default function MeetingsGallery() {
   }
 
   return (
-    <div className="flex flex-col h-full bg-gradient-to-b from-background to-muted/30">
+    <div className="flex flex-col h-full bg-background">
       <DashboardHeader pageIcon={null} pageTitle="">
         <div className="flex items-center gap-1">
             <Input placeholder="Search meetings..." className="w-48 h-8"/>
