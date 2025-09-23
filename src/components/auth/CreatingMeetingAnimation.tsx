@@ -1,3 +1,4 @@
+
 // src/components/auth/CreatingMeetingAnimation.tsx
 "use client";
 
