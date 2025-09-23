@@ -13,7 +13,7 @@ import { Paperclip, Send, Bot, User, Loader2, Sparkles, PlusCircle, ChevronDown,
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { extractTasksFromChat, type ExtractTasksFromChatInput, type ExtractTasksFromChatOutput } from '@/ai/flows/extract-tasks';
+import { extractTasksFromChat, type ExtractTasksFromChatInput } from '@/ai/flows/extract-tasks';
 import { simplifyTaskBranch, type SimplifyTaskBranchInput, type SimplifyTaskBranchOutput } from '@/ai/flows/simplify-task-branch-flow';
 import { useToast } from "@/hooks/use-toast";
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
@@ -243,6 +243,7 @@ export default function ChatPageContent() {
   const [lastMessageForTaskGeneration, setLastMessageForTaskGeneration] = useState<string | null>(null);
 
   const [isProcessingAiAction, setIsProcessingAiAction] = useState(false);
+  const [taskForSubtaskGenerationId, setTaskForSubtaskGenerationId] = useState<string | null>(null);
   
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editableTitle, setEditableTitle] = useState("");
@@ -663,11 +664,11 @@ export default function ChatPageContent() {
        await addMessageToActiveSession(userMessage);
     }
     
-    await processTaskGeneration(inputValue, currentPastedContent, undefined, false);
+    await processTaskGeneration(inputValue, currentPastedContent, false);
   };
 
 
-  const processTaskGeneration = async (promptText: string, contextText: string | null, detailLevel?: 'light' | 'medium' | 'detailed', isRegeneration: boolean = false) => {
+  const processTaskGeneration = async (promptText: string, contextText: string | null, isRegeneration: boolean = false) => {
       if (!user?.uid) {
         toast({ title: "Authentication Error", description: "You must be logged in to generate tasks.", variant: "destructive" });
         return;
@@ -695,8 +696,6 @@ export default function ChatPageContent() {
         const sanitizedCurrentTasks = sanitizeTasksForAI(currentTasks);
         const extractInput: ExtractTasksFromChatInput = {
           message: fullMessageForAI,
-          isFirstMessage: getActiveSession()?.messages.length === 1, // It's the first if there's only the user message
-          requestedDetailLevel: detailLevel,
           existingTasks: sanitizedCurrentTasks.length > 0 ? sanitizedCurrentTasks : undefined,
         };
 
@@ -759,12 +758,12 @@ export default function ChatPageContent() {
       setIsSendingMessage(false);
   };
 
-  const handleRegenerateSuggestions = async (level: 'light' | 'medium' | 'detailed') => {
+  const handleRegenerateSuggestions = async () => {
     if (!lastMessageForTaskGeneration) {
       toast({ title: "Cannot Regenerate", description: "No previous message context found for task generation.", variant: "destructive"});
       return;
     }
-    await processTaskGeneration(lastMessageForTaskGeneration, null, level, true);
+    await processTaskGeneration(lastMessageForTaskGeneration, null, true);
   };
 
 
@@ -787,7 +786,6 @@ export default function ChatPageContent() {
     try {
       const input: ExtractTasksFromChatInput = {
         message: `Break down the task: ${taskToBreakDown.title}. Description: ${taskToBreakDown.description || ''}`,
-        requestedDetailLevel: 'detailed',
         contextTaskTitle: taskToBreakDown.title,
         contextTaskDescription: taskToBreakDown.description || undefined,
       };
@@ -1210,22 +1208,22 @@ export default function ChatPageContent() {
       setSuggestionFilter(filter);
   };
   
-  const DetailLevelButton = ({ level, label }: {level: 'light' | 'medium' | 'detailed', label: string}) => (
+  const RegenerateButton = () => (
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             variant={"ghost"}
             size="xs"
-            onClick={() => handleRegenerateSuggestions(level)}
+            onClick={() => handleRegenerateSuggestions()}
             disabled={isSendingMessage || !lastMessageForTaskGeneration || isProcessingAiAction}
             className="text-xs h-7 px-2 py-1"
           >
-            <RefreshCw size={12} className="mr-1"/> {label}
+            <RefreshCw size={12} className="mr-1"/> Regenerate
           </Button>
         </TooltipTrigger>
         <TooltipContent>
-          <p>Regenerate with {level} detail</p>
+          <p>Regenerate AI suggestions</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -1319,9 +1317,7 @@ export default function ChatPageContent() {
                 )}
              </div>
             <div className="flex items-center gap-1">
-                <DetailLevelButton level="light" label="Light" />
-                <DetailLevelButton level="medium" label="Medium" />
-                <DetailLevelButton level="detailed" label="Detailed" />
+                <RegenerateButton />
             </div>
         </div>
         
