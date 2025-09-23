@@ -11,7 +11,7 @@ import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
-import { summarizeAndExtractFromTranscript } from '@/ai/flows/summarize-and-extract-from-transcript';
+import { processPastedContent } from '@/ai/flows/process-pasted-content';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -162,18 +162,19 @@ const OnboardingWizard = () => {
         try {
             if (template === 'chat') {
                 destination = '/meetings';
-                const result = await summarizeAndExtractFromTranscript({ transcript: meetingTranscriptExample });
-                const meetingTitle = `Meeting: ${result.summary.substring(0, 50)}...`;
-
-                const meetingData = {
-                    title: meetingTitle,
-                    originalTranscript: meetingTranscriptExample,
-                    summary: result.summary,
-                    attendees: result.attendees,
-                    extractedTasks: result.actionItems.map(item => ({...item, subtasks: [] })),
-                };
+                const result = await processPastedContent({ pastedText: meetingTranscriptExample });
                 
-                await createNewMeeting(meetingData);
+                if (result.isMeeting && result.meeting) {
+                    await createNewMeeting(result.meeting);
+                } else {
+                    // Fallback if it's not classified as a meeting, though it should be.
+                    await createNewChatSession({ 
+                        title: result.titleSuggestion, 
+                        initialTasks: result.tasks, 
+                        initialPeople: result.people 
+                    });
+                    destination = '/chat';
+                }
                 
             } else if (template === 'plan') {
                 destination = '/planning';
