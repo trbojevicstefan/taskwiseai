@@ -1,3 +1,4 @@
+
 // src/components/dashboard/HeaderNav.tsx
 "use client";
 
@@ -82,7 +83,7 @@ export default function HeaderNav() {
                     <DropdownMenuContent className="w-64" align="end">
                         <DropdownMenuLabel>Quick Help & Tips</DropdownMenuLabel>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem onSelect={() => openPasteDialog('')}>
+                        <DropdownMenuItem onSelect={() => toast({ title: 'How to Paste', description: 'Press Ctrl+V or Cmd+V anywhere to paste content.'})}>
                             <ClipboardPaste className="mr-2 h-4 w-4" />
                             <span>Paste Content (Ctrl+V)</span>
                         </DropdownMenuItem>
@@ -162,7 +163,7 @@ export default function HeaderNav() {
                         {theme === 'light' ? <Moon className="mr-2 h-4 w-4" /> : <Sun className="mr-2 h-4 w-4" />}
                         <span>Toggle Theme</span>
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => openPasteDialog('')}>
+                    <DropdownMenuItem onClick={() => toast({ title: 'How to Paste', description: 'Press and hold to paste content anywhere in the app.'})}>
                         <HelpCircle className="mr-2 h-4 w-4" />
                         <span>Help & Tips</span>
                     </DropdownMenuItem>

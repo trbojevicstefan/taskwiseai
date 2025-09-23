@@ -6,7 +6,7 @@ import { usePasteAction } from '@/contexts/PasteActionContext';
 import PasteActionDialog from './PasteActionDialog';
 
 const GlobalPasteHandler = () => {
-    const { openPasteDialog, isDialogOpen } = usePasteAction();
+    const { openPasteDialog, isDialogOpen, pastedText } = usePasteAction();
 
     const handlePaste = useCallback((event: ClipboardEvent) => {
         // Only trigger if a dialog/input isn't already the main focus
@@ -17,11 +17,11 @@ const GlobalPasteHandler = () => {
             return;
         }
 
-        const pastedText = event.clipboardData?.getData('text/plain');
-        if (pastedText && pastedText.trim().length > 0) {
+        const pastedData = event.clipboardData?.getData('text/plain');
+        if (pastedData && pastedData.trim().length > 0) {
             event.preventDefault();
-            console.log("Global paste detected, opening dialog with text:", pastedText);
-            openPasteDialog(pastedText);
+            console.log("Global paste detected, opening dialog with text:", pastedData);
+            openPasteDialog(pastedData);
         }
     }, [openPasteDialog, isDialogOpen]);
 
@@ -31,6 +31,9 @@ const GlobalPasteHandler = () => {
             document.removeEventListener('paste', handlePaste);
         };
     }, [handlePaste]);
+    
+    // Only render the dialog if it's supposed to be open
+    if (!isDialogOpen) return null;
 
     return <PasteActionDialog />;
 };

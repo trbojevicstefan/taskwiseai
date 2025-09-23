@@ -184,16 +184,23 @@ const PasteActionDialog = () => {
     };
 
     return (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
-             <Button variant="ghost" size="icon" className="absolute top-4 right-4 h-9 w-9 rounded-full bg-background/50 border" onClick={handleClose}>
-                <X size={20}/>
-             </Button>
+      <AnimatePresence>
+        {isDialogOpen && (
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute top-4 right-4 h-9 w-9 rounded-full bg-background/50 border"
+              onClick={handleClose}
+            >
+              <X size={20} />
+            </Button>
             <div className="w-full max-w-lg mx-auto h-[90vh] max-h-[750px]">
-                 <AnimatePresence mode="wait">
-                    {renderContent()}
-                 </AnimatePresence>
+              <AnimatePresence mode="wait">{renderContent()}</AnimatePresence>
             </div>
-        </div>
+          </div>
+        )}
+      </AnimatePresence>
     );
 };
 

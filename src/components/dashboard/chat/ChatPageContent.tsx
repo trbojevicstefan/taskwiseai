@@ -1,5 +1,6 @@
 
 
+
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -1532,14 +1533,6 @@ export default function ChatPageContent() {
                               value={inputValue}
                               onChange={(e) => setInputValue(e.target.value)}
                               onKeyPress={(e) => e.key === 'Enter' && !isSendingMessage && handleSendMessage()}
-                              onPaste={(e) => {
-                                const paste = e.clipboardData.getData('text');
-                                if (paste.length > 200) { // Heuristic for large content
-                                  setPastedContent(prev => prev ? `${prev}\n\n${paste}` : paste);
-                                  toast({ title: "Content Attached", description: "Large text has been attached. You can add instructions below."});
-                                  e.preventDefault();
-                                }
-                              }}
                               className="w-full"
                               disabled={isSendingMessage || (!activeSessionId && !inputValue && !pastedContent) || isProcessingAiAction}
                           />
@@ -1673,5 +1666,3 @@ export default function ChatPageContent() {
     </>
   );
 }
-
-    
