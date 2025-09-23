@@ -27,23 +27,23 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <UIStateProvider>
           <AuthProvider>
             <FolderProvider>
-              <TaskProvider>
                 <MeetingHistoryProvider>
                   <ChatHistoryProvider>
                     <PlanningHistoryProvider>
                       <ExploreHistoryProvider>
                           <IntegrationsProvider>
                              <PasteActionProvider>
-                                {/* GlobalPasteHandler must be INSIDE all the providers it might need to use */}
-                                <GlobalPasteHandler />
-                                {children}
+                                <TaskProvider>
+                                  {/* GlobalPasteHandler must be INSIDE all the providers it might need to use */}
+                                  <GlobalPasteHandler />
+                                  {children}
+                                </TaskProvider>
                               </PasteActionProvider>
                           </IntegrationsProvider>
                       </ExploreHistoryProvider>
                     </PlanningHistoryProvider>
                   </ChatHistoryProvider>
                 </MeetingHistoryProvider>
-              </TaskProvider>
             </FolderProvider>
           </AuthProvider>
         </UIStateProvider>
