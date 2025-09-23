@@ -14,12 +14,12 @@ import DashboardHeader from '../DashboardHeader';
 import DayColumn from './DayColumn';
 import type { ChatSession } from '@/types/chat';
 import type { ExtractedTaskSchema } from '@/types/chat';
-import SelectionToolbar from './SelectionToolbar';
+import SelectionToolbar from '../common/SelectionToolbar';
 import { cn } from '@/lib/utils';
 import type { DayData } from './types';
 import { useToast } from "@/hooks/use-toast";
 import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 import SelectionViewDialog from './SelectionViewDialog';
 
 
@@ -298,10 +298,10 @@ export default function ExplorePageContent() {
        <SelectionToolbar
         selectedCount={selectedTaskIds.size}
         onClear={() => setSelectedTaskIds(new Set())}
-        onCopy={() => console.log('Copy')}
-        onSend={() => console.log('Send')}
-        onAssign={() => console.log('Assign')}
-        onDelete={() => console.log('Delete')}
+        onCopy={() => toast({ title: 'Action: Copy', description: `${selectedTaskIds.size} items` })}
+        onAssign={() => toast({ title: 'Action: Assign', description: `${selectedTaskIds.size} items` })}
+        onSetDueDate={() => toast({ title: 'Action: Set Due Date', description: `${selectedTaskIds.size} items` })}
+        onDelete={() => toast({ title: 'Action: Delete', description: `${selectedTaskIds.size} items` })}
         onView={() => setIsSelectionViewVisible(true)}
       />
        <TaskDetailDialog
