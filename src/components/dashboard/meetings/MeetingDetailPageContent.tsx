@@ -21,8 +21,8 @@ const getInitials = (name: string) => name ? name.split(' ').map(n => n[0]).join
 export default function MeetingDetailPageContent({ meetingId }: { meetingId: string }) {
   const router = useRouter();
   const { meetings, isLoadingMeetingHistory, updateMeeting } = useMeetingHistory();
-  const { sessions: chatSessions, createNewSession: createNewChatSession } = useChatHistory();
-  const { planningSessions, createNewPlanningSession } = usePlanningHistory();
+  const { sessions: chatSessions, createNewSession: createNewChatSession, setActiveSessionId } = useChatHistory();
+  const { planningSessions, createNewPlanningSession, setActivePlanningSessionId } = usePlanningHistory();
   
   const [meeting, setMeeting] = useState(meetings.find(m => m.id === meetingId));
   const [isEditingTags, setIsEditingTags] = useState(false);
@@ -30,19 +30,26 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
 
   useEffect(() => {
     if (!isLoadingMeetingHistory) {
-      setMeeting(meetings.find(m => m.id === meetingId));
+      const currentMeeting = meetings.find(m => m.id === meetingId);
+      setMeeting(currentMeeting);
+      // If the meeting has a linked chat/plan, make it active
+      if (currentMeeting?.chatSessionId) setActiveSessionId(currentMeeting.chatSessionId);
+      if (currentMeeting?.planningSessionId) setActivePlanningSessionId(currentMeeting.planningSessionId);
     }
-  }, [meetingId, meetings, isLoadingMeetingHistory]);
+  }, [meetingId, meetings, isLoadingMeetingHistory, setActiveSessionId, setActivePlanningSessionId]);
   
-  // Find linked sessions
+  // Find linked sessions by checking the session's sourceMeetingId, which is more reliable
   const linkedChatSession = useMemo(() => chatSessions.find(s => s.sourceMeetingId === meetingId), [chatSessions, meetingId]);
   const linkedPlanningSession = useMemo(() => planningSessions.find(s => s.sourceMeetingId === meetingId), [planningSessions, meetingId]);
 
   const handleStartChat = async () => {
     if (!meeting) return;
+    // If a linked session exists, just navigate to it.
     if (linkedChatSession) {
+        setActiveSessionId(linkedChatSession.id);
         router.push('/chat');
     } else {
+        // Otherwise, create a new session, link it, and then navigate.
         const newSession = await createNewChatSession({
             title: `Chat about "${meeting.title}"`,
             sourceMeetingId: meeting.id,
@@ -51,6 +58,7 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
         });
         if (newSession) {
             await updateMeeting(meeting.id, { chatSessionId: newSession.id });
+            setActiveSessionId(newSession.id); // Set the new session as active
             router.push('/chat');
         }
     }
@@ -58,12 +66,16 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
 
   const handleStartPlan = async () => {
     if (!meeting) return;
+    // If a linked session exists, just navigate to it.
     if (linkedPlanningSession) {
+        setActivePlanningSessionId(linkedPlanningSession.id);
         router.push('/planning');
     } else {
+        // Otherwise, create, link, and navigate.
         const newSession = await createNewPlanningSession(meeting.summary, meeting.extractedTasks, `Plan from "${meeting.title}"`, meeting.id);
         if (newSession) {
             await updateMeeting(meeting.id, { planningSessionId: newSession.id });
+            setActivePlanningSessionId(newSession.id); // Set active
             router.push('/planning');
         }
     }
