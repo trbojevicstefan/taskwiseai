@@ -27,6 +27,8 @@ function sanitizeTaskForFirestore(task: ExtractedTaskSchema): ExtractedTaskSchem
     firestoreTaskId: task.firestoreTaskId ?? null,
     researchBrief: task.researchBrief ?? null,
     aiAssistanceText: task.aiAssistanceText ?? null,
+    assignee: task.assignee ?? null,
+    assigneeName: task.assigneeName ?? null,
   };
 }
 
@@ -115,7 +117,7 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
     const newSessionData: Omit<ChatSession, 'id' | 'userId' | 'createdAt' | 'lastActivityAt'> = {
       title: sessionTitle,
       messages: initialMessage ? [initialMessage] : [],
-      suggestedTasks: initialTasks || [],
+      suggestedTasks: (initialTasks || []).map(sanitizeTaskForFirestore),
       people: initialPeople || [],
       folderId: null,
       sourceMeetingId: sourceMeetingId || null,

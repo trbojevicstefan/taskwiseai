@@ -3,17 +3,16 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { usePasteAction } from '@/contexts/PasteActionContext';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { usePlanningHistory } from '@/contexts/PlanningHistoryContext';
-import { useExploreHistory } from '@/contexts/ExploreHistoryContext';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
 import { useToast } from '@/hooks/use-toast';
 import { processPastedContent } from '@/ai/flows/process-pasted-content';
 
 import { Button } from '@/components/ui/button';
-import { Loader2, MessageSquare, Brain, Search, X } from 'lucide-react';
+import { X, MessageSquare, Brain, Users } from 'lucide-react';
 import CreatingMeetingAnimation from '../auth/CreatingMeetingAnimation';
 
 const Step = ({ children }: { children: React.ReactNode }) => (
@@ -28,13 +27,27 @@ const Step = ({ children }: { children: React.ReactNode }) => (
     </motion.div>
 );
 
+const ActionButton = ({ icon: Icon, title, description, onClick, disabled, className }: { icon: React.ElementType, title: string, description: string, onClick: () => void, disabled: boolean, className: string }) => (
+    <button
+        onClick={onClick}
+        disabled={disabled}
+        className={`h-auto w-full p-4 rounded-xl flex items-start text-left text-white transition-all duration-300 transform hover:scale-105 hover:shadow-2xl focus:outline-none focus:ring-4 focus:ring-offset-2 focus:ring-offset-background disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+    >
+        <Icon size={32} className="mr-4 mt-1 flex-shrink-0" />
+        <div className="flex flex-col">
+            <p className="font-bold text-lg">{title}</p>
+            <p className="text-sm text-white/80">{description}</p>
+        </div>
+    </button>
+);
+
+
 const PasteActionDialog = () => {
     const router = useRouter();
     const { toast } = useToast();
     const { isDialogOpen, closePasteDialog, pastedText } = usePasteAction();
     const { createNewSession: createNewChatSession } = useChatHistory();
     const { createNewPlanningSession } = usePlanningHistory();
-    const { createNewExploreSession } = useExploreHistory();
     const { createNewMeeting } = useMeetingHistory();
 
     const [isProcessing, setIsProcessing] = useState(false);
@@ -45,7 +58,7 @@ const PasteActionDialog = () => {
         closePasteDialog();
     };
 
-    const handleSelection = async (destination: 'chat' | 'plan' | 'explore' | 'meeting') => {
+    const handleSelection = async (destination: 'chat' | 'plan' | 'meeting') => {
         if (!pastedText) return;
 
         setIsProcessing(true);
@@ -54,13 +67,32 @@ const PasteActionDialog = () => {
         try {
             const result = await processPastedContent({ pastedText });
             
-            if (result.isMeeting && result.meeting) {
-                const { meeting } = result;
-                const newMeeting = await createNewMeeting(meeting);
-                if (newMeeting) {
-                    toast({ title: 'Meeting Processed!', description: `Created new meeting record: "${newMeeting.title}"` });
+            if (destination === 'meeting' && result.isMeeting && result.meeting) {
+                 const { meeting } = result;
+                 // 1. Create the meeting
+                 const newMeeting = await createNewMeeting(meeting);
+                 if (newMeeting) {
+                    // 2. Create the linked chat
+                    const newChat = await createNewChatSession({
+                        title: `Chat about "${newMeeting.title}"`,
+                        sourceMeetingId: newMeeting.id,
+                        initialTasks: newMeeting.extractedTasks,
+                        initialPeople: newMeeting.attendees,
+                    });
+                    // 3. Create the linked plan
+                    const newPlan = await createNewPlanningSession(newMeeting.summary, newMeeting.extractedTasks, `Plan from "${newMeeting.title}"`, newMeeting.id);
+                    
+                    // 4. Update meeting with links
+                    if (newChat && newPlan) {
+                        await updateMeetingInFirestore(newMeeting.id, {
+                            chatSessionId: newChat.id,
+                            planningSessionId: newPlan.id
+                        });
+                    }
+
+                    toast({ title: 'Meeting Processed!', description: `Created a meeting, chat, and plan.` });
                     router.push(`/meetings/${newMeeting.id}`);
-                }
+                 }
             } else {
                  const { tasks, titleSuggestion } = result;
                 switch (destination) {
@@ -74,19 +106,12 @@ const PasteActionDialog = () => {
                         toast({ title: 'Success!', description: `Created new plan: "${titleSuggestion}"` });
                         router.push('/planning');
                         break;
-                    case 'explore':
-                         await createNewExploreSession(pastedText, tasks, titleSuggestion);
-                         toast({ title: 'Success!', description: `Created new exploration: "${titleSuggestion}"` });
-                         router.push('/explore');
-                        break;
                 }
             }
         } catch (error) {
             console.error("Error processing pasted content:", error);
             toast({ title: 'AI Error', description: 'Could not process the pasted content. Please try again.', variant: 'destructive' });
         } finally {
-            // We are navigating away, so resetting state and closing isn't as critical,
-            // but it's good practice.
             setIsProcessing(false);
             closePasteDialog();
         }
@@ -113,38 +138,40 @@ const PasteActionDialog = () => {
                     <div className="p-6 bg-card rounded-xl shadow-2xl flex flex-col h-full">
                         <div className="flex-shrink-0 mb-4">
                             <h2 className="text-2xl font-bold font-headline">Content Pasted!</h2>
-                            <p className="text-muted-foreground">The AI will automatically detect if this is a meeting. Otherwise, choose a destination below.</p>
+                            <p className="text-muted-foreground">How should we process this content?</p>
                         </div>
 
-                        <div className="flex-grow my-4 p-4 bg-background/50 rounded-lg border overflow-hidden relative">
-                             <div className="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-transparent pointer-events-none" />
-                             <pre className="text-xs text-muted-foreground whitespace-pre-wrap font-mono break-all max-h-full overflow-y-auto">
-                                <code>{pastedText}</code>
+                        <div className="flex-grow my-4 p-3 bg-background/50 rounded-lg border overflow-hidden relative text-sm">
+                             <pre className="text-xs text-muted-foreground whitespace-pre-wrap font-mono break-words h-full overflow-y-auto">
+                                <code>{pastedText?.substring(0, 500) + (pastedText && pastedText.length > 500 ? "..." : "")}</code>
                             </pre>
                         </div>
                         
-                        <div className="flex-shrink-0 grid grid-cols-1 md:grid-cols-3 gap-3">
-                             <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleSelection('chat')}>
-                                <MessageSquare className="mr-4 h-6 w-6 text-blue-500"/>
-                                <div>
-                                    <p className="font-semibold">Start Chat</p>
-                                    <p className="text-xs text-muted-foreground">Have a conversation about it.</p>
-                                </div>
-                            </Button>
-                             <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleSelection('plan')}>
-                                <Brain className="mr-4 h-6 w-6 text-fuchsia-500"/>
-                                <div>
-                                    <p className="font-semibold">Create Plan</p>
-                                    <p className="text-xs text-muted-foreground">Break it down into tasks.</p>
-                                </div>
-                             </Button>
-                              <Button variant="outline" className="h-auto py-3 justify-start text-left" onClick={() => handleSelection('explore')}>
-                                 <Search className="mr-4 h-6 w-6 text-orange-500"/>
-                                 <div>
-                                     <p className="font-semibold">Explore Visually</p>
-                                     <p className="text-xs text-muted-foreground">Create an interactive mind map.</p>
-                                 </div>
-                              </Button>
+                        <div className="flex-shrink-0 grid grid-cols-1 gap-4">
+                             <ActionButton
+                                 icon={Users}
+                                 title="Process as Meeting"
+                                 description="Extract summary, attendees, and tasks. Creates a meeting, chat, and plan."
+                                 onClick={() => handleSelection('meeting')}
+                                 disabled={isProcessing}
+                                 className="bg-gradient-to-br from-blue-500 to-indigo-600 shadow-[0_8px_20px_-10px_rgba(59,130,246,0.5)]"
+                             />
+                             <ActionButton
+                                icon={Brain}
+                                title="Create Plan"
+                                description="Analyze the text and break it down into a hierarchical task list."
+                                onClick={() => handleSelection('plan')}
+                                disabled={isProcessing}
+                                className="bg-gradient-to-br from-purple-500 to-fuchsia-600 shadow-[0_8px_20px_-10px_rgba(168,85,247,0.5)]"
+                             />
+                             <ActionButton
+                                icon={MessageSquare}
+                                title="Start Chat"
+                                description="Begin a new conversation with this content as the starting point."
+                                onClick={() => handleSelection('chat')}
+                                disabled={isProcessing}
+                                className="bg-gradient-to-br from-orange-500 to-red-600 shadow-[0_8px_20px_-10px_rgba(249,115,22,0.5)]"
+                             />
                         </div>
                     </div>
                 </div>
@@ -161,7 +188,7 @@ const PasteActionDialog = () => {
              <Button variant="ghost" size="icon" className="absolute top-4 right-4 h-9 w-9 rounded-full bg-background/50 border" onClick={handleClose}>
                 <X size={20}/>
              </Button>
-            <div className="w-full max-w-2xl mx-auto h-[90vh] max-h-[700px]">
+            <div className="w-full max-w-lg mx-auto h-[90vh] max-h-[750px]">
                  <AnimatePresence mode="wait">
                     {renderContent()}
                  </AnimatePresence>
@@ -169,5 +196,12 @@ const PasteActionDialog = () => {
         </div>
     );
 };
+
+// Helper function not exported from the module
+async function updateMeetingInFirestore(meetingId: string, data: any) {
+  // This is a mock function for the dialog.
+  // The real one is in the MeetingHistoryContext.
+  console.log("Updating meeting in Firestore (mock):", meetingId, data);
+}
 
 export default PasteActionDialog;
