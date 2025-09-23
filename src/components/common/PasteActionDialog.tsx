@@ -14,7 +14,6 @@ import { processPastedContent } from '@/ai/flows/process-pasted-content';
 import { Button } from '@/components/ui/button';
 import { X, MessageSquare, Brain, Users } from 'lucide-react';
 import CreatingMeetingAnimation from '../auth/CreatingMeetingAnimation';
-import { updateMeetingInFirestore } from '@/lib/firebase/firestore';
 
 const Step = ({ children }: { children: React.ReactNode }) => (
     <motion.div
@@ -70,20 +69,21 @@ const PasteActionDialog = () => {
             
             if (destination === 'meeting' && result.isMeeting && result.meeting) {
                  const { meeting } = result;
-                 // 1. Create the meeting
+                 // 1. Create the meeting using the centralized context function.
                  const newMeeting = await createNewMeeting(meeting);
+                 
                  if (newMeeting) {
-                    // 2. Create the linked chat
+                    // 2. Create the linked chat session
                     const newChat = await createNewChatSession({
                         title: `Chat about "${newMeeting.title}"`,
                         sourceMeetingId: newMeeting.id,
                         initialTasks: newMeeting.extractedTasks,
                         initialPeople: newMeeting.attendees,
                     });
-                    // 3. Create the linked plan
+                    // 3. Create the linked planning session
                     const newPlan = await createNewPlanningSession(newMeeting.summary, newMeeting.extractedTasks, `Plan from "${newMeeting.title}"`, newMeeting.id);
                     
-                    // 4. Update meeting with links
+                    // 4. Update the meeting with links to the new sessions
                     if (newChat && newPlan) {
                         await updateMeeting(newMeeting.id, {
                             chatSessionId: newChat.id,
@@ -92,7 +92,10 @@ const PasteActionDialog = () => {
                     }
 
                     toast({ title: 'Meeting Processed!', description: `Created a meeting, chat, and plan.` });
+                    // 5. Navigate to the new meeting page
                     router.push(`/meetings/${newMeeting.id}`);
+                 } else {
+                    throw new Error("Failed to create the meeting record.");
                  }
             } else {
                  const { tasks, titleSuggestion } = result;
