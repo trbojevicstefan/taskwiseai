@@ -1,165 +1,84 @@
-// src/components/dashboard/tasks/TaskBoardPageContent.tsx
-"use client";
-
-import React, { useState, useEffect, useMemo } from 'react';
-import { DndContext, closestCenter, type DragEndEvent, useSensor, useSensors, PointerSensor } from '@dnd-kit/core';
-import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { SquareKanban, Loader2 } from 'lucide-react';
-
-import TaskColumn from './TaskColumn';
-import type { Task } from '@/types/project';
-import { useTasks } from '@/contexts/TaskContext';
-import { useAuth } from '@/contexts/AuthContext';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { toast } from '@/hooks/use-toast';
-import DashboardHeader from '../DashboardHeader';
-import type { NestedTask } from '@/types/task-board';
-
-export default function TaskBoardPageContent() {
-  const { user } = useAuth();
-  const { tasks: allTasks, updateTask, isLoadingTasks, projects, isLoadingProjects } = useTasks();
-  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
-
-  // Set the first project as active by default
-  useEffect(() => {
-    if (!activeProjectId && projects.length > 0) {
-      setActiveProjectId(projects[0].id);
-    }
-  }, [projects, activeProjectId]);
-
-  const tasksForProject = useMemo(() => {
-    if (!activeProjectId) return [];
-    return allTasks.filter(task => task.projectId === activeProjectId);
-  }, [allTasks, activeProjectId]);
-
-  const nestedTasks = useMemo(() => {
-    const taskMap = new Map<string, NestedTask>();
-    const rootTasks: NestedTask[] = [];
-
-    tasksForProject.forEach(task => {
-        taskMap.set(task.id, { ...task, children: [] });
-    });
-
-    tasksForProject.forEach(task => {
-        const nestedTask = taskMap.get(task.id)!;
-        if (task.parentId && taskMap.has(task.parentId)) {
-            const parent = taskMap.get(task.parentId)!;
-            // Ensure children property exists
-            if (!parent.children) {
-                parent.children = [];
-            }
-            parent.children.push(nestedTask);
-        } else {
-            rootTasks.push(nestedTask);
-        }
-    });
-
-    // Sort children by order
-    taskMap.forEach(task => {
-        if (task.children) {
-            task.children.sort((a, b) => (a.order || 0) - (b.order || 0));
-        }
-    });
-
-    // Sort root tasks by order
-    rootTasks.sort((a, b) => (a.order || 0) - (b.order || 0));
-
-    return rootTasks;
-  }, [tasksForProject]);
-
-
-  const columns = useMemo(() => ({
-    todo: nestedTasks.filter(task => task.status === 'todo'),
-    inprogress: nestedTasks.filter(task => task.status === 'inprogress'),
-    done: nestedTasks.filter(task => task.status === 'done'),
-    recurring: nestedTasks.filter(task => task.status === 'recurring'),
-  }), [nestedTasks]);
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: {
-        distance: 8,
-      },
-    })
-  );
-
-  const handleDragEnd = async (event: DragEndEvent) => {
-    const { active, over } = event;
-
-    if (active.id !== over?.id && over) {
-        const activeTask = allTasks.find(t => t.id === active.id);
-        
-        if (!activeTask) return;
-
-        // Determine the new status from the column the task was dropped into.
-        const overColumnStatus = over.data.current?.sortable.containerId as Task['status'];
-        
-        if (activeTask.status !== overColumnStatus && overColumnStatus) {
-            await updateTask(active.id as string, { status: overColumnStatus });
-            toast({ title: "Task Moved", description: `Task status updated to "${overColumnStatus}".`});
-        }
-    }
-  };
-
-
-  if (isLoadingTasks || isLoadingProjects) {
-      return (
-          <div className="flex items-center justify-center h-full">
-              <Loader2 className="h-10 w-10 animate-spin text-primary" />
-              <p className="ml-3 text-muted-foreground">Loading your task board...</p>
-          </div>
-      );
+{
+  "name": "nextn",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 9002",
+    "genkit:dev": "genkit start -- tsx src/ai/dev.ts",
+    "genkit:watch": "genkit start -- tsx --watch src/ai/dev.ts",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "jest"
+  },
+  "dependencies": {
+    "@genkit-ai/googleai": "^1.8.0",
+    "@genkit-ai/next": "^1.8.0",
+    "@hookform/resolvers": "^4.1.3",
+    "@radix-ui/react-accordion": "^1.2.3",
+    "@radix-ui/react-alert-dialog": "^1.1.6",
+    "@radix-ui/react-avatar": "^1.1.3",
+    "@radix-ui/react-checkbox": "^1.1.4",
+    "@radix-ui/react-dialog": "^1.1.6",
+    "@radix-ui/react-dropdown-menu": "^2.1.6",
+    "@radix-ui/react-label": "^2.1.2",
+    "@radix-ui/react-menubar": "^1.1.6",
+    "@radix-ui/react-popover": "^1.1.6",
+    "@radix-ui/react-progress": "^1.1.2",
+    "@radix-ui/react-radio-group": "^1.2.3",
+    "@radix-ui/react-scroll-area": "^1.2.3",
+    "@radix-ui/react-select": "^2.1.6",
+    "@radix-ui/react-separator": "^1.1.2",
+    "@radix-ui/react-slider": "^1.2.3",
+    "@radix-ui/react-slot": "^1.1.2",
+    "@radix-ui/react-switch": "^1.1.3",
+    "@radix-ui/react-tabs": "^1.1.3",
+    "@radix-ui/react-toast": "^1.2.6",
+    "@radix-ui/react-tooltip": "^1.1.8",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "date-fns": "^3.6.0",
+    "dotenv": "^16.5.0",
+    "firebase": "^10.12.3",
+    "framer-motion": "^11.2.12",
+    "genkit": "^1.8.0",
+    "html-to-image": "^1.11.11",
+    "jspdf": "^2.5.1",
+    "jspdf-autotable": "^3.8.2",
+    "lucide-react": "^0.475.0",
+    "next": "^15.0.0",
+    "next-themes": "^0.3.0",
+    "papaparse": "^5.4.1",
+    "react": "^18.3.1",
+    "react-day-picker": "^8.10.1",
+    "react-dom": "^18.3.1",
+    "react-hook-form": "^7.54.2",
+    "react-resizable-panels": "^2.0.20",
+    "react-zoom-pan-pinch": "^3.6.1",
+    "recharts": "^2.15.1",
+    "tailwind-merge": "^3.0.1",
+    "tailwindcss-animate": "^1.0.7",
+    "uuid": "^10.0.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.29.0",
+    "@types/jest": "^29.5.12",
+    "@types/node": "^20.14.10",
+    "@types/papaparse": "^5.3.14",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "eslint": "^9.29.0",
+    "genkit-cli": "^1.8.0",
+    "globals": "^16.2.0",
+    "jest": "^29.7.0",
+    "jest-environment-jsdom": "^29.7.0",
+    "postcss": "^8.4.39",
+    "tailwindcss": "^3.4.1",
+    "ts-jest": "^29.1.5",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.5.3",
+    "typescript-eslint": "^8.34.1"
   }
-
-  return (
-    <div className="flex flex-col h-full">
-      <DashboardHeader
-        pageIcon={SquareKanban}
-        pageTitle={<h1 className="text-2xl font-bold font-headline">Task Board</h1>}
-      >
-        <div className="w-full sm:w-64">
-           <Select value={activeProjectId || ''} onValueChange={setActiveProjectId}>
-            <SelectTrigger>
-              <SelectValue placeholder="Select a project..." />
-            </SelectTrigger>
-            <SelectContent>
-              {projects.length > 0 ? (
-                projects.map(project => (
-                  <SelectItem key={project.id} value={project.id}>
-                    {project.name}
-                  </SelectItem>
-                ))
-              ) : (
-                <div className="p-2 text-center text-sm text-muted-foreground">No projects found.</div>
-              )}
-            </SelectContent>
-          </Select>
-        </div>
-      </DashboardHeader>
-      
-      <div className="flex-grow p-4 sm:p-6 lg:p-8 overflow-auto">
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-start">
-              {Object.entries(columns).map(([status, tasks]) => (
-                  <TaskColumn
-                      key={status}
-                      title={status.charAt(0).toUpperCase() + status.slice(1)}
-                      status={status as 'todo' | 'inprogress' | 'done' | 'recurring'}
-                      tasks={tasks}
-                      onEditTask={() => {}} // Placeholder
-                      onDeleteTask={() => {}} // Placeholder
-                      onAddTask={() => {}} // Placeholder
-                  />
-              ))}
-          </div>
-        </DndContext>
-      </div>
-    </div>
-  );
 }

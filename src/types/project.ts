@@ -1,4 +1,3 @@
-
 // src/types/project.ts
 import type { AppUser } from '@/contexts/AuthContext';
 
@@ -18,7 +17,7 @@ export interface Task {
   status: 'todo' | 'inprogress' | 'done' | 'recurring';
   priority: 'high' | 'medium' | 'low';
   dueAt?: string | Date | null;
-  assignee?: AppUser; 
+  assignee?: Partial<AppUser>; 
   aiSuggested?: boolean;
   projectId: string; 
   userId: string; // Ensure this is part of the base Task type

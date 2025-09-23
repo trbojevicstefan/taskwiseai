@@ -28,7 +28,7 @@ interface TaskContextType {
   deleteProject: (projectId: string) => Promise<void>;
   isLoadingTasks: boolean;
   isLoadingProjects: boolean;
-  addHierarchicalTasksToBoard: (tasks: DisplayTask[], projectId: string, options: { assignee?: Partial<AppUser> | null, sourceSessionId?: string, sourceSessionName?: string }) => Promise<string[] | undefined>;
+  addHierarchicalTasks: (tasks: DisplayTask[], projectId: string, options: { assignee?: Partial<AppUser> | null, sourceSessionId?: string, sourceSessionName?: string }) => Promise<string[] | undefined>;
 }
 
 const TaskContext = createContext<TaskContextType | undefined>(undefined);
@@ -166,7 +166,7 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [user, toast]);
 
-  const addHierarchicalTasksToBoard = useCallback(async (
+  const addHierarchicalTasks = useCallback(async (
     tasksToAdd: DisplayTask[],
     projectId: string,
     options: { assignee?: Partial<AppUser> | null, sourceSessionId?: string, sourceSessionName?: string }
@@ -243,7 +243,7 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
       deleteProject,
       isLoadingTasks,
       isLoadingProjects,
-      addHierarchicalTasksToBoard,
+      addHierarchicalTasks: addHierarchicalTasks,
     }}>
       {children}
     </TaskContext.Provider>
