@@ -1,4 +1,3 @@
-
 // src/ai/flows/extract-tasks.ts
 'use server';
 
@@ -36,7 +35,7 @@ const TaskSchema: z.ZodType<TaskType> = BaseTaskSchema.extend({
 const ExtractTasksFromChatInputSchema = z.object({
   message: z.string().describe('The chat message to extract tasks from, or a topic to create a mind map for.'),
   isFirstMessage: z.boolean().optional().describe('Set to true if this is the first message of a new session, to trigger title generation.'),
-  requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).optional().describe("The user's desired level of task breakdown detail. Defaults to 'medium' if not specified."),
+  requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).default('medium').describe("The user's desired level of task breakdown detail. 'light' means high-level tasks only. 'medium' is a balance. 'detailed' means granular sub-tasks."),
   contextTaskTitle: z.string().optional().describe('The title of an existing task to break down further.'),
   contextTaskDescription: z.string().optional().describe('The description of an existing task to break down further.'),
   existingTasks: z.array(TaskSchema).optional().describe('An optional list of existing tasks in the current session. Use this context to modify, add to, or remove from the task list based on the user\'s message.'),
@@ -70,6 +69,10 @@ You are an expert AI assistant who is exceptional at helping users create and ma
 1.  **Task Identification:** Your main purpose is to identify and structure tasks. If the user's message is a simple greeting or a question, you should still create at least one relevant task based on the implied intent. For example, if a user says "Good morning," you could create a task like "Plan the day's priorities."
 2.  **People Identification:** If the user's message mentions people (e.g., "I need to talk to Bob" or "Claire is handling this"), you MUST identify them and add them to the 'people' array. This is crucial for task assignment.
 3.  **Task Assignment:** If an action is associated with a person, you MUST set the \`assigneeName\` field for that task to the person's name.
+4.  **Granularity Control:** You MUST adhere to the \`requestedDetailLevel\`.
+    *   \`light\`: Generate only top-level, high-level macro tasks. Avoid creating sub-tasks.
+    *   \`medium\`: Generate the main tasks and one level of important sub-tasks.
+    *   \`detailed\`: Generate a deep, hierarchical breakdown with multiple levels of granular sub-tasks. This is for maximum detail.
 
 **Operational Scenarios:**
 
@@ -80,7 +83,7 @@ The user wants to add sub-tasks to an existing task.
 -   **Existing Task Description:** {{#if contextTaskDescription}}{{{contextTaskDescription}}}{{/if}}
 -   **User's Instructions:** {{{message}}}
 -   **Instructions:**
-    1.  Generate a list of sub-tasks based on the user's instructions and the provided context.
+    1.  Generate a list of sub-tasks based on the user's instructions and the provided context. Adhere to the \`requestedDetailLevel\`.
     2.  The \`tasks\` field in your output should contain ONLY these new sub-tasks.
     3.  Formulate a concise \`chatResponseText\`. Example: "Okay, I've broken down '{{contextTaskTitle}}' into [N] sub-tasks."
 
@@ -91,7 +94,7 @@ The user wants to add, remove, or change their current tasks.
 -   **User's Request:** "{{{message}}}"
 -   **Instructions:**
     1.  Analyze the user's request to understand the desired modifications.
-    2.  Apply the changes to the provided task list.
+    2.  Apply the changes to the provided task list. Adhere to the \`requestedDetailLevel\` for any new tasks.
     3.  Return the **complete, final, and updated** list of tasks in the \`tasks\` field.
     4.  Formulate a concise \`chatResponseText\` confirming the action. Example: "Done. I've updated the task list as you requested."
 
@@ -100,7 +103,7 @@ The user wants to add, remove, or change their current tasks.
 The user provides a general request, a topic, or raw text.
 -   **User's Input:** {{{message}}}
 -   **Instructions:**
-    1.  **Analyze and Structure:** Convert the user's input into a hierarchical list of tasks and sub-tasks.
+    1.  **Analyze and Structure:** Convert the user's input into a hierarchical list of tasks and sub-tasks, strictly following the \`requestedDetailLevel\`.
     2.  **Identify People:** Identify all unique individuals mentioned and add them to the 'people' array.
     3.  **Assign Tasks:** If tasks are linked to individuals, set the \`assigneeName\`.
     4.  **Chat Response:** Formulate a concise \`chatResponseText\`. Example: "Okay, I've created a plan for '{{{message}}}'. You can see the breakdown in the Suggestions panel."
