@@ -39,6 +39,7 @@ const ExtractTasksFromChatInputSchema = z.object({
   contextTaskTitle: z.string().optional().describe('The title of an existing task to break down further.'),
   contextTaskDescription: z.string().optional().describe('The description of an existing task to break down further.'),
   existingTasks: z.array(TaskSchema).optional().describe('An optional list of existing tasks in the current session. Use this context to modify, add to, or remove from the task list based on the user\'s message.'),
+  isMeetingTranscript: z.boolean().optional().describe('Set to true if the input message is a meeting transcript, which requires a proper summary.'),
 });
 export type ExtractTasksFromChatInput = z.infer<typeof ExtractTasksFromChatInputSchema>;
 
@@ -48,6 +49,7 @@ const ExtractTasksFromChatOutputSchema = z.object({
   sessionTitle: z.string().optional().describe('A short, descriptive title for the chat session. This should only be generated if `isFirstMessage` was true.'),
   tasks: z.array(TaskSchema).describe("The list of tasks matching the 'requestedDetailLevel'. This is the primary output for immediate use."),
   people: z.array(PersonSchema).optional().describe("An array of unique people identified from the chat, if any. This is especially relevant for meeting transcripts."),
+  meetingSummary: z.string().optional().describe("If 'isMeetingTranscript' was true, provide a concise summary of the meeting's key points, decisions, and outcomes here. Otherwise, leave empty."),
   
   // New: Store all generated levels of detail
   allTaskLevels: z.object({
@@ -76,6 +78,7 @@ You are an expert AI assistant who is exceptional at helping users create and ma
 1.  **Task Identification:** Your main purpose is to identify and structure tasks. If the user's message is a simple greeting or a question, you should still create at least one relevant task based on the implied intent.
 2.  **People Identification:** If the user's message mentions people (e.g., "I need to talk to Bob" or "Claire is handling this"), you MUST identify them and add them to the 'people' array.
 3.  **Task Assignment:** If an action is associated with a person, you MUST set the \`assigneeName\` field for that task to the person's name. This name MUST match a name from the 'people' array.
+4.  **Meeting Summary:** If 'isMeetingTranscript' is true, you MUST generate a concise, paragraph-style summary of the meeting's key points, decisions, and outcomes and place it in the 'meetingSummary' field.
 
 **Operational Scenarios:**
 
@@ -115,6 +118,7 @@ The user provides a general request, a topic, or raw text.
     4.  **Assign Tasks:** If tasks are linked to individuals, set the \`assigneeName\` field in ALL THREE task lists.
     5.  **Chat Response:** Formulate a concise \`chatResponseText\`.
     6.  {{#if isFirstMessage}}**Session Title:** Generate a short, descriptive \`sessionTitle\` for this new session.{{/if}}
+    7.  {{#if isMeetingTranscript}}**Meeting Summary:** Generate a proper summary of the meeting's content and place it in the \`meetingSummary\` field.{{/if}}
 
 {{/if}}
 
@@ -193,6 +197,7 @@ export async function processChatForTasks(aiOutput: ExtractTasksFromChatOutput |
       tasks: filteredTasks,
       people: aiOutput.people || [],
       allTaskLevels: filteredAllTaskLevels,
+      meetingSummary: aiOutput.meetingSummary,
   };
 }
 

@@ -50,7 +50,7 @@ const ProcessPastedContentOutputSchema = z.object({
   titleSuggestion: z.string().describe('A suggested title for the new session/plan based on the content.'),
   meeting: z.object({
       originalTranscript: z.string(),
-      summary: z.string(),
+      summary: z.string().describe("A concise summary of the meeting's key points, decisions, and outcomes."),
       attendees: z.array(PersonSchema),
       extractedTasks: z.array(LocalTaskSchema),
       title: z.string(),
@@ -144,9 +144,11 @@ const processPastedContentFlow = ai.defineFlow(
         const isMeeting = classification?.contentType === 'meeting_transcript';
 
         // ALWAYS use the powerful extractTasksFromChat flow.
+        // We now ask it for a real summary if it's a meeting.
         const taskResult = await extractTasksFromChat({
             message: input.pastedText,
             isFirstMessage: true, // Assume pasted content starts a new "session"
+            isMeetingTranscript: isMeeting, // Tell the next flow it's a meeting
         });
         
         if (!taskResult) {
@@ -162,7 +164,7 @@ const processPastedContentFlow = ai.defineFlow(
                 tasks: [], // No general tasks when it's a meeting
                 meeting: {
                     originalTranscript: input.pastedText,
-                    summary: taskResult.chatResponseText, // Use the chat response as the summary
+                    summary: taskResult.meetingSummary || taskResult.chatResponseText, // Prioritize the real summary
                     attendees: taskResult.people || [],
                     extractedTasks: taskResult.tasks || [], 
                     title: meetingTitle,
