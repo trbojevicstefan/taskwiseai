@@ -417,7 +417,7 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
                 <div className={`absolute inset-x-0 -top-24 h-32 bg-gradient-to-r ${f.gradient} opacity-25 blur-2xl`} />
                 <SheetHeader>
                   <SheetTitle className="text-xl tracking-tight">{meeting.title}</SheetTitle>
-                  <div className="text-muted-foreground flex items-center gap-2 text-xs">
+                   <div className="text-muted-foreground flex items-center gap-2 text-xs">
                       <FlavorBadge flavor={meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'} />
                       <span>{formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true })}</span>
                       <span>•</span>
@@ -543,4 +543,3 @@ export default function MeetingsGallery() {
     console.warn("Dev tests encountered an issue:", e);
   }
 })();
-```
