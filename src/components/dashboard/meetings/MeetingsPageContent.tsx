@@ -35,6 +35,8 @@ import {
   CheckCircle2,
   FileText,
   Loader2,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import {
   AreaChart,
@@ -42,7 +44,7 @@ import {
   ResponsiveContainer,
   Tooltip as RechartsTooltip,
 } from "recharts";
-import { formatDistanceToNow } from "date-fns";
+import { formatDistanceToNow, format, startOfWeek, endOfWeek } from "date-fns";
 import type { Meeting } from "@/types/chat";
 import DashboardHeader from "../DashboardHeader";
 
@@ -238,7 +240,7 @@ function MeetingCard({ m, onPlan, onChat, onNavigate }: { m: Meeting, onPlan: ()
             </div>
             <div className="flex items-center gap-2">
               <Button variant="ghost" size="sm" className="h-8 gap-1" onClick={onChat}>
-                <MessageSquareText className="h-4 w-4"/>Notes
+                <MessageSquareText className="h-4 w-4"/>Chat
               </Button>
               <Button variant="outline" size="sm" className="h-8 gap-1" onClick={onNavigate}>Details</Button>
               <Button size="sm" className="h-8 gap-1" onClick={onPlan}>
@@ -249,25 +251,6 @@ function MeetingCard({ m, onPlan, onChat, onNavigate }: { m: Meeting, onPlan: ()
         </CardContent>
       </Card>
     </motion.div>
-  );
-}
-
-function Toolbar({ searchTerm, setSearchTerm }: { searchTerm: string, setSearchTerm: (term: string) => void }) {
-  return (
-    <div className="sticky top-0 z-10 -mx-4 md:mx-0 backdrop-blur supports-[backdrop-filter]:bg-background/70 bg-background/95 border-b">
-      <div className="px-4 md:px-0 py-3 flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Search meetings, people, or tags…" className="pl-8" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" className="h-8 gap-1"><Filter className="h-4 w-4"/>Filters</Button>
-          <Button variant="outline" size="sm" className="h-8 gap-1"><Tag className="h-4 w-4"/>Tags</Button>
-          <Button variant="outline" size="sm" className="h-8 gap-1"><Users className="h-4 w-4"/>Participants</Button>
-          <Button size="sm" className="h-8 gap-1"><ChevronDown className="h-4 w-4"/>Sort</Button>
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -320,6 +303,7 @@ export default function MeetingsPageContent() {
   const { createNewSession: createNewChatSession, setActiveSessionId } = useChatHistory();
   const { createNewPlanningSession, setActivePlanningSessionId } = usePlanningHistory();
   const [searchTerm, setSearchTerm] = useState('');
+  const [currentDate, setCurrentDate] = useState(new Date());
   const router = useRouter();
 
   const filteredMeetings = useMemo(() => {
@@ -374,28 +358,37 @@ export default function MeetingsPageContent() {
     router.push(`/meetings/${meetingId}`);
   };
 
+  const weekRangeText = `${format(startOfWeek(currentDate, { weekStartsOn: 1 }), 'MMM d')} - ${format(endOfWeek(currentDate, { weekStartsOn: 1 }), 'MMM d, yyyy')}`;
+
+
   return (
     <div className="flex flex-col h-full bg-gradient-to-b from-background to-muted/30">
-      <DashboardHeader isSidebarCollapsible={false} pageTitle="">
-        <div />
+      <DashboardHeader pageTitle="">
+        <div className="flex items-center gap-2 flex-grow">
+            <div className="relative flex-1 min-w-[220px] max-w-sm">
+                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Search meetings, people, or tags…" className="pl-8 h-9" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+            </div>
+            <Button variant="outline" size="sm" className="h-9 gap-1"><Filter className="h-4 w-4"/>Filters</Button>
+            <Button variant="outline" size="sm" className="h-9 gap-1"><Tag className="h-4 w-4"/>Tags</Button>
+            <Button size="sm" className="h-9 gap-1"><ChevronDown className="h-4 w-4"/>Sort</Button>
+        </div>
+        <div className="flex items-center gap-1">
+            <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => {}}>
+                <ChevronLeft size={16} />
+            </Button>
+            <Button variant="outline" className="h-9 px-3 text-xs" onClick={() => setCurrentDate(new Date())}>Today</Button>
+            <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => {}}>
+                <ChevronRight size={16} />
+            </Button>
+             <span className="text-sm font-medium text-muted-foreground hidden lg:inline-block ml-4">{weekRangeText}</span>
+        </div>
       </DashboardHeader>
       
       <div className="flex-grow overflow-auto">
         <div className="mx-auto w-full max-w-7xl px-4 md:px-8 py-6">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">Meetings</h1>
-              <p className="text-sm text-muted-foreground">Your command center for every conversation — summarized, searchable, and actionable.</p>
-            </div>
-            <div className="hidden md:flex items-center gap-2">
-              <Button variant="outline" className="gap-1"><CalendarClock className="h-4 w-4"/>Today</Button>
-              <Button className="gap-1"><Sparkles className="h-4 w-4"/>Create Plan</Button>
-            </div>
-          </div>
-
+          
           <SummaryHeader meetings={meetings} />
-          <div className="mt-4" />
-          <Toolbar searchTerm={searchTerm} setSearchTerm={setSearchTerm} />
 
           {isLoadingMeetingHistory ? (
               <div className="flex justify-center items-center h-64">
@@ -412,6 +405,11 @@ export default function MeetingsPageContent() {
                     onNavigate={() => handleNavigateToDetails(m.id)}
                 />
               ))}
+               {filteredMeetings.length === 0 && (
+                <div className="col-span-1 md:col-span-2 xl:col-span-3 text-center py-20">
+                    <p className="text-muted-foreground">No meetings found for your current filters.</p>
+                </div>
+               )}
             </div>
           )}
 
