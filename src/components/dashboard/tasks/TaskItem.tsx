@@ -47,6 +47,8 @@ const TaskItem: React.FC<TaskItemProps> = ({
   isSelected,
   isIndeterminate,
   onToggleSelection,
+  currentSelectedIds,
+  allDisplayTasks,
   isProcessing,
   taskBeingProcessedId,
   onBreakDown,
@@ -54,6 +56,7 @@ const TaskItem: React.FC<TaskItemProps> = ({
   onDeleteTask,
   onSimplifyTask,
   onAssignPerson,
+  getCheckboxState,
 }) => {
   const [isExpanded, setIsExpanded] = useState(true);
   const hasSubtasks = task.subtasks && task.subtasks.length > 0;
