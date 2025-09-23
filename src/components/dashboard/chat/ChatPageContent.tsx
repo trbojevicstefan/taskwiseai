@@ -15,7 +15,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { extractTasksFromChat, type ExtractTasksFromChatInput, type ExtractTasksFromChatOutput } from '@/ai/flows/extract-tasks';
 import { simplifyTaskBranch, type SimplifyTaskBranchInput, type SimplifyTaskBranchOutput } from '@/ai/flows/simplify-task-branch-flow';
-import { summarizeAndExtractFromTranscript } from '@/ai/flows/summarize-and-extract-from-transcript';
 import { useToast } from "@/hooks/use-toast";
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
 import { useFolders } from '@/contexts/FolderContext';
@@ -75,15 +74,9 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
 } from "@/components/ui/dropdown-menu";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { Logo } from '@/components/ui/logo';
 import { sanitizeTaskForFirestore, addPerson, onPeopleSnapshot, type Person } from '@/lib/firebase/firestore';
 import { shareTasksNative, formatTasksToText } from '@/lib/exportUtils';
-import type { StyleOption } from '@/types/paste-options';
 import AssignPersonDialog from '../planning/AssignPersonDialog';
 import SetDueDateDialog from '../planning/SetDueDateDialog';
 import DashboardHeader from '../DashboardHeader';
@@ -213,12 +206,6 @@ const MessageDisplay: React.FC<{ message: ChatMessageType; onShowFullText: (text
   );
 };
 
-const styleOptions: { id: StyleOption, label: string, icon: React.ElementType }[] = [
-    { id: 'meeting_transcript', label: 'Meeting', icon: Users },
-    { id: 'general', label: 'General', icon: Sparkles },
-    { id: 'vibe_coding', label: 'Developer', icon: Code },
-    { id: 'ai_gemini', label: 'Gemini', icon: Bot },
-];
 
 type SuggestionFilter = "all" | "people" | "general" | "selected";
 const suggestionFilters: { key: SuggestionFilter; label: string }[] = [
@@ -244,7 +231,7 @@ export default function ChatPageContent() {
     updateSession,
   } = useChatHistory();
   const { folders } = useFolders();
-  const { showCopyHint, setShowCopyHint, generationStyle, setGenerationStyle } = useUIState();
+  const { showCopyHint, setShowCopyHint } = useUIState();
   const { projects, isLoadingProjects, addProject } = useTasks();
   const { createNewMeeting } = useMeetingHistory();
 
@@ -358,7 +345,6 @@ export default function ChatPageContent() {
   const userAvatar = user?.photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${user?.displayName || user?.email}`;
   const userName = user?.displayName || 'User';
   const aiName = "TaskWise AI";
-  const CurrentStyleIcon = styleOptions.find(opt => opt.id === generationStyle)?.icon || Sparkles;
 
   useEffect(() => {
     const currentActiveSession = getActiveSession();
@@ -648,6 +634,38 @@ export default function ChatPageContent() {
     });
   };
 
+  const handleSendMessage = async () => {
+    if (inputValue.trim() === '' && pastedContent.trim() === '') return;
+
+    const userMessage: ChatMessageType = {
+        id: `msg-${Date.now()}`,
+        text: inputValue,
+        attachedContent: pastedContent || null,
+        sender: 'user',
+        timestamp: Date.now(),
+        avatar: userAvatar,
+        name: userName
+    };
+
+    setInputValue('');
+    let currentPastedContent = pastedContent;
+    setPastedContent('');
+    
+    let currentSessionId = activeSessionId;
+    if (!currentSessionId) {
+        const newSession = await createNewSession(userMessage);
+        if (!newSession) {
+            toast({ title: "Error", description: "Could not start a new chat session.", variant: "destructive" });
+            return;
+        }
+        currentSessionId = newSession.id;
+    } else {
+       await addMessageToActiveSession(userMessage);
+    }
+    
+    await processTaskGeneration(inputValue, currentPastedContent, undefined, false);
+  };
+
 
   const processTaskGeneration = async (promptText: string, contextText: string | null, detailLevel?: 'light' | 'medium' | 'detailed', isRegeneration: boolean = false) => {
       if (!user?.uid) {
@@ -714,7 +732,7 @@ export default function ChatPageContent() {
         if (peopleFromAI && peopleFromAI.length > 0 && activeSessionId) {
             await updateSession(activeSessionId, { people: peopleFromAI });
             toast({
-              title: "Meeting Summary Complete",
+              title: "Suggestions & People Updated",
               description: chatResponseText,
             });
             setIsDiscoveryDialogOpen(true); // Automatically open the dialog on discovery
@@ -740,76 +758,6 @@ export default function ChatPageContent() {
 
       setIsSendingMessage(false);
   };
-
-
-  const handleSendMessage = async () => {
-    if (inputValue.trim() === '' && pastedContent.trim() === '') return;
-
-    const userMessage: ChatMessageType = {
-        id: `msg-${Date.now()}`,
-        text: inputValue,
-        attachedContent: pastedContent || null,
-        sender: 'user',
-        timestamp: Date.now(),
-        avatar: userAvatar,
-        name: userName
-    };
-
-    setInputValue('');
-    let currentPastedContent = pastedContent;
-    setPastedContent('');
-    
-    let currentSessionId = activeSessionId;
-    if (!currentSessionId) {
-        const newSession = await createNewSession(userMessage);
-        if (!newSession) {
-            toast({ title: "Error", description: "Could not start a new chat session.", variant: "destructive" });
-            return;
-        }
-        currentSessionId = newSession.id;
-    } else {
-       await addMessageToActiveSession(userMessage);
-    }
-    
-    if (generationStyle === 'meeting_transcript') {
-        setIsSendingMessage(true);
-        const tempTypingIndicator: ChatMessageType = { id: 'ai-typing-indicator', text: '', sender: 'ai', timestamp: Date.now(), name: aiName };
-        await addMessageToActiveSession(tempTypingIndicator);
-
-        try {
-            const meetingContent = userMessage.text || currentPastedContent;
-            const result = await summarizeAndExtractFromTranscript({ transcript: meetingContent });
-            const meetingTitle = `Meeting: ${result.summary.substring(0, 50)}...`;
-
-            const meetingData = {
-                title: meetingTitle,
-                originalTranscript: meetingContent,
-                summary: result.summary,
-                attendees: result.attendees,
-                extractedTasks: result.actionItems.map(item => ({...item, subtasks: [] })),
-            };
-            
-            const newMeeting = await createNewMeeting(meetingData);
-            
-            if (newMeeting) {
-                await updateSession(currentSessionId, { sourceMeetingId: newMeeting.id });
-                const aiResponseText = `I've created a new meeting record for you: **"${newMeeting.title}"**. You can view the full details and action items here: <a href="/meetings/${newMeeting.id}" class="text-primary underline hover:text-primary/80">View Meeting</a>.`;
-                await addMessageToActiveSession({ id: `ai-msg-${Date.now()}`, text: aiResponseText, sender: 'ai', timestamp: Date.now(), name: aiName });
-            } else {
-                 throw new Error("Failed to create meeting object.");
-            }
-        } catch (error) {
-             console.error("Error processing meeting transcript from chat:", error);
-             await addMessageToActiveSession({ id: `ai-msg-error-${Date.now()}`, text: "Sorry, I couldn't process that meeting transcript. Please try again.", sender: 'ai', timestamp: Date.now(), name: aiName });
-             toast({ title: "AI Error", description: "Could not process the transcript.", variant: "destructive" });
-        } finally {
-             setIsSendingMessage(false);
-        }
-
-    } else {
-        await processTaskGeneration(inputValue, currentPastedContent, undefined, false);
-    }
-};
 
   const handleRegenerateSuggestions = async (level: 'light' | 'medium' | 'detailed') => {
     if (!lastMessageForTaskGeneration) {
@@ -1401,7 +1349,7 @@ export default function ChatPageContent() {
                         onBreakDown={handleBreakDownTask}
                         onSimplify={handleSimplifyTask}
                         onViewDetails={handleViewDetails}
-                        onAssignPerson={handleOpenAssignDialog}
+                        onAssignPerson={()=>{}}
                         isProcessing={isProcessingAiAction}
                         taskBeingProcessedId={taskForSubtaskGenerationId}
                         level={0}
@@ -1551,29 +1499,6 @@ export default function ChatPageContent() {
                       </div>
                     )}
                   <div className="flex w-full items-center gap-2">
-                      <Popover>
-                          <PopoverTrigger asChild>
-                            <Button variant="ghost" size="icon" className="group text-muted-foreground hover:text-primary flex-shrink-0 w-10 h-10">
-                                  <CurrentStyleIcon className="h-5 w-5 transition-transform group-hover:scale-110" />
-                              </Button>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-auto p-1 bg-background/80 backdrop-blur-sm" align="start">
-                            <div className="grid grid-cols-2 gap-1">
-                              {styleOptions.map(opt => (
-                                  <Button
-                                      key={opt.id}
-                                      variant={generationStyle === opt.id ? "secondary" : "ghost"}
-                                      size="sm"
-                                      onClick={() => setGenerationStyle(opt.id)}
-                                      className="justify-start px-3 py-2 h-auto"
-                                  >
-                                      <opt.icon className="mr-2 h-4 w-4"/>
-                                      {opt.label}
-                                  </Button>
-                              ))}
-                            </div>
-                          </PopoverContent>
-                      </Popover>
                       <div className="animated-gradient-border-wrapper flex-1">
                           <Input
                               type="text"

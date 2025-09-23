@@ -2,21 +2,20 @@
 'use server';
 
 /**
- * @fileOverview This file defines a Genkit flow for processing pasted text content
- * and generating tasks based on a specified style and destination.
- * It now handles meeting transcripts by creating a dedicated Meeting record.
+ * @fileOverview This file defines a Genkit flow for processing pasted text content.
+ * It intelligently determines if the content is a meeting transcript or general text
+ * and routes it to the appropriate AI flow for processing.
  */
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import type { ExtractedTaskSchema } from '@/types/chat';
-import { styleOptions, type StyleOption } from '@/types/paste-options';
 import { summarizeAndExtractFromTranscript, type MeetingAnalysisOutput } from './summarize-and-extract-from-transcript';
 import type { Meeting } from '@/types/meeting';
+import { extractTasksFromChat } from './extract-tasks';
 
 const ProcessPastedContentInputSchema = z.object({
   pastedText: z.string().describe('The text content pasted by the user.'),
-  style: styleOptions.describe('The desired style or tone for the task breakdown.'),
 });
 export type ProcessPastedContentInput = z.infer<typeof ProcessPastedContentInputSchema>;
 
@@ -45,8 +44,9 @@ export type PersonSchema = z.infer<typeof PersonSchema>;
 
 // The output schema now can return either a meeting object OR general tasks
 const ProcessPastedContentOutputSchema = z.object({
-  tasks: z.array(LocalTaskSchema).optional().describe('The tasks extracted and formatted based on the selected style. Used for non-meeting styles.'),
-  people: z.array(PersonSchema).optional().describe("An array of unique people identified from the transcript. This is REQUIRED for 'meeting_transcript' style, can be empty otherwise."),
+  isMeeting: z.boolean().describe('Indicates if the content was processed as a meeting transcript.'),
+  tasks: z.array(LocalTaskSchema).optional().describe('The tasks extracted from general text.'),
+  people: z.array(PersonSchema).optional().describe("An array of unique people identified from the content."),
   titleSuggestion: z.string().describe('A suggested title for the new session/plan based on the content.'),
   meeting: z.object({
       originalTranscript: z.string(),
@@ -54,7 +54,7 @@ const ProcessPastedContentOutputSchema = z.object({
       attendees: z.array(PersonSchema),
       extractedTasks: z.array(LocalTaskSchema),
       title: z.string(),
-  }).optional().describe('A structured meeting object, returned ONLY if the style is meeting_transcript.'),
+  }).optional().describe('A structured meeting object, returned ONLY if the content is identified as a meeting transcript.'),
 });
 
 export type ProcessPastedContentOutput = z.infer<typeof ProcessPastedContentOutputSchema>;
@@ -65,6 +65,7 @@ export async function processPastedContent(input: ProcessPastedContentInput): Pr
     tasks: ExtractedTaskSchema[],
     people: PersonSchema[],
     titleSuggestion: string,
+    isMeeting: boolean,
     meeting?: Omit<Meeting, 'id' | 'userId' | 'createdAt' | 'lastActivityAt' | 'chatSessionId' | 'planningSessionId'>
 }> {
   const result = await processPastedContentFlow(input);
@@ -87,12 +88,13 @@ export async function processPastedContent(input: ProcessPastedContentInput): Pr
     }));
   };
   
-  if (result.meeting) {
+  if (result.isMeeting && result.meeting) {
     const meetingTasks = convertToExtractedTaskSchema(result.meeting.extractedTasks);
     return {
-        tasks: meetingTasks, // Also return tasks for immediate use
+        tasks: meetingTasks,
         people: result.meeting.attendees,
         titleSuggestion: result.meeting.title,
+        isMeeting: true,
         meeting: {
             ...result.meeting,
             extractedTasks: meetingTasks,
@@ -104,74 +106,26 @@ export async function processPastedContent(input: ProcessPastedContentInput): Pr
   return {
     tasks: convertToExtractedTaskSchema(result.tasks || []),
     people: result.people || [],
-    titleSuggestion: result.titleSuggestion
+    titleSuggestion: result.titleSuggestion,
+    isMeeting: false,
   };
 }
 
-const getStyleInstructions = (style: StyleOption) => {
-    // For meeting_transcript, we no longer need instructions here as it's handled by a separate flow.
-    // We just need a way to identify it in the main flow function.
-    switch (style) {
-        case 'vibe_coding':
-            return `
-            Adopt a 'Vibe Coding' persona. Your response should be casual, use developer slang, and maybe some emojis.
-            The tasks should be framed from a developer's perspective. Think in terms of features, bugs, sprints, and tech debt.
-            For example, instead of "Create marketing materials", suggest "feat: scaffold new marketing component" or "chore: refactor legacy email templates".
-            The tone should be encouraging and slightly humorous. Let's get this bread! 🚀
-            `;
-        case 'ai_chatgpt':
-            return `
-            Format the tasks as if you were responding in a ChatGPT session.
-            The breakdown should be clear, logical, and well-structured, suitable for a project management context.
-            Use clear headings and bullet points. The tasks should be phrased as direct instructions.
-            `;
-        case 'ai_claude':
-            return `
-            Adopt the persona of Claude. Your response should be thoughtful, slightly verbose, and constitutionally helpful.
-            The tasks should be framed with context, explaining the 'why' behind each task.
-            The breakdown should feel like a helpful, collaborative plan.
-            `;
-        case 'ai_gemini':
-            return `
-            Adopt the persona of Gemini. Your response should be creative, multi-modal in thinking, and focused on possibilities.
-            The tasks can include suggestions for research, exploration, and alternative approaches.
-            The structure should be flexible, perhaps using nested lists or tables if appropriate.
-            `;
-        case 'general':
-        case 'meeting_transcript': // Keep this to fall through to default for the prompt.
-        default:
-            return `
-            Adopt a standard, professional project manager persona.
-            The tasks should be clear, actionable, and business-oriented.
-            The breakdown should be logical and easy for a non-technical stakeholder to understand.
-            `;
-    }
-};
 
-const processPastedContentPrompt = ai.definePrompt({
-    name: 'processPastedContentPrompt',
-    input: { schema: z.object({ pastedText: z.string(), style: styleOptions }) },
-    output: { schema: ProcessPastedContentOutputSchema.omit({ meeting: true }) }, // This prompt doesn't generate meetings
+const contentClassifierPrompt = ai.definePrompt({
+    name: 'contentClassifierPrompt',
+    input: { schema: z.object({ pastedText: z.string() }) },
+    output: { schema: z.object({ contentType: z.enum(['meeting_transcript', 'general_text']) }) },
     prompt: `
-    You are an expert AI assistant that processes raw text and converts it into a structured list of tasks and subtasks.
-    Your response MUST be tailored to the specified style.
+    Analyze the following text and classify it as either a 'meeting_transcript' or 'general_text'.
 
-    **Language Handling:** The user's pasted content may be in any language. Your entire output, including all task titles, descriptions, and the title suggestion, MUST be in English.
+    - A 'meeting_transcript' typically contains dialogue, speaker labels (like "Name:", "Speaker 1:"), action items, or mentions of syncing up.
+    - 'general_text' is anything else, like a list of ideas, a project brief, an article, or a single topic.
 
-    **Style Instructions:**
-    {{{styleInstructions}}}
-
-    **User's Pasted Content:**
+    Text to classify:
     """
     {{{pastedText}}}
     """
-
-    **Your Task:**
-    1.  Read the user's pasted content.
-    2.  Analyze it based on the style instructions provided.
-    3.  Generate a list of actionable tasks and sub-tasks in the 'tasks' field.
-    4.  Create a concise and relevant 'titleSuggestion' for a new Chat or Plan session based on the content.
-    5.  Ensure your entire output is a valid JSON object that adheres to the defined output schema.
     `,
 });
 
@@ -183,11 +137,16 @@ const processPastedContentFlow = ai.defineFlow(
     },
     async (input): Promise<ProcessPastedContentOutput> => {
         
-        if (input.style === 'meeting_transcript') {
+        const { output: classification } = await contentClassifierPrompt({ pastedText: input.pastedText });
+        
+        if (classification?.contentType === 'meeting_transcript') {
             const meetingResult = await summarizeAndExtractFromTranscript({ transcript: input.pastedText });
             const title = `Meeting: ${meetingResult.summary.substring(0, 50)}...`
             return {
+                isMeeting: true,
                 titleSuggestion: title,
+                people: meetingResult.attendees,
+                tasks: [], // No general tasks when it's a meeting
                 meeting: {
                     originalTranscript: input.pastedText,
                     summary: meetingResult.summary,
@@ -198,19 +157,21 @@ const processPastedContentFlow = ai.defineFlow(
             };
         }
 
-        // For all other styles, use the original prompt
-        const styleInstructions = getStyleInstructions(input.style);
-        const { output } = await processPastedContentPrompt({
-            pastedText: input.pastedText,
-            style: input.style,
-        }, {
-            context: { styleInstructions }
+        // For general text, use the standard task extraction flow
+        const taskResult = await extractTasksFromChat({
+            message: input.pastedText,
+            isFirstMessage: true, // Assume pasted content starts a new "session"
         });
-
-        if (!output) {
-            throw new Error("AI failed to process the pasted content.");
+        
+        if (!taskResult) {
+            throw new Error("AI failed to process the pasted content as general text.");
         }
         
-        return output;
+        return {
+            isMeeting: false,
+            tasks: taskResult.tasks,
+            people: taskResult.people,
+            titleSuggestion: taskResult.sessionTitle || 'New Plan from Paste'
+        };
     }
 );

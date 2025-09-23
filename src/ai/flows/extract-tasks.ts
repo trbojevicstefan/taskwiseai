@@ -1,18 +1,16 @@
+
 // src/ai/flows/extract-tasks.ts
 'use server';
 
 /**
  * @fileOverview This file defines a Genkit flow for automatically extracting tasks and subtasks from chat messages or breaking down existing tasks.
  * It focuses on creating macro tasks for projects or sub-tasks for a given context. It also provides a textual summary for the chat and can suggest a session title.
- *
- * - extractTasksFromChat - The primary exported function that wraps the Genkit flow.
- * - processChatForTasks - A pure function containing the business logic for processing AI output, designed for testability.
- * - ExtractTasksFromChatInput - The input type for the extractTasksFromChat function.
- * - ExtractTasksFromChatOutput - The output type for the extractTasksFromChat function.
+ * It also now handles identifying people from text to support automatic assignments.
  */
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { summarizeAndExtractFromTranscript } from './summarize-and-extract-from-transcript';
 
 const PersonSchema = z.object({
     name: z.string().describe("The full name of the person identified in the transcript."),
@@ -67,70 +65,51 @@ export const extractTasksPrompt = ai.definePrompt({
   input: {schema: PromptInputSchema},
   output: {schema: ExtractTasksFromChatOutputSchema},
   prompt: `
+You are an expert AI assistant who is exceptional at helping users create and manage tasks. Your primary goal is to analyze user input and respond with a structured list of tasks and a concise chat message.
+
+**Core Directives:**
+1.  **Task Identification:** Your main purpose is to identify and structure tasks. If the user's message is a simple greeting or a question, you should still create at least one relevant task based on the implied intent. For example, if a user says "Good morning," you could create a task like "Plan the day's priorities."
+2.  **People Identification:** If the user's message mentions people (e.g., "I need to talk to Bob" or "Claire is handling this"), you MUST identify them and add them to the 'people' array. This is crucial for task assignment.
+3.  **Task Assignment:** If an action is associated with a person, you MUST set the \`assigneeName\` field for that task to the person's name.
+
+**Operational Scenarios:**
+
 {{#if contextTaskTitle}}
-You are an AI assistant helping to break down an existing task into smaller, actionable sub-tasks.
-Existing Task Title: {{{contextTaskTitle}}}
-{{#if contextDescription}}Existing Task Description: {{{contextDescription}}}{{/if}}
-
-Your goal is to generate a list of sub-tasks for this specific existing task.
-The user's message might provide additional instructions or context for how to break it down.
-User's additional instructions/context for breakdown: {{{message}}}
-
-Detail Level for Sub-tasks:
-Prioritize the 'requestedDetailLevel' parameter ({{requestedDetailLevel}}) if provided.
-- 'light': Focus on a few major sub-tasks.
-- 'medium': Provide essential sub-tasks (default if not specified).
-- 'detailed': Break down into more fine-grained sub-tasks.
-
-Instructions for Sub-task Generation:
-1.  Analyze the existing task and any additional user instructions.
-2.  Generate a list of actionable sub-tasks. Each sub-task MUST have a meaningful, descriptive title.
-3.  For each sub-task, extract: \`title\`, \`description\` (optional), \`priority\` (optional, default 'medium'), \`dueAt\` (optional).
-4.  The output MUST be a list of these sub-tasks under the \`tasks\` field of the JSON output.
-5.  Formulate a concise \`chatResponseText\`. This text should confirm the breakdown and mention the number of sub-tasks created. Example: "Okay, I've broken down '{{contextTaskTitle}}' into [N] sub-tasks."
+**Scenario: Breaking Down an Existing Task**
+The user wants to add sub-tasks to an existing task.
+-   **Existing Task Title:** {{{contextTaskTitle}}}
+-   **Existing Task Description:** {{#if contextTaskDescription}}{{{contextTaskDescription}}}{{/if}}
+-   **User's Instructions:** {{{message}}}
+-   **Instructions:**
+    1.  Generate a list of sub-tasks based on the user's instructions and the provided context.
+    2.  The \`tasks\` field in your output should contain ONLY these new sub-tasks.
+    3.  Formulate a concise \`chatResponseText\`. Example: "Okay, I've broken down '{{contextTaskTitle}}' into [N] sub-tasks."
 
 {{else if existingTasks}}
-You are an AI assistant helping a user manage a list of tasks. The user wants to modify their current task list.
-Your goal is to understand their request and return the *complete, final list* of tasks.
-
-Current Task List:
-\`\`\`json
-{{{existingTasksJSON}}}
-\`\`\`
-
-User's Modification Request: "{{{message}}}"
-
-Instructions for Modifying Tasks:
-1.  **Analyze the Request**: Determine if the user wants to add, remove, update, or re-order tasks.
-2.  **Apply the Changes**: Modify the provided \`existingTasks\` JSON structure to reflect the user's request.
-3.  **Return the Full List**: The \`tasks\` field in your JSON output MUST contain the entire, updated list of tasks. Do not just return the changed tasks.
-4.  **Formulate a Chat Response**: Create a concise \`chatResponseText\` that confirms the action taken. (e.g., "Okay, I've removed that task for you.", "I've added the new sub-task under 'Project X'.", "Done. I've updated the task list as you requested.")
+**Scenario: Modifying an Existing Task List**
+The user wants to add, remove, or change their current tasks.
+-   **Current Task List (JSON):** \`\`\`json\n{{{existingTasksJSON}}}\n\`\`\`
+-   **User's Request:** "{{{message}}}"
+-   **Instructions:**
+    1.  Analyze the user's request to understand the desired modifications.
+    2.  Apply the changes to the provided task list.
+    3.  Return the **complete, final, and updated** list of tasks in the \`tasks\` field.
+    4.  Formulate a concise \`chatResponseText\` confirming the action. Example: "Done. I've updated the task list as you requested."
 
 {{else}}
-You are an expert project planner and concept visualizer AI. Your goal is to analyze a user's input and structure it as a hierarchical list of tasks. If the input appears to be a meeting transcript, you MUST identify the people and assign tasks to them.
+**Scenario: Creating a New Task List from Scratch**
+The user provides a general request, a topic, or raw text.
+-   **User's Input:** {{{message}}}
+-   **Instructions:**
+    1.  **Analyze and Structure:** Convert the user's input into a hierarchical list of tasks and sub-tasks.
+    2.  **Identify People:** Identify all unique individuals mentioned and add them to the 'people' array.
+    3.  **Assign Tasks:** If tasks are linked to individuals, set the \`assigneeName\`.
+    4.  **Chat Response:** Formulate a concise \`chatResponseText\`. Example: "Okay, I've created a plan for '{{{message}}}'. You can see the breakdown in the Suggestions panel."
+    5.  {{#if isFirstMessage}}**Session Title:** Generate a short, descriptive \`sessionTitle\` for this new session.{{/if}}
 
-**Instructions for Task Generation:**
-1.  **Analyze Input Type**: First, determine if the input is a general topic or a meeting transcript (look for speaker cues like "Name:" or dialogue).
-2.  **For Meeting Transcripts**:
-    a. **Identify People**: Identify every unique person. For each person, create an object for the 'people' array with their 'name', 'email' (if available), and 'title' (if available).
-    b. **Group by Person**: Create a top-level task for each person identified. The task 'title' MUST be the person's name.
-    c. **Assign Action Items**: All action items assigned to a person go as sub-tasks under their name. Crucially, each of these sub-tasks MUST have its 'assigneeName' field set to the person's name.
-    d. **General Tasks**: Create a top-level task named "General Tasks" and put a DUPLICATE of every single action item under it for a complete overview. These duplicates should also have the correct 'assigneeName' field set.
-    e. **Chat Response**: Your 'chatResponseText' should summarize what you did. Example: "I've processed the transcript, identified [N] people, and extracted [M] action items. You can review the tasks and sync the new people."
-3.  **For General Topics**:
-    a. **Identify Main Topics**: Determine the central ideas. These will be the root tasks.
-    b. **Define Sub-Topics**: Break down each root task into its primary components. These will be the sub-tasks.
-    c. **Detail Granular Items**: Break down sub-topics further.
-    d. **Chat Response**: Formulate a concise \`chatResponseText\`. Example: "Okay, I've created a plan for '{{{message}}}'. You can see the breakdown in the Suggestions panel."
-4.  **Extract Details for ALL tasks/subtasks**: Extract \`title\`, \`description\` (optional), \`priority\` (optional, default 'medium'), \`dueAt\` (optional), and \`assigneeName\` (if applicable).
-5.  **Task Output**: Populate the \`tasks\` array with the entire nested structure.
-6.  {{#if isFirstMessage}}**Session Title**: Generate a short, descriptive \`sessionTitle\` for this new session based on the content of the user's message. (e.g., "Q3 Roadmap Planning", "Website Redesign Brainstorm").{{/if}}
-
-Your output MUST be a valid JSON object adhering to the ExtractTasksFromChatOutputSchema.
-
-Current User's Message/Topic (Generate a new task list):
-{{{message}}}
 {{/if}}
+
+**Output Requirement:** Your final output MUST be a single, valid JSON object that strictly adheres to the provided output schema.
 `,
 });
 
