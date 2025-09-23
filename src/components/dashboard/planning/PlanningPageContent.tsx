@@ -73,6 +73,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import type { StyleOption } from '@/types/paste-options';
 import DashboardHeader from '../DashboardHeader';
+import SelectionToolbar from '../common/SelectionToolbar';
 
 
 // Helper to sanitize a single task for Firestore compatibility
@@ -275,6 +276,34 @@ export default function PlanningPageContent() {
       setShowCopyHint(false);
     }
   }, [selectedTaskIds, setShowCopyHint]);
+  
+  const handleCopySelected = () => {
+    if (selectedTaskIds.size === 0) return;
+    
+    const getSelectedTasksRecursive = (tasks: DisplayTask[]): DisplayTask[] => {
+        return tasks.reduce((acc, task) => {
+            if (selectedTaskIds.has(task.id)) {
+                acc.push(task);
+            } else if (task.subtasks) {
+                const selectedSubtasks = getSelectedTasksRecursive(task.subtasks);
+                if (selectedSubtasks.length > 0) {
+                    acc.push({ ...task, subtasks: selectedSubtasks });
+                }
+            }
+            return acc;
+        }, [] as DisplayTask[]);
+    };
+    
+    const tasksToCopy = getSelectedTasksRecursive(extractedTasks);
+    const textToCopy = formatTasksToText(tasksToCopy);
+    
+    navigator.clipboard.writeText(textToCopy).then(() => {
+        toast({ title: "Copied!", description: `${selectedTaskIds.size} tasks copied to clipboard.` });
+    }).catch(err => {
+        console.error('Failed to copy tasks: ', err);
+        toast({ title: "Copy Failed", variant: "destructive" });
+    });
+  }
 
   // Keyboard shortcut for copying selected tasks
   useEffect(() => {
@@ -282,31 +311,7 @@ export default function PlanningPageContent() {
           if ((event.ctrlKey || event.metaKey) && event.key === 'c') {
               if (selectedTaskIds.size > 0) {
                   event.preventDefault();
-                  
-                  const getSelectedTasksRecursive = (tasks: DisplayTask[]): DisplayTask[] => {
-                      return tasks.reduce((acc, task) => {
-                          if (selectedTaskIds.has(task.id)) {
-                              acc.push(task);
-                          } else if (task.subtasks) {
-                              const selectedSubtasks = getSelectedTasksRecursive(task.subtasks);
-                              if (selectedSubtasks.length > 0) {
-                                  // If only subtasks are selected, we might want to represent the parent context
-                                  acc.push({ ...task, subtasks: selectedSubtasks });
-                              }
-                          }
-                          return acc;
-                      }, [] as DisplayTask[]);
-                  };
-                  
-                  const tasksToCopy = getSelectedTasksRecursive(extractedTasks);
-                  const textToCopy = formatTasksToText(tasksToCopy);
-                  
-                  navigator.clipboard.writeText(textToCopy).then(() => {
-                      toast({ title: "Copied!", description: `${selectedTaskIds.size} tasks copied to clipboard.` });
-                  }).catch(err => {
-                      console.error('Failed to copy tasks: ', err);
-                      toast({ title: "Copy Failed", variant: "destructive" });
-                  });
+                  handleCopySelected();
               }
           }
       };
@@ -751,6 +756,34 @@ export default function PlanningPageContent() {
     setIsSetDueDateDialogOpen(true);
   };
 
+  const confirmBulkDelete = () => {
+    let newExtractedTasks = [...extractedTasks];
+    const idsToRemove = new Set(selectedTaskIds);
+    
+    function filterOutRemovedTasks(nodes: DisplayTask[]): DisplayTask[] {
+      return nodes
+        .filter(node => !idsToRemove.has(node.id))
+        .map(node => {
+          if (node.subtasks) {
+            return { ...node, subtasks: filterOutRemovedTasks(node.subtasks) };
+          }
+          return node;
+        });
+    }
+    
+    newExtractedTasks = filterOutRemovedTasks(newExtractedTasks);
+    
+    setExtractedTasks(newExtractedTasks);
+    if (activePlanningSessionId) {
+      updateActivePlanningSession({ extractedTasks: newExtractedTasks.map(sanitizeTaskForFirestoreUtil) });
+    }
+    
+    toast({ title: `${selectedTaskIds.size} Tasks Deleted` });
+    setSelectedTaskIds(new Set());
+    setIsDeleteConfirmOpen(false);
+  };
+
+
   const handleConfirmSetDueDate = (date: Date | undefined) => {
     const newDueDateISO = date ? date.toISOString() : null;
 
@@ -1104,67 +1137,17 @@ export default function PlanningPageContent() {
               >
                 <ResizablePanel defaultSize={50} minSize={30} className="flex flex-col min-h-0">
                   <div className="p-4 border-b border-border">
-                    <div className="flex flex-col sm:flex-row justify-between items-center gap-2">
-                        <div className="flex items-center space-x-2">
-                            <Checkbox
-                                id="select-all-plan-tasks"
-                                checked={areAllTasksSelected}
-                                onCheckedChange={(checked) => handleSelectAllTasks(Boolean(checked))}
-                                aria-label="Select all tasks in the plan"
-                                disabled={anyProcessing}
-                            />
-                            <Label htmlFor="select-all-plan-tasks" className="text-sm font-medium">
-                                {areAllTasksSelected ? "Deselect All" : "Select All"} ({countAllTasksRecursive(extractedTasks)})
-                            </Label>
-                        </div>
-                      <div className="flex flex-wrap gap-2 items-center">
-                        {selectedTaskIds.size > 0 && (
-                            <>
-                              <Button onClick={() => handleOpenAssignPersonDialog(null)} size="sm" variant="outline" disabled={anyProcessing || isLoadingPeople}>
-                                <UserPlus size={14} className="mr-1"/> Assign
-                              </Button>
-                              <Button onClick={handleOpenSetDueDateDialog} size="sm" variant="outline" disabled={anyProcessing}>
-                                <CalendarDays size={14} className="mr-1"/> Set Due Date
-                              </Button>
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <Button size="sm" variant="outline" disabled={anyProcessing}>
-                                      {isProcessingBatchBriefs ? <Loader2 className="mr-1 h-4 w-4 animate-spin"/> : <Sparkles size={14} className="mr-1"/>} 
-                                      Briefs ({selectedTaskIds.size})
-                                  </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle className="flex items-center"><AlertTriangle className="mr-2 h-5 w-5 text-yellow-500"/>Confirm Action</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                      Generating research briefs for {selectedTaskIds.size} task(s) may consume more AI credits. Are you sure you want to proceed?
-                                    </AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction onClick={handleGenerateBriefsForSelectedTasks} className="bg-primary hover:bg-primary/80" disabled={isProcessingBatchBriefs}>
-                                        {isProcessingBatchBriefs ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
-                                        Proceed
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <Button variant="outline" size="sm" disabled={anyProcessing} className="h-8">
-                                    <FileDown className="mr-2 h-4 w-4" />
-                                    Export ({selectedTaskIds.size})
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent>
-                                  <DropdownMenuItem onSelect={() => handleExport('md')}>Markdown (.md)</DropdownMenuItem>
-                                  <DropdownMenuItem onSelect={() => handleExport('csv')}>CSV (.csv)</DropdownMenuItem>
-                                  <DropdownMenuItem onSelect={() => handleExport('pdf')}>PDF (.pdf)</DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            </>
-                        )}
-                      </div>
+                    <div className="flex items-center space-x-2">
+                        <Checkbox
+                            id="select-all-plan-tasks"
+                            checked={areAllTasksSelected}
+                            onCheckedChange={(checked) => handleSelectAllTasks(Boolean(checked))}
+                            aria-label="Select all tasks in the plan"
+                            disabled={anyProcessing}
+                        />
+                        <Label htmlFor="select-all-plan-tasks" className="text-sm font-medium">
+                            {areAllTasksSelected ? "Deselect All" : "Select All"} ({countAllTasksRecursive(extractedTasks)})
+                        </Label>
                     </div>
                   </div>
                   <ScrollArea className="flex-1">
@@ -1221,6 +1204,18 @@ export default function PlanningPageContent() {
           </div>
         </div>
       </div>
+      
+      <SelectionToolbar
+        selectedCount={selectedTaskIds.size}
+        onClear={() => setSelectedTaskIds(new Set())}
+        onAssign={() => handleOpenAssignPersonDialog(null)}
+        onSetDueDate={handleOpenSetDueDateDialog}
+        onDelete={() => {
+            setTaskToDelete(null); // Indicate bulk delete
+            setIsDeleteConfirmOpen(true);
+        }}
+        onCopy={handleCopySelected}
+      />
 
       <TaskDetailDialog
         isOpen={isTaskDetailDialogVisible}
@@ -1234,12 +1229,15 @@ export default function PlanningPageContent() {
           <AlertDialogHeader>
             <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete the task "{taskToDelete?.title}" and all its subtasks? This action cannot be undone.
+              {taskToDelete 
+                ? `Are you sure you want to delete the task "${taskToDelete.title}" and all its subtasks?`
+                : `Are you sure you want to delete the ${selectedTaskIds.size} selected tasks and all their subtasks?`
+              } This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => setTaskToDelete(null)}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDeleteTask} className="bg-destructive hover:bg-destructive/90 text-destructive-foreground">Delete</AlertDialogAction>
+            <AlertDialogAction onClick={taskToDelete ? confirmDeleteTask : confirmBulkDelete} className="bg-destructive hover:bg-destructive/90 text-destructive-foreground">Delete</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
