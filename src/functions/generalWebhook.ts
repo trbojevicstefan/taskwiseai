@@ -67,6 +67,7 @@ export const generalWebhook = onRequest({ cors: true }, async (req, res) => {
       folderId: null,
       chatSessionId: null,
       planningSessionId: null,
+      tags: ['fireflies-import'], // Automatically tag imports
     };
 
     const meetingsRef = db.collection(`users/${userId}/meetings`);
