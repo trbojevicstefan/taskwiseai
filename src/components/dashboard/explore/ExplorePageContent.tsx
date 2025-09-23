@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 import type { DayData } from './types';
 import { useToast } from "@/hooks/use-toast";
 import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog';
-import { useIsMobile } from '@/hooks/use-is-mobile';
+import { useIsMobile } from '@/hooks/use-mobile';
 import SelectionViewDialog from './SelectionViewDialog';
 
 
