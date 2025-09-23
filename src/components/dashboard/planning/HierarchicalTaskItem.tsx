@@ -75,19 +75,29 @@ const HierarchicalTaskItem: React.FC<HierarchicalTaskItemProps> = ({
           aria-label={`Select task ${task.title}`}
           disabled={isProcessingSubtasksGlobal}
         />
-        {hasSubtasks && (
+        {hasSubtasks ? (
           <Button variant="ghost" size="icon" className="h-6 w-6 mr-1 shrink-0" onClick={() => setIsExpanded(!isExpanded)}>
             {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </Button>
-        )}
-        {!hasSubtasks && <div className="w-6 h-6 mr-1 shrink-0" />}
+        ) : <div className="w-6 h-6 mr-1 shrink-0" />}
         
-        <span 
-          className={cn("text-sm truncate cursor-pointer hover:underline flex-grow", level === 0 ? "font-semibold text-foreground" : "font-normal text-muted-foreground")} 
+        <div 
+          className="flex-grow min-w-0 cursor-pointer"
           onClick={() => onViewDetails(task)}
         >
-          {task.title}
-        </span>
+            <span 
+              className={cn("text-sm truncate hover:underline", level === 0 ? "font-semibold text-foreground" : "font-normal text-muted-foreground")} 
+            >
+              {task.title}
+            </span>
+            {task.description && (
+                <p 
+                    className="text-xs text-muted-foreground mt-0.5 truncate"
+                >
+                    {task.description}
+                </p>
+              )}
+        </div>
         
         {task.assignee?.name && (
             <div className="flex items-center gap-2 ml-2">
@@ -138,14 +148,7 @@ const HierarchicalTaskItem: React.FC<HierarchicalTaskItemProps> = ({
         </DropdownMenu>
 
       </div>
-      {task.description && (
-        <p 
-            className={cn("text-xs text-muted-foreground mt-0.5 ml-12 cursor-pointer hover:underline")}
-            onClick={() => onViewDetails(task)}
-        >
-            {task.description.substring(0,100)}{task.description.length > 100 ? "..." : ""}
-        </p>
-      )}
+      
       {isExpanded && hasSubtasks && (
         <div className="mt-1">
           {task.subtasks.map(subtask => (

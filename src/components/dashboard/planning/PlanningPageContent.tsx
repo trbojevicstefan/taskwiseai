@@ -1,3 +1,4 @@
+
 // src/components/dashboard/planning/PlanningPageContent.tsx
 "use client";
 
@@ -22,7 +23,7 @@ import { cn } from '@/lib/utils';
 import MindMapDisplay from './MindMapDisplay';
 import { useAuth } from '@/contexts/AuthContext';
 import { sanitizeTaskForFirestore as sanitizeTaskForFirestoreUtil, onPeopleSnapshot, addPerson } from '@/lib/firebase/firestore';
-import TaskItem from '../tasks/TaskItem'; // Use the new canonical TaskItem
+import HierarchicalTaskItem from './HierarchicalTaskItem';
 import TaskDetailDialog from './TaskDetailDialog';
 import SetDueDateDialog from './SetDueDateDialog';
 import AssignPersonDialog from './AssignPersonDialog';
@@ -1152,7 +1153,7 @@ export default function PlanningPageContent() {
                   <ScrollArea className="flex-1">
                     <div className="p-4">
                       {extractedTasks.map(task => (
-                        <TaskItem
+                        <HierarchicalTaskItem
                           key={task.id}
                           task={task}
                           isSelected={selectedTaskIds.has(task.id)}
@@ -1166,8 +1167,8 @@ export default function PlanningPageContent() {
                           onSimplifyTask={openSimplifyConfirmDialog}
                           onAssignPerson={handleOpenAssignPersonDialog}
                           getCheckboxState={getTaskCheckboxState}
-                          isProcessing={isProcessingSubtasks || isProcessingSimplify}
-                          taskBeingProcessedId={taskForSubtaskGenerationId}
+                          isProcessingSubtasksGlobal={isProcessingSubtasks || isProcessingSimplify}
+                          taskForSubtaskGenerationId={taskForSubtaskGenerationId}
                         />
                       ))}
                     </div>
