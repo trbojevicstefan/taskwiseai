@@ -1,4 +1,3 @@
-
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
@@ -58,6 +57,7 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
+  Webhook,
 } from "lucide-react";
 import {
   AreaChart,
@@ -176,22 +176,6 @@ function FlavorBadge({ flavor }: { flavor: keyof typeof flavorMap }) {
   );
 }
 
-function Sentiment({ value }: { value: number }) {
-  const pct = Math.round(value * 100);
-  const label = pct >= 80 ? "Great" : pct >= 65 ? "Good" : pct >= 50 ? "Mixed" : "Risk";
-  return (
-    <div className="flex items-center gap-2">
-      <div className="h-2 w-24 rounded-full bg-muted overflow-hidden">
-        <div
-          className={`h-full bg-gradient-to-r from-emerald-500 via-amber-500 to-rose-500`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <span className="text-xs text-muted-foreground tabular-nums">{label} · {pct}%</span>
-    </div>
-  );
-}
-
 function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -202,26 +186,6 @@ function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; va
         <span className="font-medium text-foreground mr-1">{value}</span>
         {label}
       </span>
-    </div>
-  );
-}
-
-function Sparkline({ data }: { data: number[] }) {
-  const mapped = data.map((y, i) => ({ x: i, y }));
-  return (
-    <div className="h-16 w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={mapped} margin={{ left: 0, right: 0, top: 6, bottom: 0 }}>
-          <RechartsTooltip cursor={{ stroke: "hsl(var(--foreground))", strokeOpacity: 0.05 }} contentStyle={{ display: "none" }} />
-          <defs>
-            <linearGradient id="spark" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="currentColor" stopOpacity={0.25} />
-              <stop offset="100%" stopColor="currentColor" stopOpacity={0.02} />
-            </linearGradient>
-          </defs>
-          <Area type="monotone" dataKey="y" stroke="currentColor" fill="url(#spark)" strokeWidth={2} />
-        </AreaChart>
-      </ResponsiveContainer>
     </div>
   );
 }
@@ -251,6 +215,8 @@ export function buildTranscriptText(items: { speaker: string; ts: string; text: 
 function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
   const f = flavorMap[(m.tags?.[0] || 'default').toLowerCase() as keyof typeof flavorMap] || flavorMap["default"];
   const router = useRouter();
+  const isFromWebhook = m.tags?.includes('fireflies-import');
+
 
   const handleNavigation = (e: React.MouseEvent, path: string) => {
     e.stopPropagation();
@@ -282,31 +248,23 @@ function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
           </div>
         </CardHeader>
         <CardContent className="relative flex-grow flex flex-col">
-          <div className="grid grid-cols-5 gap-4 items-center">
-            <div className="col-span-3">
-              <div className="text-xs text-muted-foreground mb-1">Activity</div>
-              <div className="text-foreground/70"><Sparkline data={[...Array(8)].map(() => Math.floor(Math.random() * 30) + 5)} /></div>
-            </div>
-            <div className="col-span-2 flex flex-col gap-3">
+          <div className="flex flex-col gap-4">
               <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={m.attendees?.length || 0} />
               <Stat icon={<Clock className="h-4 w-4" />} label="min" value={m.duration || Math.floor(Math.random() * 45) + 15} />
               <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={m.extractedTasks?.length || 0} />
-            </div>
           </div>
           <Separator className="my-4" />
           <div className="flex flex-wrap items-center justify-between gap-3 mt-auto">
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
+             <div className="flex items-center gap-2">
                 <AvatarGroup images={(m.attendees || []).map((p: any) => `https://api.dicebear.com/8.x/initials/svg?seed=${p.name}`)} />
-                <span className="text-xs text-muted-foreground">Owner <span className="font-medium text-foreground">{m.ownerName || 'You'}</span></span>
-              </div>
-              <div className="hidden md:flex items-center gap-2">
-                <CalendarClock className="h-4 w-4 text-muted-foreground"/>
-                <span className="text-xs text-muted-foreground">Follow-up in 2d</span>
-              </div>
-            </div>
-            <div className="flex items-center gap-4">
-              <Sentiment value={m.sentiment || Math.random() * 0.4 + 0.5} />
+                 {isFromWebhook && (
+                    <div className="flex items-center gap-1.5 p-1.5 bg-muted rounded-full">
+                        <Webhook className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-xs text-muted-foreground font-medium pr-1">Webhook</span>
+                    </div>
+                )}
+             </div>
+            <div className="flex items-center gap-2">
               <Button variant="ghost" size="sm" className="h-8 gap-1" onClick={(e) => { e.stopPropagation(); onOpen(m.id); }}><ClipboardCheck className="h-4 w-4"/>Open</Button>
               <Button variant="ghost" size="sm" className="h-8 gap-1" onClick={(e) => { e.stopPropagation(); toast({ title: "Coming Soon!", description: "Inline notes are being developed." }) }}><FileText className="h-4 w-4" />Notes</Button>
             </div>
@@ -459,8 +417,7 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
                 <div className={`absolute inset-x-0 -top-24 h-32 bg-gradient-to-r ${f.gradient} opacity-25 blur-2xl`} />
                 <SheetHeader>
                   <SheetTitle className="text-xl tracking-tight">{meeting.title}</SheetTitle>
-                   <SheetDescription asChild>
-                     <div className="text-muted-foreground flex items-center gap-2 text-xs">
+                   <div className="text-muted-foreground flex items-center gap-2 text-xs">
                         <FlavorBadge flavor={meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'} />
                         <span>{formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true })}</span>
                         <span>•</span>
@@ -468,10 +425,9 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
                         <span>•</span>
                         <span className="flex items-center gap-1"><Users className="h-3 w-3"/>{meeting.attendees?.length || 0}</span>
                     </div>
-                  </SheetDescription>
                 </SheetHeader>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {(meeting.tags || []).map((t, i) => (<Badge key={i} variant="secondary" className="rounded-full">{t}</Badge>))}
+                  {(meeting.tags || []).map((t: string, i: number) => (<Badge key={i} variant="secondary" className="rounded-full">{t}</Badge>))}
                 </div>
                 <div className="mt-3 flex items-center gap-2">
                   <Button size="sm" className="h-8 gap-1"><PlayCircle className="h-4 w-4"/>Play Recording</Button>
@@ -483,7 +439,7 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
                   {/* Overview strip */}
                   <div className="grid grid-cols-3 gap-3">
                     <Card className="rounded-xl"><CardContent className="p-3"><Stat icon={<ListTodo className="h-4 w-4"/>} label="actions" value={meeting.extractedTasks?.length || 0}/></CardContent></Card>
-                    <Card className="rounded-xl"><CardContent className="p-3 flex items-center justify-between"><span className="text-sm text-muted-foreground">Sentiment</span><Sentiment value={details.sentiment || Math.random() * 0.4 + 0.5}/></CardContent></Card>
+                    <Card className="rounded-xl"><CardContent className="p-3 flex items-center justify-between"><span className="text-sm text-muted-foreground">Sentiment</span><Progress value={Math.round((details.sentiment || 0.7)*100)} /></CardContent></Card>
                     <Card className="rounded-xl"><CardContent className="p-3 flex items-center justify-between"><span className="text-sm text-muted-foreground">Owner</span><div className="flex items-center gap-2"><Avatar className="h-6 w-6"><AvatarImage src={meeting.attendees?.[0]?.avatar} /></Avatar><span className="text-sm">{meeting.attendees?.[0]?.name || 'You'}</span></div></CardContent></Card>
                   </div>
 
@@ -572,3 +528,23 @@ export default function MeetingsGallery() {
     </div>
   );
 }
+
+// ---------- Dev Tests (non-breaking, console only) ----------
+(function runDevTests() {
+  try {
+    const sample = [
+      { speaker: "A", ts: "00:01", text: "Hello" },
+      { speaker: "B", ts: "00:02", text: "World" },
+      { speaker: "C", ts: "00:03", text: "!" },
+    ];
+    const out = buildTranscriptText(sample);
+    console.assert(out.includes("\n"), "Transcript should contain newline separators");
+    console.assert(out.split("\n").length === sample.length, "Transcript lines should equal items length");
+    console.assert(out.startsWith("[00:01] A:"), "Transcript should format timestamp and speaker correctly");
+  } catch (e) {
+    console.warn("Dev tests encountered an issue:", e);
+  }
+})();
+```
+
+I added the sheet. It seems like the sheet's description can't contain divs, so I removed it. Can you make it work?
