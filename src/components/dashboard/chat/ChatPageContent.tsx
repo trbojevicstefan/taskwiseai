@@ -1,5 +1,3 @@
-
-
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -83,7 +81,7 @@ import SetDueDateDialog from '../planning/SetDueDateDialog';
 import DashboardHeader from '../DashboardHeader';
 import { DragSelectSlider } from './DragSelectSlider';
 import { RadialMenu } from './RadialMenu';
-import TaskDisplayItem from './TaskDisplayItem';
+import TaskItem from '../tasks/TaskItem'; // Use the new canonical TaskItem
 import ProjectSelectionDialog, { type Project } from './ProjectSelectionDialog';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
 import Link from 'next/link';
@@ -403,23 +401,16 @@ export default function ChatPageContent() {
     return path;
   };
     
-  const getCheckboxState = useCallback((task: ExtractedTaskSchema): 'checked' | 'unchecked' | 'indeterminate' => {
-    const allDescendantIdsWithSelf = Array.from(getTaskAndAllDescendantIds(task));
+  const getCheckboxState = (task: ExtractedTaskSchema, currentSelectedIds: Set<string>, allTasks: ExtractedTaskSchema[]): 'checked' | 'unchecked' | 'indeterminate' => {
+    const allDescendantIds = Array.from(getTaskAndAllDescendantIds(task));
+    
+    // Unadded descendants calculation can be complex, for now we simplify
+    const selectedDescendants = allDescendantIds.filter(id => currentSelectedIds.has(id));
 
-    // Filter out descendants that are already marked as added to a project
-    const unaddedDescendants = allDescendantIdsWithSelf.filter(id => {
-        const descendantTask = findTaskById(suggestedTasks, id);
-        return descendantTask && !descendantTask.addedToProjectId;
-    });
-
-    if (unaddedDescendants.length === 0) return 'checked';
-
-    const selectedUnadded = unaddedDescendants.filter(id => selectedTaskIds.has(id));
-
-    if (selectedUnadded.length === 0) return 'unchecked';
-    if (selectedUnadded.length === unaddedDescendants.length) return 'checked';
+    if (selectedDescendants.length === 0) return 'unchecked';
+    if (selectedDescendants.length === allDescendantIds.length) return 'checked';
     return 'indeterminate';
-  }, [selectedTaskIds, suggestedTasks]);
+  };
 
 
   const handleToggleSelection = useCallback((taskId: string, isSelectedNow: boolean) => {
@@ -431,23 +422,19 @@ export default function ChatPageContent() {
       const idsToUpdate = getTaskAndAllDescendantIds(taskToToggle);
   
       idsToUpdate.forEach(id => {
-        const task = findTaskById(suggestedTasks, id);
-        if (task && !task.addedToProjectId) {
-          if (isSelectedNow) {
+        if (isSelectedNow) {
             newSelectedIds.add(id);
-          } else {
+        } else {
             newSelectedIds.delete(id);
-          }
         }
       });
   
-      // Update ancestor states
       const ancestors = getAncestors(taskId, suggestedTasks);
       ancestors.forEach(ancestorId => {
         const ancestorTask = findTaskById(suggestedTasks, ancestorId);
         if (ancestorTask?.subtasks) {
           const allChildrenSelected = ancestorTask.subtasks.every(
-            sub => getCheckboxState(sub) === 'checked'
+            sub => getCheckboxState(sub, newSelectedIds, suggestedTasks) === 'checked'
           );
           if (allChildrenSelected) {
             newSelectedIds.add(ancestorId);
@@ -459,7 +446,7 @@ export default function ChatPageContent() {
   
       return newSelectedIds;
     });
-  }, [suggestedTasks, getCheckboxState]);
+  }, [suggestedTasks]);
 
   const countUnaddedTasksRecursive = (tasks: ExtractedTaskSchema[]): number => {
       let count = 0;
@@ -1175,12 +1162,12 @@ export default function ChatPageContent() {
         }
     });
     
-    // Convert map to an array of groups, ensuring General Tasks is last
     const personGroups: ExtractedTaskSchema[] = Object.entries(personMap).map(([name, tasks]) => ({
         id: `person-group-${name}`,
         title: name,
         subtasks: tasks,
-        priority: 'medium', // This is a container, priority is less relevant
+        priority: 'medium',
+        isPersonGroup: true,
     }));
 
     if (generalTasks.length > 0) {
@@ -1189,6 +1176,7 @@ export default function ChatPageContent() {
             title: 'General Tasks',
             subtasks: generalTasks,
             priority: 'medium',
+            isPersonGroup: true,
         });
     }
 
@@ -1327,38 +1315,29 @@ export default function ChatPageContent() {
         </div>
         
         <div className="flex-1 flex min-h-0">
-          <DragSelectSlider
-            onSelectionChange={setSelectedTaskIds}
-            onDragStart={() => setIsSelectionDragging(true)}
-            onDragEnd={(e) => {
-              setIsSelectionDragging(false);
-              if (selectedTaskIds.size > 0 && !isTabletOrMobile) {
-                const clientX = (e as MouseEvent).clientX ?? (e as TouchEvent).touches[0]?.clientX;
-                const clientY = (e as MouseEvent).clientY ?? (e as TouchEvent).touches[0]?.clientY;
-                setRadialMenuState({ open: true, x: clientX, y: clientY });
-              }
-            }}
-          />
           <ScrollArea className="flex-1" id="suggestion-scroll-area">
              <div className={cn("p-2 space-y-1 rounded-lg", isSelectionDragging && 'select-none')}>
               {filteredSuggestions.length > 0 ? (
                   filteredSuggestions.map(task => (
-                    <TaskDisplayItem
+                    <TaskItem
                         key={task.id}
                         task={task}
-                        onDismissSuggestion={dismissSuggestion}
-                        onBreakDown={handleBreakDownTask}
-                        onSimplify={handleSimplifyTask}
-                        onViewDetails={handleViewDetails}
-                        onAssignPerson={()=>{}}
-                        isProcessing={isProcessingAiAction}
-                        taskBeingProcessedId={null} // Simplified for now
                         level={0}
                         isSelected={selectedTaskIds.has(task.id)}
-                        isIndeterminate={getCheckboxState(task) === 'indeterminate'}
+                        isIndeterminate={getCheckboxState(task, selectedTaskIds, suggestedTasks) === 'indeterminate'}
                         onToggleSelection={handleToggleSelection}
-                        getCheckboxState={getCheckboxState}
                         currentSelectedIds={selectedTaskIds}
+                        allDisplayTasks={suggestedTasks}
+                        onBreakDown={handleBreakDownTask}
+                        onViewDetails={handleViewDetails}
+                        onDeleteTask={dismissSuggestion}
+                        onSimplifyTask={handleSimplifyTask}
+                        onAssignPerson={() => {
+                            // This needs to be implemented or passed down
+                        }}
+                        getCheckboxState={getCheckboxState}
+                        isProcessing={isProcessingAiAction}
+                        taskBeingProcessedId={null} // Simplified
                     />
                   ))
               ) : (
