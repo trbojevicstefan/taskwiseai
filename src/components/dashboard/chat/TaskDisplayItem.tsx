@@ -75,9 +75,12 @@ const TaskDisplayItem: React.FC<{
     });
   };
 
-  const areAllSubtasksInSectionSelected = (task: DisplayTask): boolean => {
+  const areAllSubtasksInSectionSelected = (): boolean => {
     if (!task.subtasks || task.subtasks.length === 0) return false;
-    return task.subtasks.every(sub => currentSelectedIds.has(sub.id));
+    return task.subtasks.every(sub => {
+      const state = getCheckboxState(sub);
+      return state === 'checked';
+    });
   };
 
 
@@ -94,7 +97,7 @@ const TaskDisplayItem: React.FC<{
                     
                     <button
                         onClick={(e) => { e.stopPropagation(); handleSelectAllSubtasks(); }}
-                        className={cn("flame-button", areAllSubtasksInSectionSelected(task) && "is-lit")}
+                        className={cn("flame-button", areAllSubtasksInSectionSelected() && "is-lit")}
                         aria-label='Select all sub-tasks'
                     >
                         <Flame className="flame-icon" />

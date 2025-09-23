@@ -35,7 +35,7 @@ const TaskSchema: z.ZodType<TaskType> = BaseTaskSchema.extend({
 const ExtractTasksFromChatInputSchema = z.object({
   message: z.string().describe('The chat message to extract tasks from, or a topic to create a mind map for.'),
   isFirstMessage: z.boolean().optional().describe('Set to true if this is the first message of a new session, to trigger title generation.'),
-  requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).default('medium').describe("The user's desired level of task breakdown detail. 'light' means high-level tasks only. 'medium' is a balance. 'detailed' means granular sub-tasks."),
+  requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).default('medium').describe("The user's desired level of task breakdown detail. This determines which of the generated task lists (light, medium, detailed) should be returned in the primary 'tasks' field."),
   contextTaskTitle: z.string().optional().describe('The title of an existing task to break down further.'),
   contextTaskDescription: z.string().optional().describe('The description of an existing task to break down further.'),
   existingTasks: z.array(TaskSchema).optional().describe('An optional list of existing tasks in the current session. Use this context to modify, add to, or remove from the task list based on the user\'s message.'),
@@ -46,8 +46,15 @@ export type ExtractTasksFromChatInput = z.infer<typeof ExtractTasksFromChatInput
 const ExtractTasksFromChatOutputSchema = z.object({
   chatResponseText: z.string().describe('A concise textual response for the chat interface, summarizing the action taken.'),
   sessionTitle: z.string().optional().describe('A short, descriptive title for the chat session. This should only be generated if `isFirstMessage` was true.'),
-  tasks: z.array(TaskSchema).describe('The final list of tasks. If existingTasks were provided, this should be the modified list. If no existing tasks were provided, this is the newly extracted list.'),
+  tasks: z.array(TaskSchema).describe("The list of tasks matching the 'requestedDetailLevel'. This is the primary output for immediate use."),
   people: z.array(PersonSchema).optional().describe("An array of unique people identified from the chat, if any. This is especially relevant for meeting transcripts."),
+  
+  // New: Store all generated levels of detail
+  allTaskLevels: z.object({
+    light: z.array(TaskSchema).describe("A 'light' version of the tasks with only high-level macro tasks."),
+    medium: z.array(TaskSchema).describe("A 'medium' detail version with main tasks and one level of important sub-tasks."),
+    detailed: z.array(TaskSchema).describe("A 'detailed' version with a deep, hierarchical breakdown and multiple levels of granular sub-tasks."),
+  }).optional().describe("An object containing the generated tasks at all three levels of detail. This should be populated in the 'new task list' scenario."),
 });
 
 export type ExtractTasksFromChatOutput = z.infer<typeof ExtractTasksFromChatOutputSchema>;
@@ -66,13 +73,9 @@ export const extractTasksPrompt = ai.definePrompt({
 You are an expert AI assistant who is exceptional at helping users create and manage tasks. Your primary goal is to analyze user input and respond with a structured list of tasks and a concise chat message.
 
 **Core Directives:**
-1.  **Task Identification:** Your main purpose is to identify and structure tasks. If the user's message is a simple greeting or a question, you should still create at least one relevant task based on the implied intent. For example, if a user says "Good morning," you could create a task like "Plan the day's priorities."
-2.  **People Identification:** If the user's message mentions people (e.g., "I need to talk to Bob" or "Claire is handling this"), you MUST identify them and add them to the 'people' array. This is crucial for task assignment.
+1.  **Task Identification:** Your main purpose is to identify and structure tasks. If the user's message is a simple greeting or a question, you should still create at least one relevant task based on the implied intent.
+2.  **People Identification:** If the user's message mentions people (e.g., "I need to talk to Bob" or "Claire is handling this"), you MUST identify them and add them to the 'people' array.
 3.  **Task Assignment:** If an action is associated with a person, you MUST set the \`assigneeName\` field for that task to the person's name. This name MUST match a name from the 'people' array.
-4.  **Granularity Control:** You MUST adhere to the \`requestedDetailLevel\`.
-    *   \`light\`: Generate only top-level, high-level macro tasks. Avoid creating sub-tasks.
-    *   \`medium\`: Generate the main tasks and one level of important sub-tasks.
-    *   \`detailed\`: Generate a deep, hierarchical breakdown with multiple levels of granular sub-tasks. This is for maximum detail.
 
 **Operational Scenarios:**
 
@@ -80,11 +83,11 @@ You are an expert AI assistant who is exceptional at helping users create and ma
 **Scenario: Breaking Down an Existing Task**
 The user wants to add sub-tasks to an existing task.
 -   **Existing Task Title:** {{{contextTaskTitle}}}
--   **Existing Task Description:** {{#if contextTaskDescription}}{{{contextTaskDescription}}}{{/if}}
+-   **Existing Task Description:** {{#if taskDescription}}{{{taskDescription}}}{{/if}}
 -   **User's Instructions:** {{{message}}}
 -   **Instructions:**
-    1.  Generate a list of sub-tasks based on the user's instructions and the provided context. Adhere to the \`requestedDetailLevel\`.
-    2.  The \`tasks\` field in your output should contain ONLY these new sub-tasks.
+    1.  Generate a list of sub-tasks based on the user's instructions and the provided context.
+    2.  The \`tasks\` field in your output should contain ONLY these new sub-tasks. You do not need to populate the 'allTaskLevels' field for this scenario.
     3.  Formulate a concise \`chatResponseText\`. Example: "Okay, I've broken down '{{contextTaskTitle}}' into [N] sub-tasks."
 
 {{else if existingTasks}}
@@ -94,8 +97,8 @@ The user wants to add, remove, or change their current tasks.
 -   **User's Request:** "{{{message}}}"
 -   **Instructions:**
     1.  Analyze the user's request to understand the desired modifications.
-    2.  Apply the changes to the provided task list. Adhere to the \`requestedDetailLevel\` for any new tasks.
-    3.  Return the **complete, final, and updated** list of tasks in the \`tasks\` field.
+    2.  Apply the changes to the provided task list.
+    3.  Return the **complete, final, and updated** list of tasks in the \`tasks\` field. You do not need to populate the 'allTaskLevels' field for this scenario.
     4.  Formulate a concise \`chatResponseText\` confirming the action. Example: "Done. I've updated the task list as you requested."
 
 {{else}}
@@ -103,11 +106,15 @@ The user wants to add, remove, or change their current tasks.
 The user provides a general request, a topic, or raw text.
 -   **User's Input:** {{{message}}}
 -   **Instructions:**
-    1.  **Analyze and Structure:** Convert the user's input into a hierarchical list of tasks and sub-tasks, strictly following the \`requestedDetailLevel\`.
-    2.  **Identify People:** Identify all unique individuals mentioned and add them to the 'people' array.
-    3.  **Assign Tasks:** If tasks are linked to individuals, set the \`assigneeName\`.
-    4.  **Chat Response:** Formulate a concise \`chatResponseText\`. Example: "Okay, I've created a plan for '{{{message}}}'. You can see the breakdown in the Suggestions panel."
-    5.  {{#if isFirstMessage}}**Session Title:** Generate a short, descriptive \`sessionTitle\` for this new session.{{/if}}
+    1.  **CRITICAL: Generate Three Levels of Detail.** You must generate three complete, hierarchical task lists for the user's input and place them in the \`allTaskLevels\` object:
+        *   \`allTaskLevels.light\`: Generate only top-level, high-level macro tasks. Avoid creating sub-tasks.
+        *   \`allTaskLevels.medium\`: Generate the main tasks and one level of important sub-tasks.
+        *   \`allTaskLevels.detailed\`: Generate a deep, hierarchical breakdown with multiple levels of granular sub-tasks. This is for maximum detail.
+    2.  **Set Primary Task List:** Based on the user's \`requestedDetailLevel\` ('light', 'medium', or 'detailed'), copy the corresponding task list from \`allTaskLevels\` into the main \`tasks\` output field.
+    3.  **Identify People:** Identify all unique individuals mentioned and add them to the 'people' array.
+    4.  **Assign Tasks:** If tasks are linked to individuals, set the \`assigneeName\` field in ALL THREE task lists.
+    5.  **Chat Response:** Formulate a concise \`chatResponseText\`.
+    6.  {{#if isFirstMessage}}**Session Title:** Generate a short, descriptive \`sessionTitle\` for this new session.{{/if}}
 
 {{/if}}
 
@@ -166,19 +173,29 @@ export async function processChatForTasks(aiOutput: ExtractTasksFromChatOutput |
       people: [],
     };
   }
-
+  
+  // Filter the primary tasks list
   let filteredTasks: TaskType[] = [];
   if (aiOutput.tasks && aiOutput.tasks.length > 0) {
       filteredTasks = filterTasksRecursive(aiOutput.tasks);
   }
+
+  // Filter the tasks in allTaskLevels if it exists
+  const filteredAllTaskLevels = aiOutput.allTaskLevels ? {
+    light: filterTasksRecursive(aiOutput.allTaskLevels.light || []),
+    medium: filterTasksRecursive(aiOutput.allTaskLevels.medium || []),
+    detailed: filterTasksRecursive(aiOutput.allTaskLevels.detailed || []),
+  } : undefined;
 
   return {
       chatResponseText: aiOutput.chatResponseText,
       sessionTitle: aiOutput.sessionTitle,
       tasks: filteredTasks,
       people: aiOutput.people || [],
+      allTaskLevels: filteredAllTaskLevels,
   };
 }
+
 
 // This is the main function that will be called by the application.
 // It wraps the Genkit flow and the processing logic.

@@ -199,7 +199,7 @@ export default function ExplorePageContent() {
     chatSessions.forEach(session => {
         const findSelected = (task: ExtractedTaskSchema) => {
             if(selectedTaskIds.has(task.id) && !addedIds.has(task.id)) {
-                tasks.push(task);
+                tasks.push({ ...task, sourceSessionId: session.id }); // Add session context
                 addedIds.add(task.id);
             }
             if (task.subtasks) {
