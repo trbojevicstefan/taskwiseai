@@ -183,10 +183,6 @@ const PasteActionDialog = () => {
         );
     };
 
-    if (!isDialogOpen) {
-        return null;
-    }
-
     return (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
              <Button variant="ghost" size="icon" className="absolute top-4 right-4 h-9 w-9 rounded-full bg-background/50 border" onClick={handleClose}>
