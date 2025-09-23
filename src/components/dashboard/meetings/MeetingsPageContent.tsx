@@ -600,13 +600,15 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
                 <div className={`absolute inset-x-0 -top-24 h-32 bg-gradient-to-r ${f.gradient} opacity-25 blur-2xl`} />
                 <SheetHeader>
                   <SheetTitle className="text-xl tracking-tight">{meeting.title}</SheetTitle>
-                  <SheetDescription className="flex items-center gap-2 text-xs">
-                    <FlavorBadge flavor={meeting.flavor as any} />
-                    <span className="text-muted-foreground">{meeting.timeAgo}</span>
-                    <span>•</span>
-                    <span className="text-muted-foreground">{meeting.duration} min</span>
-                    <span>•</span>
-                    <span className="text-muted-foreground flex items-center gap-1"><Users className="h-3 w-3"/>{meeting.attendees}</span>
+                  <SheetDescription asChild>
+                    <div className="flex items-center gap-2 text-xs">
+                        <FlavorBadge flavor={meeting.flavor as any} />
+                        <span className="text-muted-foreground">{meeting.timeAgo}</span>
+                        <span>•</span>
+                        <span className="text-muted-foreground">{meeting.duration} min</span>
+                        <span>•</span>
+                        <span className="text-muted-foreground flex items-center gap-1"><Users className="h-3 w-3"/>{meeting.attendees}</span>
+                    </div>
                   </SheetDescription>
                 </SheetHeader>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
