@@ -9,8 +9,7 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
-import { summarizeAndExtractFromTranscript } from './summarize-and-extract-from-transcript';
+import {z} from 'zod';
 
 const PersonSchema = z.object({
     name: z.string().describe("The full name of the person identified in the transcript."),

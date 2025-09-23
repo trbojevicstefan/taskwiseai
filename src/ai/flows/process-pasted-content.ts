@@ -84,7 +84,8 @@ export async function processPastedContent(input: ProcessPastedContentInput): Pr
         firestoreTaskId: null,
         researchBrief: null,
         aiAssistanceText: null,
-        assigneeName: null,
+        assigneeName: (task as any).assigneeName || null,
+        assignee: null,
     }));
   };
   
@@ -151,7 +152,8 @@ const processPastedContentFlow = ai.defineFlow(
                     originalTranscript: input.pastedText,
                     summary: meetingResult.summary,
                     attendees: meetingResult.attendees,
-                    extractedTasks: meetingResult.actionItems.map(item => ({...item, subtasks: [] })), // Adapt ActionItem to LocalTaskType
+                    // Adapt ActionItem to LocalTaskType before returning
+                    extractedTasks: meetingResult.actionItems.map(item => ({...item, subtasks: [] })), 
                     title: title,
                 }
             };
