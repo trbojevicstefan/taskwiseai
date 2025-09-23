@@ -52,7 +52,7 @@ const DayColumn: React.FC<DayColumnProps> = ({
         onHoverEnd={hasSessions ? onHoverEnd : undefined}
         onClick={hasSessions ? onHoverStart : undefined} // For mobile tap
         className={cn(
-            "relative flex flex-col items-center justify-center border-r border-neutral-700 overflow-hidden h-full",
+            "relative flex flex-col items-center justify-start pt-20 border-r border-neutral-700/50 overflow-hidden h-full",
             hasSessions ? "cursor-pointer" : "cursor-default"
         )}
         animate={{
@@ -61,12 +61,9 @@ const DayColumn: React.FC<DayColumnProps> = ({
         }}
         transition={{ type: "spring", stiffness: 200, damping: 20 }}
     >
-        <div className="absolute top-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{format(day.date, 'E')}</div>
-        <div className={cn(
-            "absolute inset-0 flex items-center justify-center font-bold pointer-events-none text-neutral-800",
-            isToday(day.date) && "text-primary/10"
-        )}>
-            <span style={{ fontSize: 'clamp(2rem, 18vw, 12rem)'}}>{format(day.date, 'd')}</span>
+        <div className={cn("absolute top-4 left-0 right-0 px-2 text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider flex flex-col items-center justify-center group-hover:text-foreground transition-colors", isActive && "opacity-0")}>
+            <span className={cn("text-4xl font-bold block transition-all", isToday(day.date) && "text-primary")}>{format(day.date, 'd')}</span>
+            <span>{format(day.date, 'E')}</span>
         </div>
         
         <AnimatePresence>
