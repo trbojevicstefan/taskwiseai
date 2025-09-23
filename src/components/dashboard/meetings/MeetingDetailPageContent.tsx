@@ -43,7 +43,12 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
     if (linkedChatSession) {
         router.push('/chat');
     } else {
-        const newSession = await createNewChatSession(undefined, `Chat about "${meeting.title}"`, meeting.id);
+        const newSession = await createNewChatSession({
+            title: `Chat about "${meeting.title}"`,
+            sourceMeetingId: meeting.id,
+            initialTasks: meeting.extractedTasks,
+            initialPeople: meeting.attendees
+        });
         if (newSession) {
             await updateMeeting(meeting.id, { chatSessionId: newSession.id });
             router.push('/chat');

@@ -36,7 +36,13 @@ interface ChatHistoryContextType {
   activeSessionId: string | null;
   isLoadingHistory: boolean;
   setActiveSessionId: (sessionId: string | null) => void;
-  createNewSession: (initialMessage?: Message, title?: string, sourceMeetingId?: string) => Promise<ChatSession | undefined>;
+  createNewSession: (options?: {
+    initialMessage?: Message;
+    title?: string;
+    sourceMeetingId?: string;
+    initialTasks?: ExtractedTaskSchema[];
+    initialPeople?: any[];
+  }) => Promise<ChatSession | undefined>;
   addMessageToActiveSession: (message: Message) => Promise<void>;
   getActiveSession: () => ChatSession | undefined;
   updateSessionTitle: (sessionId: string, newTitle: string) => Promise<void>;
@@ -90,7 +96,15 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
     setActiveSessionIdState(sessionId);
   }, []);
 
-  const createNewSession = useCallback(async (initialMessage?: Message, title?: string, sourceMeetingId?: string): Promise<ChatSession | undefined> => {
+  const createNewSession = useCallback(async (options: {
+    initialMessage?: Message;
+    title?: string;
+    sourceMeetingId?: string;
+    initialTasks?: ExtractedTaskSchema[];
+    initialPeople?: any[];
+  } = {}): Promise<ChatSession | undefined> => {
+    const { initialMessage, title, sourceMeetingId, initialTasks, initialPeople } = options;
+
     if (!user?.uid) {
       toast({ title: "Error", description: "You must be logged in to create a session.", variant: "destructive" });
       return undefined;
@@ -101,8 +115,8 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
     const newSessionData: Omit<ChatSession, 'id' | 'userId' | 'createdAt' | 'lastActivityAt'> = {
       title: sessionTitle,
       messages: initialMessage ? [initialMessage] : [],
-      suggestedTasks: [],
-      people: [],
+      suggestedTasks: initialTasks || [],
+      people: initialPeople || [],
       folderId: null,
       sourceMeetingId: sourceMeetingId || null,
     };
