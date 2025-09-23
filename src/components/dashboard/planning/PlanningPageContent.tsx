@@ -992,7 +992,7 @@ export default function PlanningPageContent() {
     folders.forEach(f => {
         const folderWithChildren = folderMap.get(f.id)!;
         if (f.parentId && folderMap.has(f.parentId)) {
-            folderMap.get(f.parentId)?.children.push(folderWithChildren);
+            folderMap.get(f.parentId)!.children.push(folderWithChildren);
         } else {
             rootFolders.push(folderWithChildren);
         }
@@ -1215,6 +1215,8 @@ export default function PlanningPageContent() {
             setIsDeleteConfirmOpen(true);
         }}
         onCopy={handleCopySelected}
+        onSend={handleExport}
+        onGenerateBriefs={handleGenerateBriefsForSelectedTasks}
       />
 
       <TaskDetailDialog

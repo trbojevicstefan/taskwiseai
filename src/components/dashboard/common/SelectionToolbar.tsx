@@ -2,18 +2,19 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { Copy, UserPlus, Trash2, X, Send, File, MessageCircle, Sheet, Bell, Slack, Ticket, CalendarDays } from 'lucide-react';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { Copy, UserPlus, Trash2, X, Send, File, MessageCircle, Sheet, Bell, Slack, Ticket, CalendarDays, Brain, FileDown } from 'lucide-react';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 
 interface SelectionToolbarProps {
   selectedCount: number;
   onCopy?: () => void;
-  onSend?: () => void;
+  onSend?: (format: 'csv' | 'md' | 'pdf') => void; // For exporting
   onAssign?: () => void;
   onSetDueDate?: () => void;
   onDelete?: () => void;
   onClear: () => void;
   onView?: () => void;
+  onGenerateBriefs?: () => void; // New prop for AI Briefs
 }
 
 const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
@@ -25,6 +26,7 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
   onDelete,
   onClear,
   onView,
+  onGenerateBriefs,
 }) => {
   const isOpen = selectedCount > 0;
 
@@ -54,9 +56,9 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
                         <Ticket size={16} className="mr-2" /> View
                     </Button>
                 )}
-                {onCopy && (
-                    <Button variant="ghost" size="sm" onClick={onCopy} className="rounded-full">
-                        <Copy size={16} className="mr-2" /> Copy
+                 {onGenerateBriefs && (
+                    <Button variant="ghost" size="sm" onClick={onGenerateBriefs} className="rounded-full">
+                        <Brain size={16} className="mr-2" /> Briefs
                     </Button>
                 )}
                 {onAssign && (
@@ -69,6 +71,22 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
                         <CalendarDays size={16} className="mr-2" /> Due Date
                     </Button>
                 )}
+                
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                         <Button variant="ghost" size="sm" className="rounded-full">
+                            <Send size={16} className="mr-2" /> Send / Export
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="center">
+                        {onCopy && <DropdownMenuItem onSelect={onCopy}><Copy size={14} className="mr-2"/> Copy as Text</DropdownMenuItem>}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={() => onSend?.('pdf')}><FileDown size={14} className="mr-2"/> Export as PDF</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => onSend?.('csv')}><FileDown size={14} className="mr-2"/> Export as CSV</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => onSend?.('md')}><FileDown size={14} className="mr-2"/> Export as Markdown</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+
                 {onDelete && (
                     <Button variant="ghost" size="sm" onClick={onDelete} className="text-destructive hover:text-destructive rounded-full">
                         <Trash2 size={16} className="mr-2" /> Delete
