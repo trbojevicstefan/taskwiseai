@@ -8,6 +8,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  CardDescription,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,6 +59,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Webhook,
+  ClipboardPaste,
 } from "lucide-react";
 import {
   AreaChart,
@@ -71,7 +73,7 @@ import { formatDistanceToNow, format, startOfWeek, endOfWeek, eachDayOfInterval,
 import { useAuth } from "@/contexts/AuthContext";
 import { useRouter } from 'next/navigation';
 import { useToast } from "@/hooks/use-toast";
-
+import Link from 'next/link';
 
 // ---------- Demo Data (now includes deep details) ----------
 const meetingDetails: Record<string, {
@@ -248,12 +250,6 @@ function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
           </div>
         </CardHeader>
         <CardContent className="relative flex-grow flex flex-col">
-          <div className="grid grid-cols-3 gap-3">
-              <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={m.attendees?.length || 0} />
-              <Stat icon={<Clock className="h-4 w-4" />} label="min" value={m.duration || Math.floor(Math.random() * 45) + 15} />
-              <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={m.extractedTasks?.length || 0} />
-          </div>
-          <Separator className="my-4" />
           <div className="flex flex-wrap items-center justify-between gap-3 mt-auto">
              <div className="flex items-center gap-2">
                 <AvatarGroup images={(m.attendees || []).map((p: any) => `https://api.dicebear.com/8.x/initials/svg?seed=${p.name}`)} />
@@ -265,8 +261,8 @@ function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
                 )}
              </div>
             <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" className="h-8 gap-1" onClick={(e) => { e.stopPropagation(); onOpen(m.id); }}><ClipboardCheck className="h-4 w-4"/>Open</Button>
-              <Button variant="ghost" size="sm" className="h-8 gap-1" onClick={(e) => { e.stopPropagation(); toast({ title: "Coming Soon!", description: "Inline notes are being developed." }) }}><FileText className="h-4 w-4" />Notes</Button>
+                <Stat icon={<Users className="h-4 w-4" />} label="people" value={m.attendees?.length || 0} />
+                <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={m.extractedTasks?.length || 0} />
             </div>
           </div>
         </CardContent>
@@ -410,86 +406,89 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
     
     return (
       <Sheet open={!!id} onOpenChange={(open) => { if (!open) onClose(); }}>
-        <SheetContent side="right" className="w-full sm:max-w-xl p-0">
-          {meeting && details && (
-            <div className="h-full grid grid-rows-[auto,1fr]">
-              <div className="relative px-6 pt-6 pb-4 border-b">
-                <div className={`absolute inset-x-0 -top-24 h-32 bg-gradient-to-r ${f.gradient} opacity-25 blur-2xl`} />
-                <SheetHeader>
-                  <SheetTitle className="text-xl tracking-tight">{meeting.title}</SheetTitle>
-                   <div className="text-muted-foreground flex items-center gap-2 text-xs">
-                      <FlavorBadge flavor={meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'} />
-                      <span>{formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true })}</span>
-                      <span>•</span>
-                      <span>{details.duration || Math.floor(Math.random()*30+20)} min</span>
-                      <span>•</span>
-                      <span className="flex items-center gap-1"><Users className="h-3 w-3"/>{meeting.attendees?.length || 0}</span>
-                    </div>
-                </SheetHeader>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {(meeting.tags || []).map((t: string, i: number) => (<Badge key={i} variant="secondary" className="rounded-full">{t}</Badge>))}
-                </div>
-                <div className="mt-3 flex items-center gap-2">
-                  <Button size="sm" className="h-8 gap-1"><PlayCircle className="h-4 w-4"/>Play Recording</Button>
-                  <Button size="sm" variant="outline" className="h-8 gap-1"><Sparkles className="h-4 w-4"/>Create Plan</Button>
-                </div>
+        <SheetContent side="right" className="w-full sm:max-w-2xl p-0">
+        {meeting && details && (
+          <div className="h-full grid grid-rows-[auto,1fr]">
+            <div className="relative px-6 pt-6 pb-4 border-b">
+              <div className={`absolute inset-x-0 -top-24 h-32 bg-gradient-to-r ${f.gradient} opacity-25 blur-2xl`} />
+              <SheetHeader>
+                <SheetTitle className="text-xl tracking-tight">{meeting.title}</SheetTitle>
+                <SheetDescription asChild>
+                  <div className="text-muted-foreground flex items-center gap-2 text-xs">
+                    <FlavorBadge flavor={meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'} />
+                    <span>{formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true })}</span>
+                    <span>•</span>
+                    <span>{details.duration || Math.floor(Math.random() * 30 + 20)} min</span>
+                    <span>•</span>
+                    <span className="flex items-center gap-1"><Users className="h-3 w-3"/>{meeting.attendees?.length || 0}</span>
+                  </div>
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {(meeting.tags || []).map((t: string, i: number) => (<Badge key={i} variant="secondary" className="rounded-full">{t}</Badge>))}
               </div>
-              <ScrollArea className="h-full">
-                <div className="px-6 py-4 space-y-6">
-                  {/* Overview strip */}
-                  <div className="grid grid-cols-3 gap-3">
-                    <Card className="rounded-xl"><CardContent className="p-3"><Stat icon={<ListTodo className="h-4 w-4"/>} label="actions" value={meeting.extractedTasks?.length || 0}/></CardContent></Card>
-                    <Card className="rounded-xl"><CardContent className="p-3 flex items-center justify-between"><span className="text-sm text-muted-foreground">Sentiment</span><Progress value={Math.round((details.sentiment || 0.7)*100)} /></CardContent></Card>
-                    <Card className="rounded-xl"><CardContent className="p-3 flex items-center justify-between"><span className="text-sm text-muted-foreground">Owner</span><div className="flex items-center gap-2"><Avatar className="h-6 w-6"><AvatarImage src={meeting.attendees?.[0]?.avatar} /></Avatar><span className="text-sm">{meeting.attendees?.[0]?.name || 'You'}</span></div></CardContent></Card>
+              <div className="mt-3 flex items-center gap-2">
+                <Button size="sm" className="h-8 gap-1"><PlayCircle className="h-4 w-4"/>Play Recording</Button>
+                <Button size="sm" variant="outline" className="h-8 gap-1"><Sparkles className="h-4 w-4"/>Create Plan</Button>
+              </div>
+            </div>
+            <ScrollArea className="h-full">
+              <div className="px-6 py-4 space-y-6">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={meeting.extractedTasks?.length || 0} />
+                  <Stat icon={<CheckCircle2 className="h-4 w-4" />} label="sentiment" value={`${Math.round((details.sentiment || 0.7) * 100)}%`} />
+                  <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={meeting.attendees?.length || 0} />
+                </div>
+
+                <Tabs defaultValue="summary" className="w-full">
+                  <div className="flex items-center justify-between">
+                    <TabsList>
+                      <TabsTrigger value="summary">Summary</TabsTrigger>
+                      <TabsTrigger value="tasks">Tasks</TabsTrigger>
+                      <TabsTrigger value="attendees">Attendees</TabsTrigger>
+                      <TabsTrigger value="transcript">Transcript</TabsTrigger>
+                      <TabsTrigger value="files">Files</TabsTrigger>
+                    </TabsList>
                   </div>
 
-                  <Tabs defaultValue="summary" className="w-full">
-                    <div className="flex items-center justify-between">
-                      <TabsList>
-                        <TabsTrigger value="summary">Summary</TabsTrigger>
-                        <TabsTrigger value="tasks">Tasks</TabsTrigger>
-                        <TabsTrigger value="attendees">Attendees</TabsTrigger>
-                        <TabsTrigger value="transcript">Transcript</TabsTrigger>
-                      </TabsList>
-                    </div>
+                  <TabsContent value="summary" className="space-y-4 pt-3">
+                    <Card className="rounded-xl"><CardHeader className="pb-2"><CardTitle className="text-sm">Summary</CardTitle></CardHeader><CardContent className="p-4 pt-0 text-sm">{meeting.summary}</CardContent></Card>
+                    <Card className="rounded-xl"><CardHeader className="pb-2"><CardTitle className="text-sm">Key Moments</CardTitle></CardHeader><CardContent className="space-y-2 p-4 pt-0">{details.keyMoments.map((k, i) => (<MomentRow key={i} m={k} />))}</CardContent></Card>
+                  </TabsContent>
 
-                    <TabsContent value="summary" className="space-y-4 pt-3">
-                       <Card className="rounded-xl"><CardHeader className="pb-2"><CardTitle className="text-sm">Summary</CardTitle></CardHeader><CardContent className="p-4 pt-0 text-sm">{meeting.summary}</CardContent></Card>
-                       <Card className="rounded-xl"><CardHeader className="pb-2"><CardTitle className="text-sm">Key Moments</CardTitle></CardHeader><CardContent className="space-y-2 p-4 pt-0">{details.keyMoments.map((k, i) => (<MomentRow key={i} m={k} />))}</CardContent></Card>
-                    </TabsContent>
-                    
-                    <TabsContent value="tasks" className="space-y-2 pt-3">
-                      {(meeting.extractedTasks || []).map((t: any) => (<TaskRow key={t.id} task={{...t, owner: t.assigneeName || 'Unassigned', due: t.dueAt ? format(new Date(t.dueAt), 'MMM d') : 'N/A', done: false}} />))}
-                      <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
-                    </TabsContent>
-                    
-                    <TabsContent value="attendees" className="space-y-2 pt-3">{(meeting.attendees || []).map((p: any, i) => (<PersonRow key={i} p={p} />))}</TabsContent>
-                    
-                    <TabsContent value="transcript" className="pt-3">
+                  <TabsContent value="tasks" className="space-y-2 pt-3">
+                    {(meeting.extractedTasks || []).map((t: any) => (<TaskRow key={t.id} task={{ ...t, owner: t.assigneeName || 'Unassigned', due: t.dueAt ? format(new Date(t.dueAt), 'MMM d') : 'N/A', done: false }} />))}
+                    <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
+                  </TabsContent>
+
+                  <TabsContent value="attendees" className="space-y-2 pt-3">{(meeting.attendees || []).map((p: any, i) => (<PersonRow key={i} p={p} />))}</TabsContent>
+                  <TabsContent value="transcript" className="pt-3">
                         <div className="space-y-3">
                           <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">Original Transcript</p></div>
                           <div className="space-y-2 rounded-xl border bg-card p-3 text-sm leading-relaxed">{meeting.originalTranscript}</div>
                         </div>
                     </TabsContent>
-                  </Tabs>
-                </div>
-              </ScrollArea>
-            </div>
-          )}
-        </SheetContent>
-      </Sheet>
-    );
+                  <TabsContent value="files" className="pt-3"><FilesSection files={details.files} /></TabsContent>
+                </Tabs>
+              </div>
+            </ScrollArea>
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
 }
 
 export default function MeetingsGallery() {
   const { meetings, isLoadingMeetingHistory } = useMeetingHistory();
   const [openId, setOpenId] = useState<string | null>(null);
   const [currentDate, setCurrentDate] = useState(new Date());
+  const { toast } = useToast();
 
   const handleWeekChange = (direction: 'next' | 'prev') => {
       setCurrentDate(prev => direction === 'next' ? addWeeks(prev, 1) : subWeeks(prev, 1));
   };
-
+  
   if (isLoadingMeetingHistory) {
     return (
       <div className="flex items-center justify-center h-full">
@@ -498,9 +497,47 @@ export default function MeetingsGallery() {
     );
   }
 
+  if (meetings.length === 0) {
+    return (
+      <>
+        <DashboardHeader pageIcon={null} pageTitle="" />
+        <div className="flex-grow flex items-center justify-center p-8">
+            <Card className="max-w-lg text-center p-8 border-dashed shadow-none">
+                <CardHeader>
+                    <div className="mx-auto w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-4">
+                        <Users className="h-8 w-8 text-primary"/>
+                    </div>
+                    <CardTitle className="text-2xl font-headline">Log Your First Meeting</CardTitle>
+                    <CardDescription className="text-base">
+                        Transform your conversations into actionable insights.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <p className="text-muted-foreground">
+                        Simply paste a meeting transcript anywhere in the app (<kbd className="px-2 py-1.5 text-xs font-mono text-foreground bg-muted border rounded-md">Ctrl+V</kbd>) to get started. Or, head over to the chat to begin a new conversation.
+                    </p>
+                    <div className="flex justify-center gap-4">
+                        <Button asChild>
+                            <Link href="/chat">
+                                <MessageSquareText className="mr-2 h-4 w-4"/>
+                                Go to Chat
+                            </Link>
+                        </Button>
+                        <Button variant="secondary" onClick={() => toast({ title: "Paste Anywhere!", description: "Press Ctrl+V or Cmd+V to open the paste dialog."})}>
+                             <ClipboardPaste className="mr-2 h-4 w-4"/>
+                             Quick Paste
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+      </>
+    );
+  }
+
   return (
     <div className="flex flex-col h-full bg-gradient-to-b from-background to-muted/30">
-      <DashboardHeader>
+      <DashboardHeader pageIcon={null} pageTitle="">
         <div className="flex items-center gap-1">
             <Input placeholder="Search meetings..." className="w-48 h-8"/>
             <Button variant="outline" size="sm" className="h-8"><Filter className="mr-2 h-4 w-4" />Filters</Button>
