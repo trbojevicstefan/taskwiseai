@@ -1,4 +1,3 @@
-
 // src/components/dashboard/meetings/MeetingDetailPageContent.tsx
 "use client";
 
@@ -15,6 +14,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import TaskItem from '../explore/TaskItem'; // Import the TaskItem component
+import type { ExtractedTaskSchema } from '@/types/chat';
 
 const getInitials = (name: string) => name ? name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) : 'U';
 
@@ -27,6 +28,7 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
   const [meeting, setMeeting] = useState(meetings.find(m => m.id === meetingId));
   const [isEditingTags, setIsEditingTags] = useState(false);
   const [newTag, setNewTag] = useState('');
+  const [selectedTaskIds, setSelectedTaskIds] = useState(new Set<string>());
 
   useEffect(() => {
     if (!isLoadingMeetingHistory) {
@@ -152,18 +154,26 @@ export default function MeetingDetailPageContent({ meetingId }: { meetingId: str
                 <CardHeader>
                   <CardTitle>Action Items ({meeting.extractedTasks.length})</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-3">
-                  {meeting.extractedTasks.map(task => (
-                    <div key={task.id} className="p-3 rounded-lg border bg-background">
-                      <p className="font-semibold">{task.title}</p>
-                      {task.description && <p className="text-sm text-muted-foreground mt-1">{task.description}</p>}
-                      <div className="flex items-center justify-between mt-2 text-xs text-muted-foreground">
-                        <Badge variant={task.priority === 'high' ? 'destructive' : 'secondary'} className="capitalize">{task.priority}</Badge>
-                        {task.assigneeName && <span>Assigned to: {task.assigneeName}</span>}
-                      </div>
-                    </div>
-                  ))}
-                  {meeting.extractedTasks.length === 0 && <p className="text-sm text-muted-foreground">No action items were extracted from this meeting.</p>}
+                <CardContent className="space-y-1">
+                   {meeting.extractedTasks.length > 0 ? (
+                    meeting.extractedTasks.map((task: ExtractedTaskSchema) => (
+                      <TaskItem
+                        key={task.id}
+                        task={task}
+                        selectedIds={selectedTaskIds}
+                        onToggle={(id, isSelected) => {
+                          // Placeholder: selection is disabled in this view for now
+                        }}
+                        onViewDetails={(task) => {
+                          // Placeholder: could open a read-only detail view
+                        }}
+                      />
+                    ))
+                  ) : (
+                    <p className="text-sm text-muted-foreground py-4 text-center">
+                      No action items were extracted from this meeting.
+                    </p>
+                  )}
                 </CardContent>
               </Card>
             </div>
