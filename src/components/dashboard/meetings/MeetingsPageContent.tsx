@@ -601,13 +601,13 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
                 <SheetHeader>
                   <SheetTitle className="text-xl tracking-tight">{meeting.title}</SheetTitle>
                   <SheetDescription asChild>
-                    <div className="flex items-center gap-2 text-xs">
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
                         <FlavorBadge flavor={meeting.flavor as any} />
-                        <span className="text-muted-foreground">{meeting.timeAgo}</span>
+                        <span>{meeting.timeAgo}</span>
                         <span>•</span>
-                        <span className="text-muted-foreground">{meeting.duration} min</span>
+                        <span>{meeting.duration} min</span>
                         <span>•</span>
-                        <span className="text-muted-foreground flex items-center gap-1"><Users className="h-3 w-3"/>{meeting.attendees}</span>
+                        <span className="flex items-center gap-1"><Users className="h-3 w-3"/>{meeting.attendees}</span>
                     </div>
                   </SheetDescription>
                 </SheetHeader>
@@ -665,50 +665,35 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
     );
 }
 
-export default function MeetingsPageContent() {
+export default function MeetingsGallery() {
   const [openId, setOpenId] = useState<string | null>(null);
-  const [currentDate, setCurrentDate] = useState(new Date());
-
-  // This would be replaced with actual data fetching and filtering logic
-  const [searchTerm, setSearchTerm] = useState("");
-  const filteredMeetings = useMemo(() => {
-    return meetings.filter(
-      (m) =>
-        m.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        m.tags.some((t) => t.toLowerCase().includes(searchTerm.toLowerCase()))
-    );
-  }, [searchTerm]);
-  
   return (
-    <div className="flex flex-col h-full bg-gradient-to-b from-background to-muted/30">
-      <DashboardHeader pageIcon={Users} pageTitle="Meetings">
-        <div className="flex items-center gap-2 flex-grow">
-            <div className="relative flex-1 min-w-[220px] max-w-sm">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input placeholder="Search meetings, people, or tags…" className="pl-8 h-9" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-            </div>
-            <Button variant="outline" size="sm" className="h-9 gap-1"><Filter className="h-4 w-4"/>Filters</Button>
-            <Button variant="outline" size="sm" className="h-9 gap-1"><Tag className="h-4 w-4"/>Tags</Button>
-            <Button size="sm" className="h-9 gap-1"><ChevronDown className="h-4 w-4"/>Sort</Button>
-        </div>
-        <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => {}}><ChevronLeft size={16} /></Button>
-            <Button variant="outline" className="h-9 px-3 text-xs" onClick={() => setCurrentDate(new Date())}>Today</Button>
-            <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => {}}><ChevronRight size={16} /></Button>
-        </div>
-      </DashboardHeader>
-      
-      <div className="flex-grow overflow-auto">
-        <div className="mx-auto w-full max-w-7xl px-4 md:px-8 py-6">
-          <SummaryHeader />
-          <div className="mt-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-6" style={{ gridAutoRows: '1fr' }}>
-            {filteredMeetings.map((m) => (
-              <MeetingCard key={m.id} m={m} onOpen={(id) => setOpenId(id)} />
-            ))}
+    <div className="min-h-[100dvh] w-full bg-gradient-to-b from-background to-muted/30">
+      <div className="mx-auto w-full max-w-7xl px-4 md:px-8 py-6">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-semibold tracking-tight">Meetings</h1>
+            <p className="text-sm text-muted-foreground">Your command center for every conversation — summarized, searchable, and actionable.</p>
           </div>
-          <div className="h-10" />
+          <div className="hidden md:flex items-center gap-2">
+            <Button variant="outline" className="gap-1"><CalendarClock className="h-4 w-4"/>Today</Button>
+            <Button className="gap-1"><Sparkles className="h-4 w-4"/>Create Plan</Button>
+          </div>
         </div>
+
+        <SummaryHeader />
+        <div className="mt-4" />
+        <Toolbar />
+
+        <div className="mt-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-6">
+          {meetings.map((m) => (
+            <MeetingCard key={m.id} m={m} onOpen={(id) => setOpenId(id)} />
+          ))}
+        </div>
+
+        <div className="h-10" />
       </div>
+
       <MeetingDetailSheet id={openId} onClose={() => setOpenId(null)} />
     </div>
   );
