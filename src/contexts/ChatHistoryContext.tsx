@@ -11,6 +11,7 @@ import {
   onUserChatSessionsSnapshot,
   updateChatSessionInFirestore,
   deleteChatSessionFromFirestore,
+  updateMeetingInFirestore,
 } from '@/lib/firebase/firestore';
 
 // Helper function to sanitize ExtractedTaskSchema for Firestore
@@ -143,11 +144,18 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
      if (!user?.uid) return;
       try {
         await updateChatSessionInFirestore(user.uid, sessionId, updatedFields);
+        
+        // Sync back to meeting object if it's a linked chat
+        const session = sessions.find(s => s.id === sessionId);
+        if (session?.sourceMeetingId && updatedFields.suggestedTasks) {
+            await updateMeetingInFirestore(user.uid, session.sourceMeetingId, { extractedTasks: updatedFields.suggestedTasks });
+        }
+
       } catch (error) {
         console.error(`Failed to update session ${sessionId} in Firestore`, error);
         toast({ title: "Error", description: "Could not save session changes.", variant: "destructive" });
       }
-  }, [user, toast]);
+  }, [user, toast, sessions]);
 
   const addMessageToActiveSession = useCallback(async (message: Message) => {
     if (!user?.uid || !activeSessionId) return;
@@ -229,12 +237,12 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
     if (!user?.uid || !activeSessionId) return;
     try {
       const sanitizedSuggestions = newSuggestions.map(sanitizeTaskForFirestore);
-      await updateChatSessionInFirestore(user.uid, activeSessionId, { suggestedTasks: sanitizedSuggestions });
+      await updateSession(activeSessionId, { suggestedTasks: sanitizedSuggestions });
     } catch (error) {
       console.error("Failed to update session suggestions in Firestore", error);
       toast({ title: "Error", description: "Could not update AI suggestions.", variant: "destructive" });
     }
-  }, [user, activeSessionId, toast]);
+  }, [user, activeSessionId, toast, updateSession]);
 
   const removeSuggestionFromActiveSession = useCallback(async (suggestionId: string) => {
     if (!user?.uid || !activeSessionId) return;
@@ -243,14 +251,13 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
 
     const updatedSuggestions = (currentSession.suggestedTasks || []).filter(task => task.id !== suggestionId);
     try {
-      // Sanitize just in case, though filtering shouldn't introduce undefined
       const sanitizedUpdatedSuggestions = updatedSuggestions.map(sanitizeTaskForFirestore); 
-      await updateChatSessionInFirestore(user.uid, activeSessionId, { suggestedTasks: sanitizedUpdatedSuggestions });
+      await updateSession(activeSessionId, { suggestedTasks: sanitizedUpdatedSuggestions });
     } catch (error) {
       console.error("Failed to remove suggestion in Firestore", error);
       toast({ title: "Error", description: "Could not remove AI suggestion.", variant: "destructive" });
     }
-  }, [user, activeSessionId, sessions, toast]);
+  }, [user, activeSessionId, sessions, toast, updateSession]);
 
   return (
     <ChatHistoryContext.Provider value={{ 

@@ -23,4 +23,6 @@ export interface Meeting extends BaseSession {
   keyMoments?: { t: string; label: string; score: number }[];
   files?: { id: string; name: string; kind: string; size: string }[];
   recordingUrl?: string;
+  duration?: number;
+  sentiment?: number;
 }
