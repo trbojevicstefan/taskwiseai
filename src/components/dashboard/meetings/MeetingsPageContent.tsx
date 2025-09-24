@@ -105,6 +105,7 @@ import type { ExtractedTaskSchema } from '@/types/chat';
 import AssignPersonDialog from '../planning/AssignPersonDialog';
 import { useAuth } from '@/contexts/AuthContext';
 import { onPeopleSnapshot, type Person, addPerson } from '@/lib/firebase/firestore';
+import { cn } from "@/lib/utils";
 
 
 // ---------- Demo Data (now includes deep details) ----------
@@ -344,31 +345,48 @@ function SummaryHeader({ meetings }: { meetings: any[] }) {
   );
 }
 
-function TaskRow({ task, onAssign }: { task: ExtractedTaskSchema; onAssign: () => void; }) {
+const TaskRow: React.FC<{ task: ExtractedTaskSchema; onAssign: () => void; level: number }> = ({ task, onAssign, level }) => {
+    const [isExpanded, setIsExpanded] = useState(true);
+    const hasSubtasks = task.subtasks && task.subtasks.length > 0;
     const assigneeName = task.assignee?.name || task.assigneeName || 'Unassigned';
+
     return (
-      <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2">
-        <div className="flex items-center gap-3">
-          <Checkbox checked={false} readOnly />
-          <div>
-            <p className="text-sm">{task.title}</p>
-            <div className="text-xs text-muted-foreground flex items-center gap-1">
-                <span className="font-medium">Owner</span>
-                <Button variant="link" size="xs" className="p-0 h-auto text-xs" onClick={onAssign}>
-                    {assigneeName}
-                </Button>
-                <span>·</span>
-                <span>Due {task.dueAt && isValid(new Date(task.dueAt as string)) ? format(new Date(task.dueAt as string), 'MMM d') : 'N/A'}</span>
+        <div className={cn("flex flex-col", level > 0 && "pl-5 mt-2 border-l-2 border-border/30")}>
+            <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2 group">
+                <div className="flex items-center gap-2">
+                    <Checkbox id={`task-${task.id}`} />
+                    {hasSubtasks ? (
+                        <button onClick={() => setIsExpanded(!isExpanded)} className="p-1">
+                            <ChevronDown size={14} className={cn("transition-transform", !isExpanded && "-rotate-90")} />
+                        </button>
+                    ) : <div className="w-6"/>}
+                    <div>
+                        <p className="text-sm">{task.title}</p>
+                        <div className="text-xs text-muted-foreground flex items-center gap-1">
+                            <span className="font-medium">Owner</span>
+                            <Button variant="link" size="xs" className="p-0 h-auto text-xs" onClick={onAssign}>
+                                {assigneeName}
+                            </Button>
+                            {task.dueAt && <span>·</span>}
+                            {task.dueAt && <span>Due {isValid(new Date(task.dueAt as string)) ? format(new Date(task.dueAt as string), 'MMM d') : 'N/A'}</span>}
+                        </div>
+                    </div>
+                </div>
+                <div className="flex items-center gap-2">
+                    {task.priority && <Badge variant={task.priority === 'high' ? 'destructive' : 'secondary'} className="rounded-full text-[11px] capitalize">{task.priority}</Badge>}
+                    <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100"><MoreHorizontal className="h-4 w-4" /></Button>
+                </div>
             </div>
-          </div>
+            {hasSubtasks && isExpanded && (
+                <div className="mt-2 space-y-2">
+                    {task.subtasks?.map(subtask => (
+                        <TaskRow key={subtask.id} task={subtask} onAssign={onAssign} level={level + 1} />
+                    ))}
+                </div>
+            )}
         </div>
-        <div className="flex items-center gap-2">
-          {task.priority && <Badge variant={task.priority === 'high' ? 'destructive' : 'secondary'} className="rounded-full text-[11px] capitalize">{task.priority}</Badge>}
-          <Button variant="ghost" size="icon" className="h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button>
-        </div>
-      </div>
     );
-}
+};
   
 function PersonRow({ p }: { p: { name: string; role?: string; email?: string; speakingPct?: number; sentiment?: number; avatar?: string } }) {
     return (
@@ -641,7 +659,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                     </TabsContent>
 
                     <TabsContent value="tasks" className="space-y-2 pt-3">
-                        {filteredTasks.map((t) => (<TaskRow key={t.id} task={t} onAssign={() => handleOpenAssignDialog(t)} />))}
+                        {filteredTasks.map((t) => (<TaskRow key={t.id} task={t} onAssign={() => handleOpenAssignDialog(t)} level={0} />))}
                         <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
                     </TabsContent>
 
