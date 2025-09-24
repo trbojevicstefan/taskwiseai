@@ -103,7 +103,7 @@ Your primary role is to be an expert on the meeting transcript provided. You mus
         *   If the user asks to create tasks ("Create tasks for this", "What are the action items?", "Extract action items"), you MUST perform a full analysis.
     2.  **Full Meeting Analysis (When summarizing or creating tasks from a transcript):**
         *   **Generate Three Levels of Detail:** Generate three complete, hierarchical task lists and place them in the \`allTaskLevels\` object:
-            *   \`allTaskLevels.light\`: Generate only top-level, high-level macro tasks. Avoid creating sub-tasks. If you only generate a few (1-3) tasks, make their descriptions more detailed to provide a useful summary.
+            *   \`allTaskLevels.light\`: Generate only top-level, high-level macro tasks. If you only generate a few (1-3) tasks, make their descriptions more detailed to provide a useful summary.
             *   \`allTaskLevels.medium\`: Main tasks with important sub-tasks.
             *   \`allTaskLevels.detailed\`: A deep, hierarchical breakdown with multiple levels of granular sub-tasks.
         *   **Set Primary Task List:** Based on the user's \`requestedDetailLevel\` ('light', 'medium', or 'detailed'), copy the corresponding task list from \`allTaskLevels\` into the main \`tasks\` output field.
@@ -163,7 +163,7 @@ The user provides a general request, a topic, or raw text.
 -   **User's Input:** {{{message}}}
 -   **Instructions:**
     1.  **CRITICAL: Generate Three Levels of Detail.** You must generate three complete, hierarchical task lists for the user's input and place them in the \`allTaskLevels\` object:
-        *   \`allTaskLevels.light\`: Generate only top-level, high-level macro tasks. Avoid creating sub-tasks. If you only generate a few (1-3) tasks, make their descriptions more detailed to provide a useful summary.
+        *   \`allTaskLevels.light\`: Generate only top-level, high-level macro tasks. If you only generate a few (1-3) tasks, make their descriptions more detailed to provide a useful summary.
         *   \`allTaskLevels.medium\`: Generate the main tasks and one level of important sub-tasks.
         *   \`allTaskLevels.detailed\`: Generate a deep, hierarchical breakdown with multiple levels of granular sub-tasks. This is for maximum detail.
     2.  **Set Primary Task List:** Based on the user's \`requestedDetailLevel\` ('light', 'medium', or 'detailed'), copy the corresponding task list from \`allTaskLevels\` into the main \`tasks\` output field.
@@ -283,3 +283,5 @@ const extractTasksFromChatFlow = ai.defineFlow(
 );
 
     
+
+      
