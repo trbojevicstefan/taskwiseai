@@ -220,7 +220,7 @@ export const deleteTaskRecursiveFromFirestore = async (userId: string, taskId: s
 
 
 // --- Chat Sessions ---
-const chatSessionCollectionPath = (userId: string) => `users/${userId}/chatSessions`;
+export const chatSessionCollectionPath = (userId: string) => `users/${userId}/chatSessions`;
 
 export const addChatSessionToFirestore = async (userId: string, sessionData: Omit<ChatSession, 'id' | 'userId' | 'createdAt' | 'lastActivityAt'>): Promise<string> => {
   const { db } = getFirebaseServices();
@@ -248,7 +248,7 @@ export const deleteChatSessionFromFirestore = (userId: string, sessionId: string
 
 
 // --- Planning Sessions ---
-const planningSessionCollectionPath = (userId: string) => `users/${userId}/planningSessions`;
+export const planningSessionCollectionPath = (userId: string) => `users/${userId}/planningSessions`;
 
 export const addPlanningSessionToFirestore = async (userId: string, sessionData: Omit<PlanningSession, 'id' | 'userId' | 'createdAt' | 'lastActivityAt'>): Promise<string> => {
   const { db } = getFirebaseServices();
@@ -294,8 +294,39 @@ export const onUserMeetingsSnapshot = (userId: string, callback: (meetings: Meet
 export const updateMeetingInFirestore = (userId: string, meetingId: string, data: Partial<Meeting>): Promise<void> =>
   updateDocument(meetingCollectionPath(userId), meetingId, { ...data, lastActivityAt: serverTimestamp() });
 
-export const deleteMeetingFromFirestore = (userId: string, meetingId: string): Promise<void> =>
-  deleteDocument(meetingCollectionPath(userId), meetingId);
+export const deleteMeetingFromFirestore = async (userId: string, meetingId: string): Promise<void> => {
+    const { db } = getFirebaseServices();
+    if (!db) throw new Error("Firestore not initialized.");
+    
+    const batch = writeBatch(db);
+    const meetingRef = doc(db, meetingCollectionPath(userId), meetingId);
+
+    // 1. Get the meeting document to find linked session IDs
+    const meetingSnap = await getDoc(meetingRef);
+    if (!meetingSnap.exists()) {
+        console.warn(`Meeting with ID ${meetingId} not found for deletion.`);
+        return;
+    }
+    const meetingData = meetingSnap.data() as Meeting;
+
+    // 2. Add the meeting itself to the batch delete
+    batch.delete(meetingRef);
+
+    // 3. If a linked chat session exists, add it to the batch delete
+    if (meetingData.chatSessionId) {
+        const chatSessionRef = doc(db, chatSessionCollectionPath(userId), meetingData.chatSessionId);
+        batch.delete(chatSessionRef);
+    }
+
+    // 4. If a linked planning session exists, add it to the batch delete
+    if (meetingData.planningSessionId) {
+        const planningSessionRef = doc(db, planningSessionCollectionPath(userId), meetingData.planningSessionId);
+        batch.delete(planningSessionRef);
+    }
+
+    // 5. Commit all deletions in one atomic operation
+    await batch.commit();
+};
 
 
 // --- People ---
@@ -518,8 +549,8 @@ export function sanitizeTaskForFirestore(task: any): ExtractedTaskSchema {
         sanitizedAssignee = {
             uid: task.assignee.uid || null,
             name: task.assignee.name || null,
-            email: task.assignee.email || null,
-            photoURL: task.assignee.photoURL || null,
+            email: task.assignee.email === undefined ? null : task.assignee.email,
+            photoURL: task.assignee.photoURL === undefined ? null : task.assignee.photoURL,
         };
     }
 

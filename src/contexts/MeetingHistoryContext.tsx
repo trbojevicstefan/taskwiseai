@@ -111,13 +111,16 @@ export const MeetingHistoryProvider = ({ children }: { children: ReactNode }) =>
   }, [meetings, activeMeetingId]);
 
   const deleteMeeting = useCallback(async (sessionId: string) => {
-    if (!user?.uid) return;
+    if (!user?.uid) {
+        toast({ title: "Authentication Error", description: "You must be logged in to delete a meeting.", variant: "destructive" });
+        return;
+    }
     try {
       await deleteMeetingFromFirestore(user.uid, sessionId);
       if (activeMeetingId === sessionId) {
-        setActiveMeetingIdState(null); 
+        setActiveMeetingIdState(null); // Or set to the next available one
       }
-      toast({ title: "Meeting Deleted", description: "The meeting record has been removed." });
+      toast({ title: "Meeting Deleted", description: "The meeting and its linked sessions have been removed." });
     } catch (error) {
       console.error("Failed to delete meeting from Firestore", error);
       toast({ title: "Error", description: "Could not delete meeting.", variant: "destructive" });

@@ -1,3 +1,4 @@
+
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
@@ -33,6 +34,17 @@ import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
   CalendarClock,
   Users,
   MessageSquareText,
@@ -62,6 +74,7 @@ import {
   ClipboardPaste,
   Video,
   UserPlus,
+  Trash2,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -464,12 +477,14 @@ function FilesSection({ files }: { files: { id: string; name: string; kind: stri
 
 function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | null; onClose: () => void; onNavigateToChat: (meeting: Meeting) => void; }) {
     const { user } = useAuth();
-    const { meetings, isLoadingMeetingHistory, updateMeeting } = useMeetingHistory();
+    const { meetings, isLoadingMeetingHistory, updateMeeting, deleteMeeting } = useMeetingHistory();
     const [people, setPeople] = useState<Person[]>([]);
     const [isLoadingPeople, setIsLoadingPeople] = useState(true);
     const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
     const [taskToAssign, setTaskToAssign] = useState<ExtractedTaskSchema | null>(null);
     const [filterByPerson, setFilterByPerson] = useState<string>('all');
+    const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+
 
     const meeting = useMemo(() => meetings.find((m) => m.id === id) || null, [id, meetings]);
     const { toast } = useToast();
@@ -530,6 +545,18 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
 
         return tasks.filter(t => t.assignee?.name === selectedPerson.name || t.assigneeName === selectedPerson.name);
     }, [meeting, filterByPerson]);
+    
+    const handleDeleteMeeting = async () => {
+        if (!meeting) return;
+        try {
+            await deleteMeeting(meeting.id);
+            toast({ title: "Meeting Deleted", description: `"${meeting.title}" and all linked sessions have been removed.` });
+            onClose(); // Close the sheet after deletion
+        } catch (error) {
+            toast({ title: "Deletion Failed", description: "Could not delete the meeting.", variant: "destructive" });
+        }
+        setIsDeleteConfirmOpen(false);
+    };
 
 
     if (isLoadingMeetingHistory && id) {
@@ -545,97 +572,114 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
     }
     
     return (
-      <Sheet open={!!id} onOpenChange={(open) => { if (!open) onClose(); }}>
-        <SheetContent side="right" className="w-full sm:max-w-2xl p-0">
-        {meeting && details && f && (
-          <>
-          <div className="h-full grid grid-rows-[auto,1fr]">
-            <div className="relative px-6 pt-6 pb-4 border-b">
-              <div className={`absolute inset-x-0 -top-24 h-32 bg-gradient-to-r ${f.gradient} opacity-25 blur-2xl`} />
-              <SheetHeader>
-                <SheetTitle className="text-xl tracking-tight">{meeting.title}</SheetTitle>
+      <>
+        <Sheet open={!!id} onOpenChange={(open) => { if (!open) onClose(); }}>
+            <SheetContent side="right" className="w-full sm:max-w-2xl p-0">
+            {meeting && details && f && (
+            <>
+            <div className="h-full grid grid-rows-[auto,1fr]">
+                <div className="relative px-6 pt-6 pb-4 border-b">
+                <div className={`absolute inset-x-0 -top-24 h-32 bg-gradient-to-r ${f.gradient} opacity-25 blur-2xl`} />
+                <SheetHeader>
+                    <SheetTitle className="text-xl tracking-tight">{meeting.title}</SheetTitle>
 
-                <SheetDescription asChild>
-                  <div className="text-muted-foreground flex items-center gap-2 text-xs">
-                    <FlavorBadge flavor={meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'} />
-                    <span>{formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true })}</span>
-                    <span>•</span>
-                    <span>{details.duration || Math.floor(Math.random() * 30 + 20)} min</span>
-                    <span>•</span>
-                    <span className="flex items-center gap-1"><Users className="h-3 w-3"/>{meeting.attendees?.length || 0}</span>
-                  </div>
-                </SheetDescription>
-              </SheetHeader>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                {(meeting.tags || []).map((t: string, i: number) => (<Badge key={i} variant="secondary" className="rounded-full">{t}</Badge>))}
-              </div>
-              <div className="mt-3 flex items-center gap-2">
-                <Button size="sm" className="h-8 gap-1"><PlayCircle className="h-4 w-4"/>Play Recording</Button>
-                <Button size="sm" variant="outline" className="h-8 gap-1"><Brain className="h-4 w-4"/>Create Plan</Button>
-                <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => onNavigateToChat(meeting)}><MessageSquareText className="h-4 w-4"/>Start Chat</Button>
-              </div>
-            </div>
-            <ScrollArea className="h-full">
-              <div className="px-6 py-4 space-y-6">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={meeting.extractedTasks?.length || 0} />
-                  <Stat icon={<CheckCircle2 className="h-4 w-4" />} label="sentiment" value={`${Math.round((details.sentiment || 0.7) * 100)}%`} />
-                  <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={meeting.attendees?.length || 0} />
+                    <SheetDescription asChild>
+                    <div className="text-muted-foreground flex items-center gap-2 text-xs">
+                        <FlavorBadge flavor={meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'} />
+                        <span>{formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true })}</span>
+                        <span>•</span>
+                        <span>{details.duration || Math.floor(Math.random() * 30 + 20)} min</span>
+                        <span>•</span>
+                        <span className="flex items-center gap-1"><Users className="h-3 w-3"/>{meeting.attendees?.length || 0}</span>
+                    </div>
+                    </SheetDescription>
+                </SheetHeader>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                    {(meeting.tags || []).map((t: string, i: number) => (<Badge key={i} variant="secondary" className="rounded-full">{t}</Badge>))}
                 </div>
-
-                <Tabs defaultValue="tasks" className="w-full">
-                  <div className="flex items-center justify-between">
-                    <TabsList>
-                      <TabsTrigger value="summary">Summary</TabsTrigger>
-                      <TabsTrigger value="tasks">Tasks</TabsTrigger>
-                      <TabsTrigger value="attendees">Attendees</TabsTrigger>
-                      <TabsTrigger value="transcript">Transcript</TabsTrigger>
-                      <TabsTrigger value="files">Files</TabsTrigger>
-                    </TabsList>
+                <div className="mt-3 flex items-center gap-2">
+                    <Button size="sm" className="h-8 gap-1"><PlayCircle className="h-4 w-4"/>Play Recording</Button>
+                    <Button size="sm" variant="outline" className="h-8 gap-1"><Brain className="h-4 w-4"/>Create Plan</Button>
+                    <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => onNavigateToChat(meeting)}><MessageSquareText className="h-4 w-4"/>Start Chat</Button>
                      <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm" className="h-8 gap-1.5 ml-auto">
-                            <Filter className="h-4 w-4" />
-                            Filter Tasks
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Filter by Assignee</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuRadioGroup value={filterByPerson} onValueChange={setFilterByPerson}>
-                            <DropdownMenuRadioItem value="all">All</DropdownMenuRadioItem>
-                            <DropdownMenuRadioItem value="unassigned">Unassigned</DropdownMenuRadioItem>
-                            {(meeting.attendees || []).map(p => (
-                                <DropdownMenuRadioItem key={p.name} value={p.name}>{p.name}</DropdownMenuRadioItem>
-                            ))}
-                        </DropdownMenuRadioGroup>
-                      </DropdownMenuContent>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 ml-auto"><MoreHorizontal className="h-4 w-4"/></Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setIsDeleteConfirmOpen(true); }}>
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                <span>Delete Meeting</span>
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
                     </DropdownMenu>
-                  </div>
+                </div>
+                </div>
+                <ScrollArea className="h-full">
+                <div className="px-6 py-4 space-y-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={meeting.extractedTasks?.length || 0} />
+                    <Stat icon={<CheckCircle2 className="h-4 w-4" />} label="sentiment" value={`${Math.round((details.sentiment || 0.7) * 100)}%`} />
+                    <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={meeting.attendees?.length || 0} />
+                    </div>
 
-                  <TabsContent value="summary" className="space-y-4 pt-3">
-                    <Card className="rounded-xl"><CardHeader className="pb-2"><CardTitle className="text-sm">Summary</CardTitle></CardHeader><CardContent className="p-4 pt-0 text-sm">{meeting.summary}</CardContent></Card>
-                    <Card className="rounded-xl"><CardHeader className="pb-2"><CardTitle className="text-sm">Key Moments</CardTitle></CardHeader><CardContent className="space-y-2 p-4 pt-0">{details.keyMoments.map((k, i) => (<MomentRow key={i} m={k} />))}</CardContent></Card>
-                  </TabsContent>
+                    <Tabs defaultValue="tasks" className="w-full">
+                    <div className="flex items-center justify-between">
+                        <TabsList>
+                        <TabsTrigger value="summary">Summary</TabsTrigger>
+                        <TabsTrigger value="tasks">Tasks</TabsTrigger>
+                        <TabsTrigger value="attendees">Attendees</TabsTrigger>
+                        <TabsTrigger value="transcript">Transcript</TabsTrigger>
+                        <TabsTrigger value="files">Files</TabsTrigger>
+                        </TabsList>
+                        <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="outline" size="sm" className="h-8 gap-1.5 ml-auto">
+                                <Filter className="h-4 w-4" />
+                                Filter Tasks
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Filter by Assignee</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuRadioGroup value={filterByPerson} onValueChange={setFilterByPerson}>
+                                <DropdownMenuRadioItem value="all">All</DropdownMenuRadioItem>
+                                <DropdownMenuRadioItem value="unassigned">Unassigned</DropdownMenuRadioItem>
+                                {(meeting.attendees || []).map(p => (
+                                    <DropdownMenuRadioItem key={p.name} value={p.name}>{p.name}</DropdownMenuRadioItem>
+                                ))}
+                            </DropdownMenuRadioGroup>
+                        </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
 
-                  <TabsContent value="tasks" className="space-y-2 pt-3">
-                    {filteredTasks.map((t: ExtractedTaskSchema) => (<TaskRow key={t.id} task={t} onAssign={() => handleOpenAssignDialog(t)} />))}
-                    <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
-                  </TabsContent>
-
-                  <TabsContent value="attendees" className="space-y-2 pt-3">{(meeting.attendees || []).map((p: any, i) => (<PersonRow key={i} p={p} />))}</TabsContent>
-                  <TabsContent value="transcript" className="pt-3">
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">Original Transcript</p></div>
-                          <div className="space-y-2 rounded-xl border bg-card p-3 text-sm leading-relaxed">{meeting.originalTranscript}</div>
-                        </div>
+                    <TabsContent value="summary" className="space-y-4 pt-3">
+                        <Card className="rounded-xl"><CardHeader className="pb-2"><CardTitle className="text-sm">Summary</CardTitle></CardHeader><CardContent className="p-4 pt-0 text-sm">{meeting.summary}</CardContent></Card>
+                        <Card className="rounded-xl"><CardHeader className="pb-2"><CardTitle className="text-sm">Key Moments</CardTitle></CardHeader><CardContent className="space-y-2 p-4 pt-0">{details.keyMoments.map((k, i) => (<MomentRow key={i} m={k} />))}</CardContent></Card>
                     </TabsContent>
-                  <TabsContent value="files" className="pt-3"><FilesSection files={details.files} /></TabsContent>
-                </Tabs>
-              </div>
-            </ScrollArea>
-          </div>
-          <AssignPersonDialog 
+
+                    <TabsContent value="tasks" className="space-y-2 pt-3">
+                        {filteredTasks.map((t) => (<TaskRow key={t.id} task={t} onAssign={() => handleOpenAssignDialog(t)} />))}
+                        <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
+                    </TabsContent>
+
+                    <TabsContent value="attendees" className="space-y-2 pt-3">{(meeting.attendees || []).map((p: any, i) => (<PersonRow key={i} p={p} />))}</TabsContent>
+                    <TabsContent value="transcript" className="pt-3">
+                            <div className="space-y-3">
+                            <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">Original Transcript</p></div>
+                            <div className="space-y-2 rounded-xl border bg-card p-3 text-sm leading-relaxed">{meeting.originalTranscript}</div>
+                            </div>
+                        </TabsContent>
+                    <TabsContent value="files" className="pt-3"><FilesSection files={details.files} /></TabsContent>
+                    </Tabs>
+                </div>
+                </ScrollArea>
+            </div>
+            
+            </>
+            )}
+            </SheetContent>
+        </Sheet>
+        <AssignPersonDialog 
             isOpen={isAssignDialogOpen}
             onClose={() => setIsAssignDialogOpen(false)}
             people={people}
@@ -643,16 +687,27 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
             onAssign={handleAssignPerson}
             onCreatePerson={handleCreatePerson}
             task={taskToAssign}
-          />
-          </>
-        )}
-        </SheetContent>
-      </Sheet>
+        />
+         <AlertDialog open={isDeleteConfirmOpen} onOpenChange={setIsDeleteConfirmOpen}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This will permanently delete the meeting "{meeting?.title}" and its linked Chat and Plan sessions. This action cannot be undone.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDeleteMeeting} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+      </>
     );
 }
 
 export default function MeetingsGallery() {
-  const { meetings, isLoadingMeetingHistory, updateMeeting } = useMeetingHistory();
+  const { meetings, isLoadingMeetingHistory, updateMeeting, deleteMeeting } = useMeetingHistory();
   const { createNewSession, setActiveSessionId } = useChatHistory();
   const [openId, setOpenId] = useState<string | null>(null);
   const { toast } = useToast();
