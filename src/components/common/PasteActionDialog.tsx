@@ -1,3 +1,4 @@
+
 // src/components/common/PasteActionDialog.tsx
 "use client";
 
@@ -12,7 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { processPastedContent } from '@/ai/flows/process-pasted-content';
 import type { DetailLevel } from '@/contexts/PlanningHistoryContext'; // Assuming type is defined here or in a shared types file
 import { Button } from '@/components/ui/button';
-import { X, MessageSquare, Brain, Users, ChevronsUpDown } from 'lucide-react';
+import { X, Users, ChevronsUpDown, Check } from 'lucide-react';
 import CreatingMeetingAnimation from '../auth/CreatingMeetingAnimation';
 import {
   DropdownMenu,
@@ -34,20 +35,6 @@ const Step = ({ children }: { children: React.ReactNode }) => (
     </motion.div>
 );
 
-const ActionButton = ({ icon: Icon, title, description, onClick, disabled, className }: { icon: React.ElementType, title: string, description: string, onClick: () => void, disabled: boolean, className: string }) => (
-    <button
-        onClick={onClick}
-        disabled={disabled}
-        className={`w-full p-4 rounded-xl flex items-start text-left text-white transition-all duration-300 transform hover:scale-[1.02] hover:shadow-2xl focus-within:ring-4 focus-within:ring-offset-2 focus-within:ring-offset-background ${className}`}
-    >
-        <Icon size={32} className="mr-4 mt-1 flex-shrink-0" />
-        <div className="flex-grow">
-            <p className="font-bold text-lg">{title}</p>
-            <p className="text-sm text-white/80">{description}</p>
-        </div>
-    </button>
-);
-
 
 const PasteActionDialog = () => {
     const router = useRouter();
@@ -66,7 +53,7 @@ const PasteActionDialog = () => {
         closePasteDialog();
     };
 
-    const handleSelection = async (destination: 'chat' | 'plan' | 'meeting') => {
+    const handleProcessMeeting = async () => {
         if (!pastedText) return;
 
         setIsProcessing(true);
@@ -117,28 +104,16 @@ const PasteActionDialog = () => {
 
                     toast({ title: 'Meeting Processed!', description: `Created a meeting, chat, and plan.` });
                     
-                    // Navigate based on user's initial choice
-                    if (destination === 'chat') router.push('/chat');
-                    else if (destination === 'plan') router.push('/planning');
-                    else router.push(`/meetings`);
+                    // Navigate to meetings page after processing
+                    router.push(`/meetings`);
                  } else {
                     throw new Error("Failed to create the meeting record.");
                  }
-            } else { // This handles the case where it's NOT a meeting
+            } else { // This handles the case where it's NOT a meeting, fallback to Chat
                  const { tasks, titleSuggestion, people } = result;
-                switch (destination) {
-                    case 'chat':
-                    case 'meeting': // If user chose "meeting" but AI disagrees, fallback to chat
-                        await createNewChatSession({ title: titleSuggestion, initialMessage: { id: `msg-${Date.now()}`, text: pastedText, sender: 'user', timestamp: Date.now(), name: 'You' }, initialTasks: tasks, initialPeople: people });
-                        toast({ title: 'Success!', description: `Created new chat: "${titleSuggestion}"` });
-                        router.push('/chat');
-                        break;
-                    case 'plan':
-                        await createNewPlanningSession(pastedText, tasks, titleSuggestion, result.allTaskLevels);
-                        toast({ title: 'Success!', description: `Created new plan: "${titleSuggestion}"` });
-                        router.push('/planning');
-                        break;
-                }
+                 await createNewChatSession({ title: titleSuggestion, initialMessage: { id: `msg-${Date.now()}`, text: pastedText, sender: 'user', timestamp: Date.now(), name: 'You' }, initialTasks: tasks, initialPeople: people });
+                 toast({ title: 'Success!', description: `Created new chat: "${titleSuggestion}"`, duration: 5000 });
+                 router.push('/chat');
             }
         } catch (error) {
             console.error("Error processing pasted content:", error);
@@ -164,13 +139,19 @@ const PasteActionDialog = () => {
             );
         }
 
+        const granularityLevels: {level: DetailLevel, label: string}[] = [
+            { level: 'light', label: 'Light' },
+            { level: 'medium', label: 'Medium' },
+            { level: 'detailed', label: 'Detailed' },
+        ];
+
         return (
              <Step key="selection">
                 <div className="animated-gradient-border-wrapper--active h-full">
                     <div className="p-6 bg-card rounded-xl shadow-2xl flex flex-col h-full">
                         <div className="flex-shrink-0 mb-4">
-                            <h2 className="text-2xl font-bold font-headline">Content Pasted!</h2>
-                            <p className="text-muted-foreground">How should we process this content?</p>
+                            <h2 className="text-2xl font-bold font-headline">Process Pasted Content</h2>
+                            <p className="text-muted-foreground">The AI will analyze this content as a meeting transcript.</p>
                         </div>
 
                         <div className="flex-grow my-4 p-3 bg-background/50 rounded-lg border overflow-hidden relative text-sm max-h-40">
@@ -180,50 +161,35 @@ const PasteActionDialog = () => {
                         </div>
                         
                         <div className="flex-shrink-0 grid grid-cols-1 gap-4">
-                             <div className="group/action-item relative flex items-center p-4 rounded-xl text-white bg-gradient-to-br from-blue-500 to-indigo-600 shadow-[0_8px_20px_-10px_rgba(59,130,246,0.5)] transition-all duration-300 transform hover:scale-[1.02] hover:shadow-2xl">
-                                <button
-                                    onClick={() => handleSelection('meeting')}
-                                    disabled={isProcessing}
-                                    className="flex items-start text-left flex-grow"
-                                >
-                                    <Users size={32} className="mr-4 mt-1 flex-shrink-0" />
-                                    <div className="flex-grow">
-                                        <p className="font-bold text-lg">Process as Meeting</p>
-                                        <p className="text-sm text-white/80">Extract summary, attendees, and tasks. Creates a meeting, chat, and plan.</p>
-                                    </div>
-                                </button>
-                                <div className="ml-4 flex-shrink-0">
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                            <Button variant="outline" className="bg-white/10 border-white/30 hover:bg-white/20 h-auto p-2 text-xs text-white">
-                                                <span className="capitalize">{meetingGranularity}</span>
-                                                <ChevronsUpDown className="ml-1 h-3 w-3"/>
-                                            </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent>
-                                            <DropdownMenuItem onSelect={() => setMeetingGranularity('light')}>Light</DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => setMeetingGranularity('medium')}>Medium</DropdownMenuItem>
-                                            <DropdownMenuItem onSelect={() => setMeetingGranularity('detailed')}>Detailed</DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
+                            <div className='flex items-center justify-between rounded-lg border p-3 bg-background/30'>
+                                <div>
+                                    <label className="font-semibold text-sm">Task Granularity</label>
+                                    <p className="text-xs text-muted-foreground">Select the level of detail for extracted tasks.</p>
                                 </div>
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="outline" className="w-[120px] justify-between">
+                                            <span className="capitalize">{meetingGranularity}</span>
+                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50"/>
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent className="w-[120px]">
+                                        {granularityLevels.map(item => (
+                                            <DropdownMenuItem key={item.level} onSelect={() => setMeetingGranularity(item.level)}>
+                                                <div className="flex items-center justify-between w-full">
+                                                    <span>{item.label}</span>
+                                                    {meetingGranularity === item.level && <Check className="h-4 w-4" />}
+                                                </div>
+                                            </DropdownMenuItem>
+                                        ))}
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
                             </div>
-                             <ActionButton
-                                icon={Brain}
-                                title="Create Plan"
-                                description="Analyze the text and break it down into a hierarchical task list."
-                                onClick={() => handleSelection('plan')}
-                                disabled={isProcessing}
-                                className="bg-gradient-to-br from-purple-500 to-fuchsia-600 shadow-[0_8px_20px_-10px_rgba(168,85,247,0.5)]"
-                             />
-                             <ActionButton
-                                icon={MessageSquare}
-                                title="Start Chat"
-                                description="Begin a new conversation with this content as the starting point."
-                                onClick={() => handleSelection('chat')}
-                                disabled={isProcessing}
-                                className="bg-gradient-to-br from-orange-500 to-red-600 shadow-[0_8px_20px_-10px_rgba(249,115,22,0.5)]"
-                             />
+                           
+                            <Button size="lg" onClick={handleProcessMeeting} disabled={isProcessing} className="w-full text-base h-12 bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg">
+                                <Users size={20} className="mr-3"/>
+                                Process as Meeting
+                            </Button>
                         </div>
                     </div>
                 </div>
