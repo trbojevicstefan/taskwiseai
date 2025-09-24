@@ -1027,24 +1027,11 @@ export default function ChatPageContent() {
       photoURL: person.avatarUrl ?? null,
     };
   
-    let idsToUpdate: Set<string>;
-    const activeSession = getActiveSession();
-    if (!activeSession) return;
-  
-    // Determine the full set of IDs to update, including all descendants
-    idsToUpdate = new Set();
-    selectedTaskIds.forEach(id => {
-      const task = findTaskById(activeSession.suggestedTasks, id);
-      if (task) {
-        getTaskAndAllDescendantIds(task).forEach(descId => idsToUpdate.add(descId));
-      }
-    });
-  
     // Recursively update the tasks array
     const updateAssigneeRecursively = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
         return tasks.map(task => {
             let updatedTask = { ...task };
-            if (idsToUpdate.has(task.id)) {
+            if (selectedTaskIds.has(task.id)) {
                 updatedTask.assignee = {
                     uid: person.id,
                     name: person.name,
