@@ -232,14 +232,13 @@ export default function ChatPageContent() {
   const { folders } = useFolders();
   const { showCopyHint, setShowCopyHint } = useUIState();
   const { projects, isLoadingProjects, addProject } = useTasks();
-  const { createNewMeeting } = useMeetingHistory();
+  const { meetings } = useMeetingHistory();
 
   const [inputValue, setInputValue] = useState('');
   const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [suggestedTasks, setSuggestedTasks] = useState<ExtractedTaskSchema[]>([]);
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
-  const [lastMessageForTaskGeneration, setLastMessageForTaskGeneration] = useState<string | null>(null);
-
+  
   const [isProcessingAiAction, setIsProcessingAiAction] = useState(false);
   
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -346,16 +345,8 @@ export default function ChatPageContent() {
     if (currentActiveSession) {
       setSuggestedTasks(currentActiveSession.suggestedTasks || []);
        setEditableTitle(currentActiveSession.title);
-      if (!lastMessageForTaskGeneration && currentActiveSession.messages.length > 0) {
-         const lastUserMsg = [...currentActiveSession.messages].reverse().find(m => m.sender === 'user');
-         setLastMessageForTaskGeneration(lastUserMsg?.text || null);
-      } else if (currentActiveSession.messages.length === 0) {
-         setLastMessageForTaskGeneration(null);
-      }
-
     } else {
       setSuggestedTasks([]);
-      setLastMessageForTaskGeneration(null);
       setEditableTitle("New Chat");
     }
     setSelectedTaskIds(new Set());
@@ -668,19 +659,26 @@ export default function ChatPageContent() {
       let extractedDisplayTasks: ExtractedTaskSchema[] = [];
 
       try {
-        const currentTasks = getActiveSession()?.suggestedTasks || [];
+        const currentSession = getActiveSession();
+        const currentTasks = currentSession?.suggestedTasks || [];
         const sanitizedCurrentTasks = sanitizeTasksForAI(currentTasks);
+        
+        const selectedAITasks = sanitizeTasksForAI(getSelectedTasks());
+
+        // Get meeting transcript if available
+        const sourceMeetingId = currentSession?.sourceMeetingId;
+        const sourceMeeting = sourceMeetingId ? meetings.find(m => m.id === sourceMeetingId) : undefined;
+
         const extractInput: ExtractTasksFromChatInput = {
           message: promptText,
           existingTasks: sanitizedCurrentTasks.length > 0 ? sanitizedCurrentTasks : undefined,
+          selectedTasks: selectedAITasks.length > 0 ? selectedAITasks : undefined,
+          sourceMeetingTranscript: sourceMeeting?.originalTranscript,
         };
 
         const { tasks, chatResponseText, sessionTitle, people: peopleFromAI } = await extractTasksFromChat(extractInput);
         
         aiChatResponseText = chatResponseText;
-        if (!isRegeneration) {
-          setLastMessageForTaskGeneration(promptText);
-        }
 
         if (tasks) { 
           const assignUniqueIds = (tasks: any[]): ExtractedTaskSchema[] =>
@@ -689,12 +687,19 @@ export default function ChatPageContent() {
                     id: uuidv4(),
                     subtasks: task.subtasks ? assignUniqueIds(task.subtasks) : null,
                 }));
-          extractedDisplayTasks = assignUniqueIds(tasks);
+          
+          // If we modified a selection, the AI returns the full list.
+          // Otherwise, it returns just the new tasks.
+          if (selectedAITasks.length > 0) {
+              extractedDisplayTasks = tasks.map(t => sanitizeTaskForFirestore(t) as ExtractedTaskSchema);
+          } else {
+              extractedDisplayTasks = assignUniqueIds(tasks);
+          }
         }
         
         setSuggestedTasks(extractedDisplayTasks);
         updateActiveSessionSuggestions(extractedDisplayTasks);
-        setSelectedTaskIds(new Set());
+        setSelectedTaskIds(new Set()); // Always clear selection after an action
         
         if (sessionTitle && activeSessionId) {
           updateSessionTitle(activeSessionId, sessionTitle);
@@ -735,11 +740,12 @@ export default function ChatPageContent() {
   };
 
   const handleRegenerateSuggestions = async () => {
-    if (!lastMessageForTaskGeneration) {
+    const lastUserMessage = [...(getActiveSession()?.messages || [])].reverse().find(m => m.sender === 'user')?.text;
+    if (!lastUserMessage) {
       toast({ title: "Cannot Regenerate", description: "No previous message context found for task generation.", variant: "destructive"});
       return;
     }
-    await processTaskGeneration(lastMessageForTaskGeneration, true);
+    await processTaskGeneration(lastUserMessage, true);
   };
 
 
@@ -1143,9 +1149,11 @@ export default function ChatPageContent() {
   }, [folders]);
 
 
-  const currentSessionTitle = getActiveSession()?.title || "New Chat";
-  const currentFolderId = getActiveSession()?.folderId;
-  const currentSessionPeople = getActiveSession()?.people || [];
+  const currentSession = getActiveSession();
+  const currentSessionTitle = currentSession?.title || "New Chat";
+  const currentFolderId = currentSession?.folderId;
+  const currentSessionPeople = currentSession?.people || [];
+  const sourceMeeting = currentSession?.sourceMeetingId ? meetings.find(m => m.id === currentSession.sourceMeetingId) : undefined;
   
   const tasksGroupedByPerson = useMemo(() => {
     const personMap: { [key: string]: ExtractedTaskSchema[] } = {};
@@ -1207,10 +1215,8 @@ export default function ChatPageContent() {
   
   const handleEditSelected = () => {
     if (selectedTaskIds.size === 0) return;
-    const selectedTasks = getSelectedTasks();
-    const taskTitles = selectedTasks.map(t => `- ${t.title}`).join('\n');
-    const prompt = `About the following tasks:\n${taskTitles}\n\n`;
-    setInputValue(prompt);
+    setInputValue("Summarize the selected tasks and combine them into one."); // Example prompt
+    // The actual selected tasks will be passed to the AI in the background.
   };
 
   const RegenerateButton = () => (
@@ -1221,14 +1227,14 @@ export default function ChatPageContent() {
             variant={"ghost"}
             size="xs"
             onClick={() => handleRegenerateSuggestions()}
-            disabled={isSendingMessage || !lastMessageForTaskGeneration || isProcessingAiAction}
+            disabled={isSendingMessage || isProcessingAiAction}
             className="text-xs h-7 px-2 py-1"
           >
             <RefreshCw size={12} className="mr-1"/> Regenerate
           </Button>
         </TooltipTrigger>
         <TooltipContent>
-          <p>Regenerate AI suggestions</p>
+          <p>Regenerate AI suggestions based on the last message.</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>
@@ -1260,6 +1266,20 @@ export default function ChatPageContent() {
                   >
                       {truncateTitle(currentSessionTitle)}
                   </h2>
+              )}
+              {sourceMeeting && (
+                <TooltipProvider>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <Link href={`/meetings`}>
+                                <Button variant="outline" size="xs" className="h-7 gap-1.5 flex-shrink-0">
+                                    <Users size={12} /> <span className="hidden sm:inline">From: {truncateTitle(sourceMeeting.title, 15)}</span>
+                                </Button>
+                            </Link>
+                        </TooltipTrigger>
+                        <TooltipContent>Go to source meeting</TooltipContent>
+                    </Tooltip>
+                </TooltipProvider>
               )}
               {!isEditingTitle && activeSessionId && (
                   <DropdownMenu>
@@ -1607,3 +1627,4 @@ export default function ChatPageContent() {
     </>
   );
 }
+

@@ -39,7 +39,8 @@ const ExtractTasksFromChatInputSchema = z.object({
   contextTaskTitle: z.string().optional().describe('The title of an existing task to break down further.'),
   contextTaskDescription: z.string().optional().describe('The description of an existing task to break down further.'),
   existingTasks: z.array(TaskSchema).optional().describe('An optional list of existing tasks in the current session. Use this context to modify, add to, or remove from the task list based on the user\'s message.'),
-  isMeetingTranscript: z.boolean().optional().describe('Set to true if the input message is a meeting transcript, which requires a proper summary.'),
+  sourceMeetingTranscript: z.string().optional().describe('The full transcript of the source meeting, if the chat is linked to one. Use this for context when answering questions.'),
+  selectedTasks: z.array(TaskSchema).optional().describe('A specific subset of tasks the user has selected. If this field is present, the user\'s message is an instruction that applies ONLY to these tasks.'),
 });
 export type ExtractTasksFromChatInput = z.infer<typeof ExtractTasksFromChatInputSchema>;
 
@@ -49,7 +50,7 @@ const ExtractTasksFromChatOutputSchema = z.object({
   sessionTitle: z.string().optional().describe('A short, descriptive title for the chat session. This should only be generated if `isFirstMessage` was true.'),
   tasks: z.array(TaskSchema).describe("The list of tasks matching the 'requestedDetailLevel'. This is the primary output for immediate use."),
   people: z.array(PersonSchema).optional().describe("An array of unique people identified from the chat, if any. This is especially relevant for meeting transcripts."),
-  meetingSummary: z.string().optional().describe("If 'isMeetingTranscript' was true, provide a concise summary of the meeting's key points, decisions, and outcomes here. Otherwise, leave empty."),
+  meetingSummary: z.string().optional().describe("If 'sourceMeetingTranscript' was provided, provide a concise summary of the meeting's key points, decisions, and outcomes here. Otherwise, leave empty."),
   
   // New: Store all generated levels of detail
   allTaskLevels: z.object({
@@ -64,7 +65,8 @@ export type ExtractTasksFromChatOutput = z.infer<typeof ExtractTasksFromChatOutp
 
 // Define a new input schema for the prompt that includes the stringified JSON
 const PromptInputSchema = ExtractTasksFromChatInputSchema.extend({
-    existingTasksJSON: z.string().optional().describe('The stringified JSON representation of the existing tasks.')
+    existingTasksJSON: z.string().optional().describe('The stringified JSON representation of the existing tasks.'),
+    selectedTasksJSON: z.string().optional().describe('The stringified JSON representation of the tasks the user has explicitly selected.'),
 });
 
 export const extractTasksPrompt = ai.definePrompt({
@@ -78,11 +80,28 @@ You are an expert AI assistant who is exceptional at helping users create and ma
 1.  **Task Identification:** Your main purpose is to identify and structure tasks. If the user's message is a simple greeting or a question, you should still create at least one relevant task based on the implied intent.
 2.  **People Identification:** If the user's message mentions people (e.g., "I need to talk to Bob" or "Claire is handling this"), you MUST identify them and add them to the 'people' array.
 3.  **Task Assignment:** If an action is associated with a person, you MUST set the \`assigneeName\` field for that task to the person's name. This name MUST match a name from the 'people' array.
-4.  **Meeting Summary:** If 'isMeetingTranscript' is true, you MUST generate a concise, paragraph-style summary of the meeting's key points, decisions, and outcomes and place it in the 'meetingSummary' field.
+4.  **Meeting Context:** If 'sourceMeetingTranscript' is provided, use it as the primary context for answering user questions about the meeting (e.g., "How did it go?", "What were the key decisions?"). When asked to summarize, place the output in the 'meetingSummary' field.
 
 **Operational Scenarios:**
 
-{{#if contextTaskTitle}}
+{{#if selectedTasks}}
+**Scenario: Modifying a Specific Selection of Tasks**
+The user has pre-selected a specific subset of tasks and wants to modify them. Your primary directive is to **preserve the full task list** and only modify the selected tasks.
+-   **Full Current Task List (JSON for context):** \`\`\`json
+{{{existingTasksJSON}}}
+\`\`\`
+-   **User's Selected Tasks (JSON to modify):** \`\`\`json
+{{{selectedTasksJSON}}}
+\`\`\`
+-   **User's Request:** "{{{message}}}"
+-   **Instructions:**
+    1.  Analyze the user's request. It could be to merge, reword, add subtasks to, or delete the **selected tasks**.
+    2.  Apply the changes **only to the selected tasks**.
+    3.  **CRITICAL**: Return the **complete, final, and updated** list of tasks in the \`tasks\` field. This list MUST include **all of the original tasks that were NOT selected**. Do NOT omit any unselected tasks.
+    4.  **CRITICAL**: Preserve all existing task properties (like \`assigneeName\`, \`priority\`, hierarchy, etc.) for all tasks unless the user explicitly asks to change them for a specific task.
+    5.  Formulate a concise \`chatResponseText\` confirming the action. Example: "Done. I've updated the selected tasks as you requested."
+
+{{else if contextTaskTitle}}
 **Scenario: Breaking Down an Existing Task**
 The user wants to add sub-tasks to an existing task.
 -   **Existing Task Title:** {{{contextTaskTitle}}}
@@ -94,8 +113,8 @@ The user wants to add sub-tasks to an existing task.
     3.  Formulate a concise \`chatResponseText\`. Example: "Okay, I've broken down '{{contextTaskTitle}}' into [N] sub-tasks."
 
 {{else if existingTasks}}
-**Scenario: Modifying an Existing Task List**
-The user wants to add, remove, or change their current tasks. Your primary directive is to **preserve the full task list** and only modify what the user asks for.
+**Scenario: Modifying an Existing Task List (General Request)**
+The user wants to add, remove, or change their current tasks without pre-selecting.
 -   **Current Task List (JSON):** \`\`\`json
 {{{existingTasksJSON}}}
 \`\`\`
@@ -122,7 +141,7 @@ The user provides a general request, a topic, or raw text.
     4.  **Assign Tasks:** If tasks are linked to individuals, set the \`assigneeName\` field in ALL THREE task lists.
     5.  **Chat Response:** Formulate a concise \`chatResponseText\`.
     6.  {{#if isFirstMessage}}**Session Title:** Generate a short, descriptive \`sessionTitle\` for this new session.{{/if}}
-    7.  {{#if isMeetingTranscript}}**Meeting Summary:** Generate a proper summary of the meeting's content and place it in the \`meetingSummary\` field.{{/if}}
+    7.  {{#if sourceMeetingTranscript}}**Meeting Summary:** Generate a proper summary of the meeting's content and place it in the \`meetingSummary\` field.{{/if}}
 
 {{/if}}
 
@@ -212,6 +231,7 @@ export async function extractTasksFromChat(input: ExtractTasksFromChatInput): Pr
   const promptInput = {
     ...input,
     existingTasksJSON: input.existingTasks ? JSON.stringify(input.existingTasks, null, 2) : undefined,
+    selectedTasksJSON: input.selectedTasks ? JSON.stringify(input.selectedTasks, null, 2) : undefined,
   };
 
   const { output } = await extractTasksPrompt(promptInput);
@@ -229,3 +249,4 @@ const extractTasksFromChatFlow = ai.defineFlow(
   },
   async (input) => extractTasksFromChat(input)
 );
+
