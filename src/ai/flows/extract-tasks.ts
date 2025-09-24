@@ -95,16 +95,16 @@ The user wants to add sub-tasks to an existing task.
 
 {{else if existingTasks}}
 **Scenario: Modifying an Existing Task List**
-The user wants to add, remove, or change their current tasks.
+The user wants to add, remove, or change their current tasks. Your primary directive is to **preserve the full task list** and only modify what the user asks for.
 -   **Current Task List (JSON):** \`\`\`json
 {{{existingTasksJSON}}}
 \`\`\`
 -   **User's Request:** "{{{message}}}"
 -   **Instructions:**
-    1.  Analyze the user's request to understand the desired modifications.
-    2.  Apply the changes to the provided task list.
-    3.  **CRITICAL**: Return the **complete, final, and updated** list of tasks in the \`tasks\` field. Do NOT omit any tasks unless specifically asked.
-    4.  **CRITICAL**: Preserve all existing task properties (like \`assigneeName\`, \`priority\`, etc.) unless the user explicitly asks to change them.
+    1.  Analyze the user's request. It may refer to specific tasks by title. The user's request **only applies to the tasks it explicitly mentions**.
+    2.  Apply the changes (add, remove, merge, reword, etc.) **only to the mentioned tasks**.
+    3.  **CRITICAL**: Return the **complete, final, and updated** list of tasks in the \`tasks\` field. This list MUST include **all of the original tasks that were NOT mentioned** in the user's request. Do NOT omit any unmentioned tasks.
+    4.  **CRITICAL**: Preserve all existing task properties (like \`assigneeName\`, \`priority\`, hierarchy, etc.) for all tasks unless the user explicitly asks to change them for a specific task.
     5.  You do not need to populate the 'allTaskLevels' field for this scenario.
     6.  Formulate a concise \`chatResponseText\` confirming the action. Example: "Done. I've updated the task list as you requested."
 

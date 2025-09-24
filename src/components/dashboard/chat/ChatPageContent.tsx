@@ -1151,16 +1151,20 @@ export default function ChatPageContent() {
     const personMap: { [key: string]: ExtractedTaskSchema[] } = {};
     const generalTasks: ExtractedTaskSchema[] = [];
 
-    suggestedTasks.forEach(task => {
-        if (task.assigneeName) {
-            if (!personMap[task.assigneeName]) {
-                personMap[task.assigneeName] = [];
+    const groupTasks = (tasks: ExtractedTaskSchema[]) => {
+        tasks.forEach(task => {
+            if (task.assigneeName) {
+                if (!personMap[task.assigneeName]) {
+                    personMap[task.assigneeName] = [];
+                }
+                personMap[task.assigneeName].push(task);
+            } else {
+                generalTasks.push(task);
             }
-            personMap[task.assigneeName].push(task);
-        } else {
-            generalTasks.push(task);
-        }
-    });
+        });
+    };
+
+    groupTasks(suggestedTasks);
     
     const personGroups: ExtractedTaskSchema[] = Object.entries(personMap).map(([name, tasks]) => ({
         id: `person-group-${name}`,
@@ -1413,13 +1417,15 @@ export default function ChatPageContent() {
                 <Button onClick={handleNewChat} variant="outline" size="sm" disabled={isSendingMessage || isProcessingAiAction} className="gem-button bg-background h-9 px-3">
                     <PlusCircle className="mr-2 h-4 w-4"/> New Chat
                 </Button>
-                {suggestedTasks.length > 0 && (
+                {(suggestedTasks.length > 0 || currentSessionPeople.length > 0) && (
                     <Button onClick={() => setIsSuggestionsPanelOpen(prev => !prev)} variant="outline" size="sm" className="gem-button bg-background h-9 px-3 relative">
                       <ListChecks className="mr-2 h-4 w-4"/>
                        Tasks
-                       <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">
-                          {unaddedTasksInPanel}
-                       </span>
+                       {unaddedTasksInPanel > 0 &&
+                         <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">
+                            {unaddedTasksInPanel}
+                         </span>
+                       }
                     </Button>
                 )}
               </div>
