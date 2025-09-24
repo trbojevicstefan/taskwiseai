@@ -735,13 +735,7 @@ export default function ChatPageContent() {
 
         if (peopleFromAI && peopleFromAI.length > 0 && activeSessionId) {
             await updateSession(activeSessionId, { people: peopleFromAI });
-            toast({
-              title: "Suggestions & People Updated",
-              description: chatResponseText,
-            });
-            setIsDiscoveryDialogOpen(true); // Automatically open the dialog on discovery
-        } else {
-           toast({ title: "AI Suggestions Updated", description: "New suggestions are available in the panel." });
+            // The popup dialog is now handled by the useEffect based on session storage
         }
 
       } catch (error) {

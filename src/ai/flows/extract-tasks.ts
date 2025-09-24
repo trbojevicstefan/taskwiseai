@@ -62,7 +62,7 @@ const ExtractTasksFromChatOutputSchema = z.object({
   speakerActivity: z.array(z.object({ name: z.string(), wordCount: z.number() })).optional().describe("An array of speakers and their total word count in the transcript."),
 
   allTaskLevels: z.object({
-    light: z.array(TaskSchema).describe("A 'light' version of the tasks with only high-level macro tasks."),
+    light: z.array(TaskSchema).describe("A 'light' version of the tasks with only high-level macro tasks. If you only generate a few (1-3) tasks, make their descriptions more detailed to provide a useful summary."),
     medium: z.array(TaskSchema).describe("A 'medium' detail version with main tasks and one level of important sub-tasks."),
     detailed: z.array(TaskSchema).describe("A 'detailed' version with a deep, hierarchical breakdown and multiple levels of granular sub-tasks."),
   }).optional().describe("An object containing the generated tasks at all three levels of detail. This should be populated in the 'new task list' or 'meeting extraction' scenarios."),
