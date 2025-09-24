@@ -1,4 +1,3 @@
-
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
@@ -513,7 +512,7 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
                   </TabsContent>
 
                   <TabsContent value="tasks" className="space-y-2 pt-3">
-                    {(meeting.extractedTasks || []).map((t: any) => (<TaskRow key={t.id} task={{ ...t, owner: t.assigneeName || 'Unassigned', due: t.dueAt && isValid(new Date(t.dueAt)) ? format(new Date(t.dueAt), 'MMM d') : 'N/A', done: false }} />))}
+                    {(meeting.extractedTasks || []).map((t: any) => (<TaskRow key={t.id} task={{ ...t, owner: t.assignee?.name || t.assigneeName || 'Unassigned', due: t.dueAt && isValid(new Date(t.dueAt)) ? format(new Date(t.dueAt), 'MMM d') : 'N/A', done: false }} />))}
                     <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
                   </TabsContent>
 

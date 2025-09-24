@@ -1,4 +1,3 @@
-
 // src/components/dashboard/planning/HierarchicalTaskItem.tsx
 "use client";
 
@@ -17,6 +16,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 
 
 const getInitials = (name: string | null | undefined) => {
@@ -99,53 +99,60 @@ const HierarchicalTaskItem: React.FC<HierarchicalTaskItemProps> = ({
               )}
         </div>
         
-        {task.assignee?.name && (
-            <div className="flex items-center gap-2 ml-2">
-                <Avatar className="h-5 w-5">
-                    <AvatarImage src={`https://api.dicebear.com/8.x/initials/svg?seed=${task.assignee.name}`} alt={task.assignee.name} />
-                    <AvatarFallback className="text-xs">{getInitials(task.assignee.name)}</AvatarFallback>
-                </Avatar>
-            </div>
-        )}
-        
-        <Badge
-            variant={task.priority === 'high' ? 'destructive' : task.priority === 'medium' ? 'secondary' : 'outline'}
-            className="ml-2 capitalize text-xs px-1.5 py-0.5 shrink-0"
-        >
-            {task.priority}
-        </Badge>
+        <div className="flex items-center gap-2 ml-2">
+            {task.assignee?.name && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger>
+                        <Avatar className="h-6 w-6">
+                            <AvatarImage src={task.assignee.photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${task.assignee.name}`} alt={task.assignee.name} />
+                            <AvatarFallback className="text-xs">{getInitials(task.assignee.name)}</AvatarFallback>
+                        </Avatar>
+                    </TooltipTrigger>
+                    <TooltipContent><p>Assigned to {task.assignee.name}</p></TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+            )}
+            
+            <Badge
+                variant={task.priority === 'high' ? 'destructive' : task.priority === 'medium' ? 'secondary' : 'outline'}
+                className="ml-2 capitalize text-xs px-1.5 py-0.5 shrink-0"
+            >
+                {task.priority}
+            </Badge>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-7 w-7 ml-1 opacity-50 group-hover:opacity-100" disabled={isProcessingSubtasksGlobal && !isCurrentlyBeingProcessed}>
-              {isCurrentlyBeingProcessed ? <Loader2 size={16} className="animate-spin" /> : <MoreVertical size={16} />}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => onViewDetails(task)} disabled={isProcessingSubtasksGlobal}>
-              <Edit3 className="mr-2 h-4 w-4" />
-              View/Edit Details
-            </DropdownMenuItem>
-             <DropdownMenuItem onClick={() => onAssignPerson(task)} disabled={isProcessingSubtasksGlobal}>
-              <UserPlus className="mr-2 h-4 w-4" />
-              Assign to Person
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => onBreakDown(task)} disabled={isProcessingSubtasksGlobal || isCurrentlyBeingProcessed}>
-              <Brain className="mr-2 h-4 w-4" />
-              Break down with AI
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onSimplifyTask(task)} disabled={isProcessingSubtasksGlobal || isCurrentlyBeingProcessed}>
-              <SimplifyIcon className="mr-2 h-4 w-4" />
-              Simplify with AI
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => onDeleteTask(task)} disabled={isProcessingSubtasksGlobal} className="text-destructive focus:text-destructive">
-              <Trash2 className="mr-2 h-4 w-4" />
-              Delete Task
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-7 w-7 ml-1 opacity-50 group-hover:opacity-100" disabled={isProcessingSubtasksGlobal && !isCurrentlyBeingProcessed}>
+                  {isCurrentlyBeingProcessed ? <Loader2 size={16} className="animate-spin" /> : <MoreVertical size={16} />}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => onViewDetails(task)} disabled={isProcessingSubtasksGlobal}>
+                  <Edit3 className="mr-2 h-4 w-4" />
+                  View/Edit Details
+                </DropdownMenuItem>
+                 <DropdownMenuItem onClick={() => onAssignPerson(task)} disabled={isProcessingSubtasksGlobal}>
+                  <UserPlus className="mr-2 h-4 w-4" />
+                  Assign to Person
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => onBreakDown(task)} disabled={isProcessingSubtasksGlobal || isCurrentlyBeingProcessed}>
+                  <Brain className="mr-2 h-4 w-4" />
+                  Break down with AI
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onSimplifyTask(task)} disabled={isProcessingSubtasksGlobal || isCurrentlyBeingProcessed}>
+                  <SimplifyIcon className="mr-2 h-4 w-4" />
+                  Simplify with AI
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => onDeleteTask(task)} disabled={isProcessingSubtasksGlobal} className="text-destructive focus:text-destructive">
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Delete Task
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
 
       </div>
       
