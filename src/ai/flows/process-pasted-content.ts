@@ -11,48 +11,26 @@ import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import type { Meeting } from '@/types/meeting';
-import { extractTasksFromChat } from './extract-tasks';
+import { extractTasksFromChat, type ExtractTasksFromChatInput, type ExtractTasksFromChatOutput } from './extract-tasks';
+import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
+
 
 const ProcessPastedContentInputSchema = z.object({
   pastedText: z.string().describe('The text content pasted by the user.'),
 });
 export type ProcessPastedContentInput = z.infer<typeof ProcessPastedContentInputSchema>;
 
-// This remains for non-meeting styles
-const BaseTaskSchema = z.object({
-  title: z.string().describe('The meaningful and descriptive title of the task.'),
-  description: z.string().optional().describe('A more detailed description of the task.'),
-  priority: z.enum(['high', 'medium', 'low']).default('medium').describe('The priority of the task.'),
-  dueAt: z.string().optional().describe('The due date and time for the task in ISO 8601 format, if mentioned.'),
-  assigneeName: z.string().optional().describe("The name of the person this task is assigned to. This MUST match a name from the 'people' array if the task is assigned.")
-});
-
-type LocalTaskType = z.infer<typeof BaseTaskSchema> & {
-  subtasks?: LocalTaskType[];
-};
-
-const LocalTaskSchema: z.ZodType<LocalTaskType> = BaseTaskSchema.extend({
-  subtasks: z.array(z.lazy(() => LocalTaskSchema)).optional().describe('A list of sub-tasks.'),
-});
-
-const PersonSchema = z.object({
-    name: z.string().describe("The full name of the person identified in the transcript."),
-    email: z.string().optional().describe("The person's email address, if mentioned."),
-    title: z.string().optional().describe("The person's job title or role, if mentioned."),
-});
-export type PersonSchema = z.infer<typeof PersonSchema>;
-
 // The output schema now can return either a meeting object OR general tasks
 const ProcessPastedContentOutputSchema = z.object({
   isMeeting: z.boolean().describe('Indicates if the content was processed as a meeting transcript.'),
-  tasks: z.array(LocalTaskSchema).optional().describe('The tasks extracted from general text.'),
-  people: z.array(PersonSchema).optional().describe("An array of unique people identified from the content."),
+  tasks: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()).optional().describe('The tasks extracted from general text.'),
+  people: z.array(z.custom<ExtractTasksFromChatOutput['people'][0]>()).optional().describe("An array of unique people identified from the content."),
   titleSuggestion: z.string().describe('A suggested title for the new session/plan based on the content.'),
   meeting: z.object({
       originalTranscript: z.string(),
       summary: z.string().describe("A concise summary of the meeting's key points, decisions, and outcomes."),
-      attendees: z.array(PersonSchema),
-      extractedTasks: z.array(LocalTaskSchema),
+      attendees: z.array(z.custom<ExtractTasksFromChatOutput['people'][0]>()),
+      extractedTasks: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()),
       title: z.string(),
   }).optional().describe('A structured meeting object, returned ONLY if the content is identified as a meeting transcript.'),
 });
@@ -63,34 +41,15 @@ export type ProcessPastedContentOutput = z.infer<typeof ProcessPastedContentOutp
 // The exported function will now return a more complex object
 export async function processPastedContent(input: ProcessPastedContentInput): Promise<{
     tasks: ExtractedTaskSchema[],
-    people: PersonSchema[],
+    people: ExtractTasksFromChatOutput['people'],
     titleSuggestion: string,
     isMeeting: boolean,
     meeting?: Omit<Meeting, 'id' | 'userId' | 'createdAt' | 'lastActivityAt' | 'chatSessionId' | 'planningSessionId'>
 }> {
   const result = await processPastedContentFlow(input);
-
-  // Helper to convert from the AI's output structure to the app's unified ExtractedTaskSchema
-  const convertToExtractedTaskSchema = (tasks: LocalTaskType[]): ExtractedTaskSchema[] => {
-    return tasks.map(task => ({
-        id: `temp-id-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
-        title: task.title,
-        description: task.description ?? null,
-        priority: task.priority,
-        dueAt: task.dueAt ?? null,
-        subtasks: task.subtasks ? convertToExtractedTaskSchema(task.subtasks) : null,
-        addedToProjectId: null,
-        addedToProjectName: null,
-        firestoreTaskId: null,
-        researchBrief: null,
-        aiAssistanceText: null,
-        assigneeName: (task as any).assigneeName || null,
-        assignee: null,
-    }));
-  };
   
   if (result.isMeeting && result.meeting) {
-    const meetingTasks = convertToExtractedTaskSchema(result.meeting.extractedTasks);
+    const meetingTasks = result.meeting.extractedTasks.map(t => sanitizeTaskForFirestore(t as ExtractedTaskSchema));
     return {
         tasks: meetingTasks,
         people: result.meeting.attendees,
@@ -104,7 +63,7 @@ export async function processPastedContent(input: ProcessPastedContentInput): Pr
   }
 
   // Fallback for non-meeting styles
-  const generalTasks = convertToExtractedTaskSchema(result.tasks || []);
+  const generalTasks = (result.tasks || []).map(t => sanitizeTaskForFirestore(t as ExtractedTaskSchema));
   return {
     tasks: generalTasks,
     people: result.people || [],
@@ -144,11 +103,10 @@ const processPastedContentFlow = ai.defineFlow(
         const isMeeting = classification?.contentType === 'meeting_transcript';
 
         // ALWAYS use the powerful extractTasksFromChat flow.
-        // We now ask it for a real summary if it's a meeting.
         const taskResult = await extractTasksFromChat({
             message: input.pastedText,
             isFirstMessage: true, // Assume pasted content starts a new "session"
-            isMeetingTranscript: isMeeting, // Tell the next flow it's a meeting
+            sourceMeetingTranscript: isMeeting ? input.pastedText : undefined, // Provide transcript if it is a meeting
         });
         
         if (!taskResult) {

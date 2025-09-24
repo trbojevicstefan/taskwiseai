@@ -78,7 +78,6 @@ import { Logo } from '@/components/ui/logo';
 import { sanitizeTaskForFirestore, addPerson, onPeopleSnapshot, type Person } from '@/lib/firebase/firestore';
 import { shareTasksNative, formatTasksToText } from '@/lib/exportUtils';
 import AssignPersonDialog from '../planning/AssignPersonDialog';
-import SetDueDateDialog from '../planning/SetDueDateDialog';
 import DashboardHeader from '../DashboardHeader';
 import { DragSelectSlider } from './DragSelectSlider';
 import { RadialMenu } from './RadialMenu';
@@ -576,6 +575,7 @@ export default function ChatPageContent() {
               uid: person.id,
               name: person.name,
               email: person.email,
+              photoURL: person.avatarUrl || null,
             };
           }
         }
@@ -676,16 +676,14 @@ export default function ChatPageContent() {
 
         if (tasks) { 
           const assignUniqueIds = (tasks: any[]): ExtractedTaskSchema[] =>
-            tasks.map((task) => ({
-                    ...task,
+            tasks.map((task) => sanitizeTaskForFirestore({ 
+                    ...task, 
                     id: uuidv4(),
-                    subtasks: task.subtasks ? assignUniqueIds(task.subtasks) : null,
+                    subtasks: task.subtasks ? assignUniqueIds(task.subtasks) : null 
                 }));
           
-          // If we modified a selection, the AI returns the full list.
-          // Otherwise, it returns just the new tasks.
-          if (selectedAITasks.length > 0 || (isRegeneration && currentTasks.length > 0) || (sourceMeetingId && tasks.length > 0)) {
-              extractedDisplayTasks = tasks.map(t => sanitizeTaskForFirestore(t) as ExtractedTaskSchema);
+          if (selectedAITasks.length > 0 || (currentTasks.length > 0 && tasks.some(t => currentTasks.find(ct => ct.title === t.title)))) {
+              extractedDisplayTasks = tasks.map(t => sanitizeTaskForFirestore(t as ExtractedTaskSchema));
           } else {
               extractedDisplayTasks = assignUniqueIds(tasks);
           }
@@ -998,42 +996,46 @@ export default function ChatPageContent() {
     setRadialMenuState({ open: false, x: 0, y: 0 });
   };
 
-  const handleConfirmAssignPerson = async (person: Person) => {
-    if (!user) return;
-    const assigneeInfo = { 
-        uid: person.id, 
-        name: person.name, 
-        email: person.email || null, // Ensure null instead of undefined
-        photoURL: person.avatarUrl || null, // Ensure null instead of undefined
-    };
+  const handleConfirmAssignPerson = (person: Person) => {
+      const assigneeInfo = {
+        uid: person.id,
+        name: person.name,
+        email: person.email || null,
+        photoURL: person.avatarUrl || null,
+      };
 
-    let tasksMarked = 0;
-    const markTasksAsAdded = (nodes: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
-        return nodes.map(node => {
-            if (selectedTaskIds.has(node.id)) {
-                tasksMarked++;
-                return {
-                    ...node,
-                    assignee: assigneeInfo,
-                    subtasks: node.subtasks ? markTasksAsAdded(node.subtasks) : null,
-                };
-            }
-            if (node.subtasks) {
-                return { ...node, subtasks: markTasksAsAdded(node.subtasks) };
-            }
-            return node;
-        });
-    };
-    
-    const newExtractedTasks = markTasksAsAdded(suggestedTasks);
+      const idsToUpdate = new Set<string>();
+      selectedTaskIds.forEach(id => {
+        const task = findTaskById(suggestedTasks, id);
+        if (task) {
+          getTaskAndAllDescendantIds(task).forEach(descId => idsToUpdate.add(descId));
+        }
+      });
+      
+      const updateAssigneeRecursively = (nodes: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+          return nodes.map(node => {
+              if (idsToUpdate.has(node.id)) {
+                  return {
+                      ...node,
+                      assignee: assigneeInfo,
+                      subtasks: node.subtasks ? updateAssigneeRecursively(node.subtasks) : null,
+                  };
+              }
+              if (node.subtasks) {
+                  return { ...node, subtasks: updateAssigneeRecursively(node.subtasks) };
+              }
+              return node;
+          });
+      };
+      
+      const newExtractedTasks = updateAssigneeRecursively(suggestedTasks);
 
-    setSuggestedTasks(newExtractedTasks);
-    if (activeSessionId) {
+      setSuggestedTasks(newExtractedTasks);
       updateActiveSessionSuggestions(newExtractedTasks);
-    }
-    
-    toast({ title: "Tasks Assigned", description: `${tasksMarked} tasks assigned to ${person.name}.` });
-    setIsAssignPersonDialogOpen(false);
+      
+      toast({ title: "Tasks Assigned", description: `${selectedTaskIds.size} task branch(es) assigned to ${person.name}.` });
+      setIsAssignPersonDialogOpen(false);
+      setSelectedTaskIds(new Set()); // Clear selection after assigning
   };
 
   const handleCreatePerson = async (name: string): Promise<string | undefined> => {
@@ -1158,8 +1160,6 @@ export default function ChatPageContent() {
   
   const handleEditSelected = () => {
     if (selectedTaskIds.size === 0) return;
-    // This is where the improved behavior happens. We no longer modify the input.
-    // The selected tasks will be passed in the background to the AI.
     setInputValue("Summarize the selected tasks and combine them into one."); // Example prompt
     toast({title: "Ready to Edit", description: "Type your instructions for the selected tasks and press send."});
   };
