@@ -20,7 +20,7 @@ export interface Meeting extends BaseSession {
   tags?: string[]; // For categorizing meetings
   // New detailed fields from your design
   agenda?: string[];
-  keyMoments?: { t: string; label: string; score: number }[];
+  keyMoments?: { timestamp: string; description: string }[];
   files?: { id: string; name: string; kind: string; size: string }[];
   recordingUrl?: string;
   duration?: number;

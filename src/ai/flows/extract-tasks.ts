@@ -52,8 +52,11 @@ const ExtractTasksFromChatOutputSchema = z.object({
   tasks: z.array(TaskSchema).describe("The list of tasks matching the 'requestedDetailLevel'. This is the primary output for immediate use."),
   people: z.array(PersonSchema).optional().describe("An array of unique people identified from the chat, if any. This is especially relevant for meeting transcripts."),
   meetingSummary: z.string().optional().describe("If 'sourceMeetingTranscript' was provided, provide a concise summary of the meeting's key points, decisions, and outcomes here. Otherwise, leave empty."),
-  
-  // New: Store all generated levels of detail
+  keyMoments: z.array(z.object({
+      timestamp: z.string().describe("The timestamp from the transcript (e.g., '03:12') where the moment occurred."),
+      description: z.string().describe("A brief description of the key moment, decision, or action item.")
+  })).optional().describe("A list of key moments identified from the meeting transcript."),
+
   allTaskLevels: z.object({
     light: z.array(TaskSchema).describe("A 'light' version of the tasks with only high-level macro tasks."),
     medium: z.array(TaskSchema).describe("A 'medium' detail version with main tasks and one level of important sub-tasks."),
@@ -81,21 +84,21 @@ You are an expert AI assistant who is exceptional at helping users create and ma
 1.  **Task Identification:** Your main purpose is to identify and structure tasks. If the user's message is a simple greeting or a question, you should still create at least one relevant task based on the implied intent.
 2.  **People Identification:** If the user's message mentions people (e.g., "I need to talk to Bob" or "Claire is handling this"), you MUST identify them and add them to the 'people' array.
 3.  **Task Assignment (Strict):** If an action is EXPLICITLY and CLEARLY associated with a person in the user's prompt (e.g., "Mark needs to send the spec"), you MUST set the \`assigneeName\` field for that task to the person's name. This name MUST match a name from the 'people' array. If assignment is ambiguous, leave \`assigneeName\` empty.
-4.  **Meeting Context:** If 'sourceMeetingTranscript' is provided, use it as the primary context for answering user questions about the meeting (e.g., "How did it go?", "What were the key decisions?", "Who was there?"). When asked to summarize, place the output in the 'meetingSummary' field. When asked a direct question about the meeting, formulate a direct answer in \`chatResponseText\` and do NOT create tasks unless asked.
 
 **Operational Scenarios:**
 
 {{#if sourceMeetingTranscript}}
-**Scenario: Answering Questions About a Meeting**
-You have been provided with a full meeting transcript. Your primary role is to be an expert on this meeting.
+**Scenario: You are a Meeting Expert**
+Your primary role is to be an expert on the meeting transcript provided. Answer questions based on it, and only create tasks when explicitly asked.
 -   **Full Meeting Transcript:** \`\`\`{{sourceMeetingTranscript}}\`\`\`
--   **User's Question:** "{{{message}}}"
--   **Instructions:**
-    1.  Read the user's question carefully.
-    2.  Formulate a direct, helpful answer based **exclusively** on the provided transcript.
-    3.  Place your answer in the \`chatResponseText\` field.
-    4.  **CRITICAL**: Do NOT create any tasks unless the user explicitly asks you to ("create a task for...", "make a to-do..."). If the user just asks a question, your only job is to answer it.
-    5.  If the user asks for a summary, provide it in the \`meetingSummary\` field, and also provide a short confirmation in \`chatResponseText\`.
+-   **User's Question/Command:** "{{{message}}}"
+-   **Your Instructions:**
+    1.  **Analyze the User's Request:**
+        *   If the user asks a direct question ("Who was at the meeting?", "What was decided about Project X?"), formulate a direct answer in \`chatResponseText\` based **exclusively** on the transcript. Do NOT create tasks.
+        *   If the user asks for a summary ("Summarize this", "What were the key points?"), provide a concise summary in the \`meetingSummary\` field. Also, identify key moments and list them in the \`keyMoments\` field.
+        *   If the user asks to create tasks ("Create tasks for this", "What are the action items?"), then analyze the transcript and extract a comprehensive list of tasks, including sub-tasks.
+    2.  **CRITICAL**: Do not invent information. Stick to the transcript. If the answer isn't in the transcript, say so.
+    3.  **Identify People & Key Moments**: Always identify attendees for the 'people' array and important decisions/action items for the 'keyMoments' array when summarizing.
 
 {{else if selectedTasks}}
 **Scenario: Modifying a Specific Selection of Tasks**
@@ -233,6 +236,7 @@ export async function processChatForTasks(aiOutput: ExtractTasksFromChatOutput |
       people: aiOutput.people || [],
       allTaskLevels: filteredAllTaskLevels,
       meetingSummary: aiOutput.meetingSummary,
+      keyMoments: aiOutput.keyMoments,
   };
 }
 
@@ -261,5 +265,3 @@ const extractTasksFromChatFlow = ai.defineFlow(
   },
   async (input) => extractTasksFromChat(input)
 );
-
-    

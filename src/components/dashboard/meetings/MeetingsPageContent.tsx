@@ -112,8 +112,6 @@ const meetingDetails: Record<string, {
   agenda: string[];
   tasks: { id: string; title: string; owner: string; due: string; done: boolean; tag?: string }[];
   people: { name: string; role: string; email?: string; speakingPct?: number; sentiment?: number; avatar?: string }[];
-  keyMoments: { t: string; label: string; score: number }[];
-  transcript: { speaker: string; ts: string; text: string }[];
   files: { id: string; name: string; kind: string; size: string }[];
   recordingUrl?: string;
   duration?: number;
@@ -129,15 +127,6 @@ const meetingDetails: Record<string, {
     people: [
       { name: "Igor", role: "Host", speakingPct: 34, sentiment: 0.81, avatar: "/avatars/1.png" },
       { name: "Predrag", role: "PMM", speakingPct: 14, sentiment: 0.77, avatar: "/avatars/16.png" },
-    ],
-    keyMoments: [
-      { t: "03:12", label: "Objection: pricing", score: 0.84 },
-      { t: "16:40", label: "Next steps committed", score: 0.91 },
-      { t: "28:05", label: "Risk: competitor mention", score: 0.63 },
-    ],
-    transcript: [
-      { speaker: "Igor", ts: "00:32", text: "Quick pipeline snapshot: top of funnel is improving..." },
-      { speaker: "Tina", ts: "18:03", text: "For collateral, we can ship a one-pager by Friday." },
     ],
     files: [
       { id: "f1", name: "sales-call-script-v4.docx", kind: "Doc", size: "112 KB" },
@@ -155,14 +144,6 @@ const meetingDetails: Record<string, {
       { name: "Predrag", role: "Owner", speakingPct: 48, sentiment: 0.72, avatar: "/avatars/5.png" },
       { name: "Stefan", role: "Ops", speakingPct: 31, sentiment: 0.75, avatar: "/avatars/1.png" },
     ],
-    keyMoments: [
-      { t: "09:17", label: "Bottleneck identified", score: 0.78 },
-      { t: "22:44", label: "Automation candidate", score: 0.83 },
-    ],
-    transcript: [
-      { speaker: "Predrag", ts: "01:01", text: "Hand-offs between SDR and AE are the slow point." },
-      { speaker: "Stefan", ts: "21:30", text: "Let's auto-route based on intent tags." },
-    ],
     files: [{ id: "f3", name: "workflow-swimlane-v2.png", kind: "Image", size: "780 KB" }],
     recordingUrl: "https://example.com/recording/m2",
   },
@@ -170,8 +151,6 @@ const meetingDetails: Record<string, {
     agenda: ["ETL failures", "Latency targets"],
     tasks: [{ id: "t6", title: "Add retries to transform job", owner: "Duane", due: "Today", done: false }],
     people: [{ name: "Duane", role: "Data Lead", speakingPct: 62, sentiment: 0.66, avatar: "/avatars/20.png" }],
-    keyMoments: [{ t: "11:07", label: "SLA breach discussed", score: 0.7 }],
-    transcript: [{ speaker: "Duane", ts: "00:12", text: "Latency spikes correlate with source outages." }],
     files: [{ id: "f4", name: "etl-dashboard.pdf", kind: "PDF", size: "1.2 MB" }],
   },
   m4: {
@@ -181,8 +160,6 @@ const meetingDetails: Record<string, {
       { id: "t8", title: "Define rejection rules", owner: "Igor", due: "Thu", done: false },
     ],
     people: [{ name: "Stefan", role: "Owner", speakingPct: 44, sentiment: 0.81, avatar: "/avatars/1.png" }],
-    keyMoments: [{ t: "14:03", label: "Demo feedback positive", score: 0.88 }],
-    transcript: [{ speaker: "Stefan", ts: "05:19", text: "Agent is ready for a closed beta with 3 accounts." }],
     files: [{ id: "f5", name: "agent-architecture.drawio", kind: "Diagram", size: "68 KB" }],
   },
 };
@@ -306,8 +283,8 @@ function MeetingCard({ m, onOpen, onChat }: { m: any; onOpen: (id: string) => vo
                     <CardTitle className="text-base font-semibold tracking-[-0.01em] line-clamp-2 text-foreground">{m.title}</CardTitle>
                 </div>
                 <div className="text-right shrink-0">
-                    <p className="font-semibold text-foreground text-lg">{m.lastActivityAt ? format(m.lastActivityAt.toDate(), 'MMM d') : ''}</p>
-                    <p className="text-[11px] text-muted-foreground">{m.lastActivityAt ? formatDistanceToNow(m.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}</p>
+                    <p className="font-semibold text-foreground text-lg">{m.lastActivityAt && m.lastActivityAt.toDate ? format(m.lastActivityAt.toDate(), 'MMM d') : ''}</p>
+                    <p className="text-[11px] text-muted-foreground">{m.lastActivityAt && m.lastActivityAt.toDate ? formatDistanceToNow(m.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}</p>
                 </div>
             </div>
         </CardHeader>
@@ -420,11 +397,10 @@ function PersonRow({ p }: { p: { name: string; role?: string; email?: string; sp
     );
 }
   
-function MomentRow({ m }: { m: { t: string; label: string; score: number } }) {
+function MomentRow({ m }: { m: { timestamp: string; description: string } }) {
     return (
       <div className="flex items-center justify-between rounded-xl border bg-muted/30 px-3 py-2">
-        <div className="flex items-center gap-2 text-sm"><Clock className="h-4 w-4" /><span className="tabular-nums">{m.t}</span>—{m.label}</div>
-        <Badge variant="outline" className="rounded-full">{Math.round(m.score * 100)}%</Badge>
+        <div className="flex items-center gap-2 text-sm"><Clock className="h-4 w-4" /><span className="tabular-nums">{m.timestamp}</span>—{m.description}</div>
       </div>
     );
 }
@@ -575,7 +551,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
       <>
         <Sheet open={!!id} onOpenChange={(open) => { if (!open) onClose(); }}>
             <SheetContent side="right" className="w-full sm:max-w-2xl p-0">
-            {meeting && details && f && (
+            {meeting && f && (
             <>
             <div className="h-full grid grid-rows-[auto,1fr]">
                 <div className="relative px-6 pt-6 pb-4 border-b">
@@ -588,7 +564,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                         <FlavorBadge flavor={meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'} />
                         <span>{meeting.lastActivityAt && meeting.lastActivityAt.toDate ? formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}</span>
                         <span>•</span>
-                        <span>{details.duration || Math.floor(Math.random() * 30 + 20)} min</span>
+                        <span>{details?.duration || Math.floor(Math.random() * 30 + 20)} min</span>
                         <span>•</span>
                         <span className="flex items-center gap-1"><Users className="h-3 w-3"/>{meeting.attendees?.length || 0}</span>
                     </div>
@@ -618,7 +594,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                 <div className="px-6 py-4 space-y-6">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={meeting.extractedTasks?.length || 0} />
-                    <Stat icon={<CheckCircle2 className="h-4 w-4" />} label="sentiment" value={`${Math.round((details.sentiment || 0.7) * 100)}%`} />
+                    <Stat icon={<CheckCircle2 className="h-4 w-4" />} label="sentiment" value={`${Math.round((details?.sentiment || 0.7) * 100)}%`} />
                     <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={meeting.attendees?.length || 0} />
                     </div>
 
@@ -654,7 +630,14 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
 
                     <TabsContent value="summary" className="space-y-4 pt-3">
                         <Card className="rounded-xl"><CardHeader className="pb-2"><CardTitle className="text-sm">Summary</CardTitle></CardHeader><CardContent className="p-4 pt-0 text-sm">{meeting.summary}</CardContent></Card>
-                        <Card className="rounded-xl"><CardHeader className="pb-2"><CardTitle className="text-sm">Key Moments</CardTitle></CardHeader><CardContent className="space-y-2 p-4 pt-0">{details.keyMoments.map((k, i) => (<MomentRow key={i} m={k} />))}</CardContent></Card>
+                        {meeting.keyMoments && meeting.keyMoments.length > 0 && (
+                            <Card className="rounded-xl">
+                                <CardHeader className="pb-2"><CardTitle className="text-sm">Key Moments</CardTitle></CardHeader>
+                                <CardContent className="space-y-2 p-4 pt-0">
+                                    {meeting.keyMoments.map((k, i) => (<MomentRow key={i} m={k} />))}
+                                </CardContent>
+                            </Card>
+                        )}
                     </TabsContent>
 
                     <TabsContent value="tasks" className="space-y-2 pt-3">
@@ -669,7 +652,9 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                             <div className="space-y-2 rounded-xl border bg-card p-3 text-sm leading-relaxed">{meeting.originalTranscript}</div>
                             </div>
                         </TabsContent>
-                    <TabsContent value="files" className="pt-3"><FilesSection files={details.files} /></TabsContent>
+                    {details?.files && details.files.length > 0 && (
+                        <TabsContent value="files" className="pt-3"><FilesSection files={details.files} /></TabsContent>
+                    )}
                     </Tabs>
                 </div>
                 </ScrollArea>
