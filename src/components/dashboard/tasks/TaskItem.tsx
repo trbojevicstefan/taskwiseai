@@ -1,3 +1,4 @@
+
 // src/components/dashboard/tasks/TaskItem.tsx
 "use client";
 
@@ -16,7 +17,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Tooltip, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 
 const getInitials = (name: string | null | undefined) => {
     if (!name) return '?';
