@@ -1,7 +1,7 @@
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useCallback } from "react";
 import { motion } from "framer-motion";
 import {
   Card,
@@ -61,8 +61,19 @@ import {
   Webhook,
   ClipboardPaste,
   Video,
+  UserPlus,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import {
   AreaChart,
   Area,
@@ -76,6 +87,12 @@ import { formatDistanceToNow, format, isValid } from 'date-fns';
 import { useRouter } from 'next/navigation';
 import { useToast } from "@/hooks/use-toast";
 import Link from 'next/link';
+import type { Meeting } from "@/types/meeting";
+import type { ExtractedTaskSchema } from '@/types/chat';
+import AssignPersonDialog from '../planning/AssignPersonDialog';
+import { useAuth } from '@/contexts/AuthContext';
+import { onPeopleSnapshot, type Person, addPerson } from '@/lib/firebase/firestore';
+
 
 // ---------- Demo Data (now includes deep details) ----------
 const meetingDetails: Record<string, {
@@ -98,8 +115,7 @@ const meetingDetails: Record<string, {
     ],
     people: [
       { name: "Igor", role: "Host", speakingPct: 34, sentiment: 0.81, avatar: "/avatars/1.png" },
-      { name: "Predrag", role: "AE", speakingPct: 22, sentiment: 0.74, avatar: "/avatars/4.png" },
-      { name: "Tina", role: "PMM", speakingPct: 14, sentiment: 0.77, avatar: "/avatars/16.png" },
+      { name: "Predrag", role: "PMM", speakingPct: 14, sentiment: 0.77, avatar: "/avatars/16.png" },
     ],
     keyMoments: [
       { t: "03:12", label: "Objection: pricing", score: 0.84 },
@@ -108,7 +124,6 @@ const meetingDetails: Record<string, {
     ],
     transcript: [
       { speaker: "Igor", ts: "00:32", text: "Quick pipeline snapshot: top of funnel is improving..." },
-      { speaker: "Predrag", ts: "05:11", text: "We tested a shorter opener; connect rate is up 12%." },
       { speaker: "Tina", ts: "18:03", text: "For collateral, we can ship a one-pager by Friday." },
     ],
     files: [
@@ -339,18 +354,26 @@ function SummaryHeader({ meetings }: { meetings: any[] }) {
   );
 }
 
-function TaskRow({ task }: { task: { id: string; title: string; owner: string; due: string; done: boolean; tag?: string } }) {
+function TaskRow({ task, onAssign }: { task: ExtractedTaskSchema; onAssign: () => void; }) {
+    const assigneeName = task.assignee?.name || task.assigneeName || 'Unassigned';
     return (
       <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2">
         <div className="flex items-center gap-3">
-          <Checkbox checked={task.done} readOnly />
+          <Checkbox checked={false} readOnly />
           <div>
-            <p className={`text-sm ${task.done ? "line-through text-muted-foreground" : ""}`}>{task.title}</p>
-            <p className="text-xs text-muted-foreground">Owner <span className="text-foreground font-medium">{task.owner}</span> · Due {task.due}</p>
+            <p className="text-sm">{task.title}</p>
+            <div className="text-xs text-muted-foreground flex items-center gap-1">
+                <span className="font-medium">Owner</span>
+                <Button variant="link" size="xs" className="p-0 h-auto text-xs" onClick={onAssign}>
+                    {assigneeName}
+                </Button>
+                <span>·</span>
+                <span>Due {task.dueAt && isValid(new Date(task.dueAt)) ? format(new Date(task.dueAt as string), 'MMM d') : 'N/A'}</span>
+            </div>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {task.tag && <Badge variant="secondary" className="rounded-full text-[11px]">{task.tag}</Badge>}
+          {task.priority && <Badge variant={task.priority === 'high' ? 'destructive' : 'secondary'} className="rounded-full text-[11px] capitalize">{task.priority}</Badge>}
           <Button variant="ghost" size="icon" className="h-8 w-8"><MoreHorizontal className="h-4 w-4" /></Button>
         </div>
       </div>
@@ -439,12 +462,70 @@ function FilesSection({ files }: { files: { id: string; name: string; kind: stri
     );
 }
 
-function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () => void }) {
-    const { meetings, isLoadingMeetingHistory } = useMeetingHistory();
+function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | null; onClose: () => void; onNavigateToChat: (meeting: Meeting) => void; }) {
+    const { user } = useAuth();
+    const { meetings, isLoadingMeetingHistory, updateMeeting } = useMeetingHistory();
+    const [people, setPeople] = useState<Person[]>([]);
+    const [isLoadingPeople, setIsLoadingPeople] = useState(true);
+    const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
+    const [taskToAssign, setTaskToAssign] = useState<ExtractedTaskSchema | null>(null);
+    const [filterByPerson, setFilterByPerson] = useState<string>('all');
+
     const meeting = useMemo(() => meetings.find((m) => m.id === id) || null, [id, meetings]);
+    const { toast } = useToast();
+
+    useEffect(() => {
+        if (user?.uid) {
+            setIsLoadingPeople(true);
+            const unsubscribe = onPeopleSnapshot(user.uid, (loadedPeople) => {
+                setPeople(loadedPeople);
+                setIsLoadingPeople(false);
+            });
+            return () => unsubscribe();
+        }
+    }, [user]);
+
+    const handleOpenAssignDialog = (task: ExtractedTaskSchema) => {
+        setTaskToAssign(task);
+        setIsAssignDialogOpen(true);
+    };
+
+    const handleAssignPerson = async (person: Person) => {
+        if (!meeting || !taskToAssign || !user) return;
+
+        const updatedTasks = (meeting.extractedTasks || []).map(t =>
+            t.id === taskToAssign.id ? { ...t, assignee: person, assigneeName: person.name } : t
+        );
+        
+        await updateMeeting(meeting.id, { extractedTasks: updatedTasks });
+
+        toast({ title: "Task Assigned", description: `"${taskToAssign.title}" assigned to ${person.name}.` });
+        setIsAssignDialogOpen(false);
+        setTaskToAssign(null);
+    };
+
+    const handleCreatePerson = async (name: string): Promise<string | undefined> => {
+        if (!user || !meeting) return undefined;
+        try {
+            const newPersonId = await addPerson(user.uid, { name }, meeting.id);
+            toast({ title: "Person Added", description: `${name} has been added.` });
+            return newPersonId;
+        } catch(e) {
+            toast({ title: "Error", description: "Could not create person.", variant: "destructive" });
+        }
+        return undefined;
+    };
     
     const details = id ? meetingDetails[id as keyof typeof meetingDetails] || meetingDetails.m1 : null;
     const f = meeting ? flavorMap[meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'] : null;
+
+    const filteredTasks = useMemo(() => {
+        if (!meeting) return [];
+        if (filterByPerson === 'all') return meeting.extractedTasks;
+        if (filterByPerson === 'unassigned') return meeting.extractedTasks.filter(t => !t.assignee && !t.assigneeName);
+        return meeting.extractedTasks.filter(t => t.assignee?.uid === filterByPerson || t.assigneeName === people.find(p => p.id === filterByPerson)?.name);
+    }, [meeting, filterByPerson, people]);
+
 
     if (isLoadingMeetingHistory && id) {
       return (
@@ -462,6 +543,7 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
       <Sheet open={!!id} onOpenChange={(open) => { if (!open) onClose(); }}>
         <SheetContent side="right" className="w-full sm:max-w-2xl p-0">
         {meeting && details && f && (
+          <>
           <div className="h-full grid grid-rows-[auto,1fr]">
             <div className="relative px-6 pt-6 pb-4 border-b">
               <div className={`absolute inset-x-0 -top-24 h-32 bg-gradient-to-r ${f.gradient} opacity-25 blur-2xl`} />
@@ -484,7 +566,8 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
               </div>
               <div className="mt-3 flex items-center gap-2">
                 <Button size="sm" className="h-8 gap-1"><PlayCircle className="h-4 w-4"/>Play Recording</Button>
-                <Button size="sm" variant="outline" className="h-8 gap-1"><Sparkles className="h-4 w-4"/>Create Plan</Button>
+                <Button size="sm" variant="outline" className="h-8 gap-1"><Brain className="h-4 w-4"/>Create Plan</Button>
+                <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => onNavigateToChat(meeting)}><MessageSquareText className="h-4 w-4"/>Start Chat</Button>
               </div>
             </div>
             <ScrollArea className="h-full">
@@ -495,7 +578,7 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
                   <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={meeting.attendees?.length || 0} />
                 </div>
 
-                <Tabs defaultValue="summary" className="w-full">
+                <Tabs defaultValue="tasks" className="w-full">
                   <div className="flex items-center justify-between">
                     <TabsList>
                       <TabsTrigger value="summary">Summary</TabsTrigger>
@@ -504,6 +587,25 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
                       <TabsTrigger value="transcript">Transcript</TabsTrigger>
                       <TabsTrigger value="files">Files</TabsTrigger>
                     </TabsList>
+                     <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="h-8 gap-1.5 ml-auto">
+                            <Filter className="h-4 w-4" />
+                            Filter Tasks
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Filter by Assignee</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuRadioGroup value={filterByPerson} onValueChange={setFilterByPerson}>
+                            <DropdownMenuRadioItem value="all">All</DropdownMenuRadioItem>
+                            <DropdownMenuRadioItem value="unassigned">Unassigned</DropdownMenuRadioItem>
+                            {people.map(p => (
+                                <DropdownMenuRadioItem key={p.id} value={p.id}>{p.name}</DropdownMenuRadioItem>
+                            ))}
+                        </DropdownMenuRadioGroup>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
 
                   <TabsContent value="summary" className="space-y-4 pt-3">
@@ -512,7 +614,7 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
                   </TabsContent>
 
                   <TabsContent value="tasks" className="space-y-2 pt-3">
-                    {(meeting.extractedTasks || []).map((t: any) => (<TaskRow key={t.id} task={{ ...t, owner: t.assignee?.name || t.assigneeName || 'Unassigned', due: t.dueAt && isValid(new Date(t.dueAt)) ? format(new Date(t.dueAt), 'MMM d') : 'N/A', done: false }} />))}
+                    {filteredTasks.map((t: ExtractedTaskSchema) => (<TaskRow key={t.id} task={t} onAssign={() => handleOpenAssignDialog(t)} />))}
                     <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
                   </TabsContent>
 
@@ -528,10 +630,20 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
               </div>
             </ScrollArea>
           </div>
+          <AssignPersonDialog 
+            isOpen={isAssignDialogOpen}
+            onClose={() => setIsAssignDialogOpen(false)}
+            people={people}
+            isLoadingPeople={isLoadingPeople}
+            onAssign={handleAssignPerson}
+            onCreatePerson={handleCreatePerson}
+            task={taskToAssign}
+          />
+          </>
         )}
-      </SheetContent>
-    </Sheet>
-  );
+        </SheetContent>
+      </Sheet>
+    );
 }
 
 export default function MeetingsGallery() {
@@ -631,7 +743,7 @@ export default function MeetingsGallery() {
         <div className="h-10" />
       </div>
 
-      <MeetingDetailSheet id={openId} onClose={() => setOpenId(null)} />
+      <MeetingDetailSheet id={openId} onClose={() => setOpenId(null)} onNavigateToChat={handleChatNavigation} />
     </div>
   );
 }
