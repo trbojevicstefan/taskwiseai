@@ -106,64 +106,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { onPeopleSnapshot, type Person, addPerson } from '@/lib/firebase/firestore';
 import { cn } from "@/lib/utils";
 
-
-// ---------- Demo Data (now includes deep details) ----------
-const meetingDetails: Record<string, {
-  agenda: string[];
-  tasks: { id: string; title: string; owner: string; due: string; done: boolean; tag?: string }[];
-  people: { name: string; role: string; email?: string; speakingPct?: number; sentiment?: number; avatar?: string }[];
-  files: { id: string; name: string; kind: string; size: string }[];
-  recordingUrl?: string;
-  duration?: number;
-}> = {
-  m1: {
-    agenda: ["Open pipeline review", "Cold-calling tweaks", "Next-step assignments"],
-    tasks: [
-      { id: "t1", title: "Refresh ICP call script", owner: "Igor", due: "Fri", done: false, tag: "Playbook" },
-      { id: "t2", title: "Export HubSpot no-shows", owner: "Maya", due: "Thu", done: true },
-      { id: "t3", title: "Schedule enablement session", owner: "Anita", due: "Mon", done: false },
-    ],
-    people: [
-      { name: "Igor", role: "Host", speakingPct: 0.34, sentiment: 0.81, avatar: "/avatars/1.png" },
-      { name: "Predrag", role: "PMM", speakingPct: 0.14, sentiment: 0.77, avatar: "/avatars/16.png" },
-    ],
-    files: [
-      { id: "f1", name: "sales-call-script-v4.docx", kind: "Doc", size: "112 KB" },
-      { id: "f2", name: "pipeline-metrics-week42.csv", kind: "CSV", size: "84 KB" },
-    ],
-    recordingUrl: "https://example.com/recording/m1",
-  },
-  m2: {
-    agenda: ["Workflow bottlenecks", "Data handoff", "Automation ideas"],
-    tasks: [
-      { id: "t4", title: "Map current lead flow", owner: "Predrag", due: "Wed", done: false },
-      { id: "t5", title: "Draft Zapier alternatives", owner: "Stefan", due: "Fri", done: false, tag: "Automation" },
-    ],
-    people: [
-      { name: "Predrag", role: "Owner", speakingPct: 0.48, sentiment: 0.72, avatar: "/avatars/5.png" },
-      { name: "Stefan", role: "Ops", speakingPct: 0.31, sentiment: 0.75, avatar: "/avatars/1.png" },
-    ],
-    files: [{ id: "f3", name: "workflow-swimlane-v2.png", kind: "Image", size: "780 KB" }],
-    recordingUrl: "https://example.com/recording/m2",
-  },
-  m3: {
-    agenda: ["ETL failures", "Latency targets"],
-    tasks: [{ id: "t6", title: "Add retries to transform job", owner: "Duane", due: "Today", done: false }],
-    people: [{ name: "Duane", role: "Data Lead", speakingPct: 0.62, sentiment: 0.66, avatar: "/avatars/20.png" }],
-    files: [{ id: "f4", name: "etl-dashboard.pdf", kind: "PDF", size: "1.2 MB" }],
-  },
-  m4: {
-    agenda: ["Lead gen agent", "Quality gates"],
-    tasks: [
-      { id: "t7", title: "Fine-tune prompt for SDR agent", owner: "Stefan", due: "Fri", done: false },
-      { id: "t8", title: "Define rejection rules", owner: "Igor", due: "Thu", done: false },
-    ],
-    people: [{ name: "Stefan", role: "Owner", speakingPct: 0.44, sentiment: 0.81, avatar: "/avatars/1.png" }],
-    files: [{ id: "f5", name: "agent-architecture.drawio", kind: "Diagram", size: "68 KB" }],
-  },
-};
-
-// ---------- Helpers ----------
 const flavorMap: Record<string, { name: string; gradient: string; soft: string; chartColor: string; icon: React.ReactNode }> = {
   sales: { name: "Sales", gradient: "from-rose-500 via-orange-500 to-yellow-500", soft: "bg-rose-950/40", chartColor: 'hsl(var(--chart-2))', icon: <TrendingUp className="h-4 w-4" /> },
   ai: { name: "AI", gradient: "from-indigo-500 via-violet-500 to-fuchsia-500", soft: "bg-fuchsia-950/40", chartColor: 'hsl(var(--chart-3))', icon: <Brain className="h-4 w-4" /> },
@@ -218,11 +160,6 @@ function AvatarGroup({ people }: { people: { name: string; avatarUrl?: string }[
     );
 }
 
-// ---------- Utilities (for reuse + tests) ----------
-export function buildTranscriptText(items: { speaker: string; ts: string; text: string }[]): string {
-  return items.map((i) => `[${i.ts}] ${i.speaker}: ${i.text}`).join("\n");
-}
-
 function Sparkline({ data, color }: { data: { name: string; wordCount: number }[], color: string }) {
     if (!data || data.length === 0) {
         return (
@@ -241,7 +178,6 @@ function Sparkline({ data, color }: { data: { name: string; wordCount: number }[
         );
     }
     
-    // The data is already in the correct format {name, wordCount}, so we can use `value` as dataKey
     return (
         <div className="h-16 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -317,7 +253,7 @@ function MeetingCard({ m, onOpen, onChat }: { m: Meeting; onOpen: (id: string) =
             </div>
             <div className="col-span-2 flex flex-col gap-3 text-foreground">
               <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={m.attendees?.length || 0} />
-              <Stat icon={<Clock className="h-4 w-4" />} label="min" value={m.duration || Math.floor(Math.random() * 30 + 20)} />
+              <Stat icon={<Clock className="h-4 w-4" />} label="min" value={m.duration || "N/A"} />
               <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={(m.extractedTasks || []).length} />
             </div>
           </div>
@@ -340,7 +276,7 @@ function MeetingCard({ m, onOpen, onChat }: { m: Meeting; onOpen: (id: string) =
 function SummaryHeader({ meetings }: { meetings: any[] }) {
   const total = meetings.length;
   const actions = meetings.reduce((s, m) => s + (m.extractedTasks?.length || 0), 0);
-  const avgSent = total > 0 ? Math.round((meetings.reduce((s, m) => s + (m.overallSentiment || 0.7), 0) / total) * 100) : 75;
+  const avgSent = total > 0 ? Math.round((meetings.reduce((s, m) => s + (m.overallSentiment || 0), 0) / total) * 100) : 0;
   return (
     <div className="grid gap-4 md:grid-cols-3">
         <Card className="rounded-2xl bg-card/50 backdrop-blur-sm border-border/20">
@@ -358,7 +294,7 @@ function SummaryHeader({ meetings }: { meetings: any[] }) {
         <Card className="rounded-2xl bg-card/50 backdrop-blur-sm border-border/20">
             <CardContent className="p-5">
                 <p className="text-sm text-muted-foreground mb-1">Avg. Sentiment</p>
-                <p className="text-4xl font-bold tracking-tight text-rose-400">{avgSent}%</p>
+                <p className="text-4xl font-bold tracking-tight text-rose-400">{avgSent > 0 ? `${avgSent}%` : 'N/A'}</p>
             </CardContent>
         </Card>
     </div>
@@ -418,6 +354,7 @@ const TaskRow: React.FC<{ task: ExtractedTaskSchema; onAssign: () => void; onDel
 };
   
 function PersonRow({ p }: { p: { name: string; role?: string; email?: string; speakingPct?: number; sentiment?: number; avatar?: string } }) {
+    const sentimentValue = p.sentiment ? Math.round(p.sentiment * 100) : null;
     return (
       <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2">
         <div className="flex items-center gap-3 min-w-0">
@@ -434,7 +371,7 @@ function PersonRow({ p }: { p: { name: string; role?: string; email?: string; sp
               <span className="tabular-nums">{Math.round((p.speakingPct || 0) * 100)}%</span>
             </div>
           )}
-          {typeof p.sentiment === "number" && (
+          {sentimentValue !== null && (
              <div className="w-24">
                <Sentiment value={p.sentiment} />
              </div>
@@ -554,7 +491,6 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
         return undefined;
     };
     
-    const details = id ? meetingDetails[id as keyof typeof meetingDetails] || meetingDetails.m1 : null;
     const f = meeting ? flavorMap[meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'] : null;
 
     const filteredTasks = useMemo(() => {
@@ -619,7 +555,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
       <>
         <Sheet open={!!id} onOpenChange={(open) => { if (!open) onClose(); }}>
             <SheetContent side="right" className="w-full sm:max-w-2xl p-0">
-            {meeting && f && details && (
+            {meeting && f && (
             <>
             <div className="h-full grid grid-rows-[auto,1fr]">
                 <div className="relative px-6 pt-6 pb-4 border-b">
@@ -646,9 +582,9 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                     <SheetDescription asChild>
                     <div className="text-muted-foreground flex items-center gap-2 text-xs">
                         <FlavorBadge flavor={meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'} />
-                        <span>{meeting.lastActivityAt?.toDate ? formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}</span>
+                        <span>{meeting.lastActivityAt?.toDate ? formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true }) : "Just now"}</span>
                         <span>•</span>
-                        <span>{details.duration || Math.floor(Math.random() * 30 + 20)} min</span>
+                        <span>{meeting.duration || "N/A"} min</span>
                         <span>•</span>
                         <span className="flex items-center gap-1"><Users className="h-3 w-3"/>{meeting.attendees?.length || 0}</span>
                     </div>
@@ -677,8 +613,8 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                 <ScrollArea className="h-full">
                 <div className="px-6 py-4 space-y-6">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={(meeting.extractedTasks || []).filter(t => !t.subtasks || t.subtasks.length === 0).length} />
-                    <Stat icon={<CheckCircle2 className="h-4 w-4" />} label="sentiment" value={`${Math.round((meeting.overallSentiment || 0.7) * 100)}%`} />
+                    <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={(meeting.extractedTasks || []).length} />
+                    <Stat icon={<CheckCircle2 className="h-4 w-4" />} label="sentiment" value={meeting.overallSentiment ? `${Math.round(meeting.overallSentiment * 100)}%` : 'N/A'} />
                     <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={meeting.attendees?.length || 0} />
                     </div>
 
@@ -689,7 +625,6 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                         <TabsTrigger value="tasks">Tasks</TabsTrigger>
                         <TabsTrigger value="attendees">Attendees</TabsTrigger>
                         <TabsTrigger value="transcript">Transcript</TabsTrigger>
-                        <TabsTrigger value="files">Files</TabsTrigger>
                         </TabsList>
                         <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -733,9 +668,6 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                     <TabsContent value="transcript" className="pt-3">
                         <TranscriptSection transcript={meeting.originalTranscript} />
                     </TabsContent>
-                    {details.files && details.files.length > 0 && (
-                        <TabsContent value="files" className="pt-3"><FilesSection files={details.files} /></TabsContent>
-                    )}
                     </Tabs>
                 </div>
                 </ScrollArea>
@@ -873,3 +805,5 @@ export default function MeetingsGallery() {
     </div>
   );
 }
+
+    

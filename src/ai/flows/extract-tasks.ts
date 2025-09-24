@@ -14,7 +14,6 @@ const PersonSchema = z.object({
     name: z.string().describe("The full name of the person identified in the transcript."),
     email: z.string().optional().describe("The person's email address, if mentioned."),
     title: z.string().optional().describe("The person's job title or role, if mentioned."),
-    // New fields for speaker analysis
     speakingPct: z.number().optional().describe("Percentage of total words spoken by this person."),
     sentiment: z.number().optional().describe("Sentiment score from 0.0 (very negative) to 1.0 (very positive) for this person's contributions."),
 });
@@ -58,7 +57,6 @@ const ExtractTasksFromChatOutputSchema = z.object({
       timestamp: z.string().describe("The timestamp from the transcript (e.g., '03:12') where the moment occurred."),
       description: z.string().describe("A brief description of the key moment, decision, or action item.")
   })).optional().describe("A list of key moments identified from the meeting transcript."),
-  // New fields for meeting analysis
   overallSentiment: z.number().optional().describe("Overall sentiment of the meeting from 0.0 (very negative) to 1.0 (very positive)."),
   speakerActivity: z.array(z.object({ name: z.string(), wordCount: z.number() })).optional().describe("An array of speakers and their total word count in the transcript."),
 
@@ -252,7 +250,6 @@ export async function processChatForTasks(aiOutput: ExtractTasksFromChatOutput |
       allTaskLevels: filteredAllTaskLevels,
       meetingSummary: aiOutput.meetingSummary,
       keyMoments: aiOutput.keyMoments,
-      // Pass through new fields
       overallSentiment: aiOutput.overallSentiment,
       speakerActivity: aiOutput.speakerActivity,
   };
@@ -283,3 +280,5 @@ const extractTasksFromChatFlow = ai.defineFlow(
   },
   async (input) => extractTasksFromChat(input)
 );
+
+    
