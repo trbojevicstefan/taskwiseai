@@ -15,6 +15,9 @@ const PersonSchema = z.object({
     name: z.string().describe("The full name of the person identified in the transcript."),
     email: z.string().optional().describe("The person's email address, if mentioned."),
     title: z.string().optional().describe("The person's job title or role, if mentioned."),
+    // New fields for speaker analysis
+    speakingPct: z.number().optional().describe("Percentage of total words spoken by this person."),
+    sentiment: z.number().optional().describe("Sentiment score from 0.0 (very negative) to 1.0 (very positive) for this person's contributions."),
 });
 
 const BaseTaskSchema = z.object({
@@ -56,6 +59,9 @@ const ExtractTasksFromChatOutputSchema = z.object({
       timestamp: z.string().describe("The timestamp from the transcript (e.g., '03:12') where the moment occurred."),
       description: z.string().describe("A brief description of the key moment, decision, or action item.")
   })).optional().describe("A list of key moments identified from the meeting transcript."),
+  // New fields for meeting analysis
+  overallSentiment: z.number().optional().describe("Overall sentiment of the meeting from 0.0 (very negative) to 1.0 (very positive)."),
+  speakerActivity: z.array(z.object({ name: z.string(), wordCount: z.number() })).optional().describe("An array of speakers and their total word count in the transcript."),
 
   allTaskLevels: z.object({
     light: z.array(TaskSchema).describe("A 'light' version of the tasks with only high-level macro tasks."),
@@ -88,22 +94,24 @@ You are an expert AI assistant who is exceptional at helping users create and ma
 **Operational Scenarios:**
 
 {{#if sourceMeetingTranscript}}
-**Scenario: You are a Meeting Expert**
+**Scenario: You are a Meeting Analysis Engine**
 Your primary role is to be an expert on the meeting transcript provided. You must analyze it to answer questions, summarize, and extract action items with high granularity.
 -   **Full Meeting Transcript:** \`\`\`{{sourceMeetingTranscript}}\`\`\`
 -   **User's Question/Command:** "{{{message}}}"
 -   **Your Instructions:**
     1.  **Analyze the User's Request:**
         *   If the user asks a direct question ("Who was at the meeting?", "What was decided about Project X?"), formulate a direct answer in \`chatResponseText\` based **exclusively** on the transcript. Do NOT create tasks.
-        *   If the user asks for a summary ("Summarize this", "What were the key points?"), provide a concise summary in the \`meetingSummary\` field. Also, identify key moments and list them in the \`keyMoments\` field.
-        *   If the user asks to create tasks ("Create tasks for this", "What are the action items?", "Extract action items"), you MUST perform a detailed task breakdown.
-    2.  **Detailed Task Breakdown (When creating tasks from a transcript):**
+        *   If the user asks for a summary ("Summarize this", "What were the key points?"), you MUST perform a full analysis.
+        *   If the user asks to create tasks ("Create tasks for this", "What are the action items?", "Extract action items"), you MUST perform a full analysis.
+    2.  **Full Meeting Analysis (When summarizing or creating tasks from a transcript):**
         *   **Generate Three Levels of Detail:** Generate three complete, hierarchical task lists and place them in the \`allTaskLevels\` object:
             *   \`allTaskLevels.light\`: High-level macro tasks only.
             *   \`allTaskLevels.medium\`: Main tasks with important sub-tasks.
             *   \`allTaskLevels.detailed\`: A deep, hierarchical breakdown with multiple levels of granular sub-tasks.
         *   **Set Primary Task List:** Based on the user's \`requestedDetailLevel\` ('light', 'medium', or 'detailed'), copy the corresponding task list from \`allTaskLevels\` into the main \`tasks\` output field.
-        *   **Identify People & Assign Tasks:** Identify all unique individuals for the 'people' array. If tasks are linked to individuals, set the \`assigneeName\` field in ALL THREE task lists.
+        *   **Identify People & Assign Tasks:** Identify all unique individuals for the 'people' array. If tasks are linked to individuals in the transcript, set the \`assigneeName\` field in ALL THREE task lists.
+        *   **Key Moments & Summary**: Identify key moments and list them in the \`keyMoments\` field. Provide a concise summary in the \`meetingSummary\` field.
+        *   **Sentiment & Activity**: Analyze the transcript for overall sentiment and return it as a score from 0.0 to 1.0 in \`overallSentiment\`. Also, calculate the word count for each speaker and return it in \`speakerActivity\`.
     3.  **CRITICAL**: Do not invent information. Stick to the transcript. If the answer isn't in the transcript, say so.
     4.  **Always Populate Chat Response**: Formulate a concise \`chatResponseText\` confirming the action taken (e.g., "I've summarized the meeting and extracted action items.").
     5.  **Meeting Title**: Examine the transcript for an explicit title (e.g., "Meeting: Q3 Planning"). If found, use it for the \`sessionTitle\`. If not, create a concise, descriptive title based on the content.
@@ -245,6 +253,9 @@ export async function processChatForTasks(aiOutput: ExtractTasksFromChatOutput |
       allTaskLevels: filteredAllTaskLevels,
       meetingSummary: aiOutput.meetingSummary,
       keyMoments: aiOutput.keyMoments,
+      // Pass through new fields
+      overallSentiment: aiOutput.overallSentiment,
+      speakerActivity: aiOutput.speakerActivity,
   };
 }
 

@@ -116,7 +116,6 @@ const meetingDetails: Record<string, {
   files: { id: string; name: string; kind: string; size: string }[];
   recordingUrl?: string;
   duration?: number;
-  sentiment?: number;
 }> = {
   m1: {
     agenda: ["Open pipeline review", "Cold-calling tweaks", "Next-step assignments"],
@@ -203,18 +202,18 @@ function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; va
   );
 }
 
-function AvatarGroup({ images }: { images: string[] }) {
+function AvatarGroup({ people }: { people: { name: string; avatarUrl?: string }[] }) {
     const size = 7;
     return (
         <div className="flex -space-x-2">
-        {images.slice(0, 5).map((src, i) => (
-            <Avatar key={i} className={`h-${size} w-${size} ring-2 ring-background border border-border`}> 
-            <AvatarImage src={src} alt="" />
-            <AvatarFallback className="text-xs">U{i+1}</AvatarFallback>
+        {(people || []).slice(0, 5).map((p, i) => (
+            <Avatar key={p.name + i} className={`h-${size} w-${size} ring-2 ring-background border border-border`}> 
+            <AvatarImage src={p.avatarUrl || `https://api.dicebear.com/8.x/initials/svg?seed=${p.name}`} alt={p.name} />
+            <AvatarFallback className="text-xs">{p.name.slice(0,2)}</AvatarFallback>
             </Avatar>
         ))}
-        {images.length > 5 && (
-            <div className={`h-${size} w-${size} rounded-full bg-muted text-xs grid place-content-center ring-2 ring-background`}>+{images.length-5}</div>
+        {people.length > 5 && (
+            <div className={`h-${size} w-${size} rounded-full bg-muted text-xs grid place-content-center ring-2 ring-background`}>+{people.length-5}</div>
         )}
         </div>
     );
@@ -225,8 +224,9 @@ export function buildTranscriptText(items: { speaker: string; ts: string; text: 
   return items.map((i) => `[${i.ts}] ${i.speaker}: ${i.text}`).join("\n");
 }
 
-function Sparkline({ data, color }: { data: number[], color: string }) {
-  const mapped = data.map((y, i) => ({ x: i, y }));
+function Sparkline({ data, color }: { data: { name: string; wordCount: number }[], color: string }) {
+  if (!data || data.length === 0) return <div className="h-16 w-full text-center text-xs text-muted-foreground">No activity data</div>;
+  const mapped = data.map((d) => ({ name: d.name, value: d.wordCount }));
   return (
     <div className="h-16 w-full">
       <ResponsiveContainer width="100%" height="100%">
@@ -238,14 +238,15 @@ function Sparkline({ data, color }: { data: number[], color: string }) {
               <stop offset="100%" stopColor={color} stopOpacity={0.02} />
             </linearGradient>
           </defs>
-          <Area type="monotone" dataKey="y" stroke={color} fill={`url(#spark-${color.replace(/[^a-zA-Z0-9]/g, "")})`} strokeWidth={2} />
+          <Area type="monotone" dataKey="value" stroke={color} fill={`url(#spark-${color.replace(/[^a-zA-Z0-9]/g, "")})`} strokeWidth={2} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
   );
 }
 
-function Sentiment({ value }: { value: number }) {
+function Sentiment({ value }: { value: number | null | undefined }) {
+  if (value === null || typeof value === 'undefined') return <div className="text-xs text-muted-foreground">N/A</div>;
   const pct = Math.round(value * 100);
   const label = pct >= 80 ? "Great" : pct >= 65 ? "Good" : pct >= 50 ? "Mixed" : "Risk";
   return (
@@ -258,7 +259,7 @@ function Sentiment({ value }: { value: number }) {
   );
 }
 
-function MeetingCard({ m, onOpen, onChat }: { m: any; onOpen: (id: string) => void; onChat: (meeting: any) => void; }) {
+function MeetingCard({ m, onOpen, onChat }: { m: Meeting; onOpen: (id: string) => void; onChat: (meeting: Meeting) => void; }) {
   const router = useRouter();
   const f = flavorMap[(m.tags?.[0] || 'default').toLowerCase() as keyof typeof flavorMap] || flavorMap["default"];
 
@@ -284,8 +285,8 @@ function MeetingCard({ m, onOpen, onChat }: { m: any; onOpen: (id: string) => vo
                     <CardTitle className="text-base font-semibold tracking-[-0.01em] line-clamp-2 text-foreground">{m.title}</CardTitle>
                 </div>
                 <div className="text-right shrink-0">
-                    <p className="font-semibold text-foreground text-lg">{m.lastActivityAt && m.lastActivityAt.toDate ? format(m.lastActivityAt.toDate(), 'MMM d') : ''}</p>
-                    <p className="text-[11px] text-muted-foreground">{m.lastActivityAt && m.lastActivityAt.toDate ? formatDistanceToNow(m.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}</p>
+                    <p className="font-semibold text-foreground text-lg">{m.lastActivityAt?.toDate ? format(m.lastActivityAt.toDate(), 'MMM d') : ''}</p>
+                    <p className="text-[11px] text-muted-foreground">{m.lastActivityAt?.toDate ? formatDistanceToNow(m.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}</p>
                 </div>
             </div>
         </CardHeader>
@@ -293,7 +294,7 @@ function MeetingCard({ m, onOpen, onChat }: { m: any; onOpen: (id: string) => vo
           <div className="grid grid-cols-5 gap-4 items-center">
             <div className="col-span-3">
               <div className="text-xs text-muted-foreground mb-1">Activity</div>
-              <div className="text-foreground/70" style={{ color: f.chartColor }}><Sparkline data={[12, 18, 14, 22, 20, 26, 25, 30]} color={f.chartColor} /></div>
+              <div className="text-foreground/70" style={{ color: f.chartColor }}><Sparkline data={m.speakerActivity || []} color={f.chartColor} /></div>
             </div>
             <div className="col-span-2 flex flex-col gap-3 text-foreground">
               <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={m.attendees?.length || 0} />
@@ -303,7 +304,7 @@ function MeetingCard({ m, onOpen, onChat }: { m: any; onOpen: (id: string) => vo
           </div>
           <Separator className="my-4 bg-border/20" />
           <div className="flex flex-wrap items-center justify-between gap-3 mt-auto">
-             <AvatarGroup images={(m.attendees || []).map((p: any) => `https://api.dicebear.com/8.x/initials/svg?seed=${p.name}`)} />
+             <AvatarGroup people={m.attendees || []} />
             <div className="flex items-center gap-1 shrink-0">
                 <TooltipProvider>
                     <Tooltip><TooltipTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7 rounded-full bg-white/5 hover:bg-white/10" onClick={(e) => handleNavigation(e, `/planning?fromMeeting=${m.id}`)}><Brain className="h-4 w-4 text-white/70"/></Button></TooltipTrigger><TooltipContent><p>Go to Plan</p></TooltipContent></Tooltip>
@@ -415,9 +416,9 @@ function PersonRow({ p }: { p: { name: string; role?: string; email?: string; sp
             </div>
           )}
           {typeof p.sentiment === "number" && (
-            <div className="w-24">
-              <Progress value={Math.round((p.sentiment ?? 0) * 100)} />
-            </div>
+             <div className="w-24">
+               <Sentiment value={p.sentiment} />
+             </div>
           )}
         </div>
       </div>
@@ -432,10 +433,9 @@ function MomentRow({ m }: { m: { timestamp: string; description: string } }) {
     );
 }
 
-function TranscriptSection({ items }: { items: { speaker: string; ts: string; text: string }[] }) {
-    const full = useMemo(() => buildTranscriptText(items), [items]);
+function TranscriptSection({ transcript }: { transcript: string }) {
     const download = () => {
-      const blob = new Blob([full], { type: "text/plain;charset=utf-8" });
+      const blob = new Blob([transcript], { type: "text/plain;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url; a.download = "transcript.txt"; a.click();
@@ -444,20 +444,13 @@ function TranscriptSection({ items }: { items: { speaker: string; ts: string; te
     return (
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">Auto-generated transcript segments</p>
+          <p className="text-sm text-muted-foreground">Original Meeting Transcript</p>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" className="gap-1" onClick={download}><FileDown className="h-4 w-4"/>Download TXT</Button>
             <Button variant="outline" size="sm" className="gap-1"><Share2 className="h-4 w-4"/>Share</Button>
           </div>
         </div>
-        <div className="space-y-2">
-          {items.map((s, i) => (
-            <div key={i} className="rounded-xl border bg-card p-3">
-              <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground"><Clock className="h-3 w-3" />{s.ts} · <span className="font-medium text-foreground">{s.speaker}</span></div>
-              <p className="text-sm leading-relaxed">{s.text}</p>
-            </div>
-          ))}
-        </div>
+        <div className="space-y-2 rounded-xl border bg-card p-3 text-sm leading-relaxed whitespace-pre-wrap">{transcript}</div>
       </div>
     );
 }
@@ -666,7 +659,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                 <div className="px-6 py-4 space-y-6">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={meeting.extractedTasks?.length || 0} />
-                    <Stat icon={<CheckCircle2 className="h-4 w-4" />} label="sentiment" value={`${Math.round((details.sentiment || 0.7) * 100)}%`} />
+                    <Stat icon={<CheckCircle2 className="h-4 w-4" />} label="sentiment" value={`${Math.round((meeting.overallSentiment || 0.7) * 100)}%`} />
                     <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={meeting.attendees?.length || 0} />
                     </div>
 
@@ -719,11 +712,8 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
 
                     <TabsContent value="attendees" className="space-y-2 pt-3">{(meeting.attendees || []).map((p: any, i) => (<PersonRow key={i} p={p} />))}</TabsContent>
                     <TabsContent value="transcript" className="pt-3">
-                            <div className="space-y-3">
-                            <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">Original Transcript</p></div>
-                            <div className="space-y-2 rounded-xl border bg-card p-3 text-sm leading-relaxed">{meeting.originalTranscript}</div>
-                            </div>
-                        </TabsContent>
+                        <TranscriptSection transcript={meeting.originalTranscript} />
+                    </TabsContent>
                     {details.files && details.files.length > 0 && (
                         <TabsContent value="files" className="pt-3"><FilesSection files={details.files} /></TabsContent>
                     )}
@@ -864,17 +854,3 @@ export default function MeetingsGallery() {
     </div>
   );
 }
-
-// ==========================================================
-// DEV TESTS (non-breaking, console-only)
-// ==========================================================
-(function runDevTests() {
-  try {
-    const sample = [{ speaker: "A", ts: "00:01", text: "Hello" }, { speaker: "B", ts: "00:02", text: "World" }];
-    const out = buildTranscriptText(sample);
-    console.assert(out.includes("\n"), "Transcript should contain newline separators");
-    console.assert(out.startsWith("[00:01] A:"), "Transcript should format timestamp and speaker correctly");
-  } catch (e) {
-    console.warn("Dev tests encountered an issue:", e);
-  }
-})();

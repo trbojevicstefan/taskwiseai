@@ -24,5 +24,7 @@ export interface Meeting extends BaseSession {
   files?: { id: string; name: string; kind: string; size: string }[];
   recordingUrl?: string;
   duration?: number;
-  sentiment?: number;
+  overallSentiment?: number; // Changed name for clarity
+  speakerActivity?: { name: string; wordCount: number }[]; // Added for activity chart
 }
+
