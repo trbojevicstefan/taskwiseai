@@ -103,8 +103,10 @@ The user wants to add, remove, or change their current tasks.
 -   **Instructions:**
     1.  Analyze the user's request to understand the desired modifications.
     2.  Apply the changes to the provided task list.
-    3.  Return the **complete, final, and updated** list of tasks in the \`tasks\` field. You do not need to populate the 'allTaskLevels' field for this scenario.
-    4.  Formulate a concise \`chatResponseText\` confirming the action. Example: "Done. I've updated the task list as you requested."
+    3.  **CRITICAL**: Return the **complete, final, and updated** list of tasks in the \`tasks\` field. Do NOT omit any tasks unless specifically asked.
+    4.  **CRITICAL**: Preserve all existing task properties (like \`assigneeName\`, \`priority\`, etc.) unless the user explicitly asks to change them.
+    5.  You do not need to populate the 'allTaskLevels' field for this scenario.
+    6.  Formulate a concise \`chatResponseText\` confirming the action. Example: "Done. I've updated the task list as you requested."
 
 {{else}}
 **Scenario: Creating a New Task List from Scratch**

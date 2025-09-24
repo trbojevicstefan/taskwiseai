@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, ListChecks, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2, ListFilter } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, ListChecks, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2, ListFilter, Edit } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -1201,6 +1201,14 @@ export default function ChatPageContent() {
       setSuggestionFilter(filter);
   };
   
+  const handleEditSelected = () => {
+    if (selectedTaskIds.size === 0) return;
+    const selectedTasks = getSelectedTasks();
+    const taskTitles = selectedTasks.map(t => `- ${t.title}`).join('\n');
+    const prompt = `About the following tasks:\n${taskTitles}\n\n`;
+    setInputValue(prompt);
+  };
+
   const RegenerateButton = () => (
     <TooltipProvider>
       <Tooltip>
@@ -1353,9 +1361,9 @@ export default function ChatPageContent() {
              {isTabletOrMobile ? (
                 <div className="fixed bottom-0 left-0 right-0 p-4 bg-background border-t z-50 shadow-[0_-4px_12px_rgba(0,0,0,0.1)] rounded-t-2xl">
                     <div className="flex flex-col gap-3">
-                        <Button onClick={handleOpenAssignDialog} className="w-full justify-start h-14 text-base bg-blue-600 hover:bg-blue-500 shadow-lg gem-button"><UserPlus size={20} className="mr-4"/> Assign to Person</Button>
-                        <Button onClick={handleOpenDueDateDialog} className="w-full justify-start h-14 text-base bg-purple-600 hover:bg-purple-500 shadow-lg gem-button"><CalendarDays size={20} className="mr-4"/> Set Due Date</Button>
-                        <Button onClick={handleOpenProjectDialog} className="w-full justify-start h-14 text-base bg-green-600 hover:bg-green-500 shadow-lg gem-button"><Briefcase size={20} className="mr-4"/> Add to Project</Button>
+                        <Button onClick={handleEditSelected} className="w-full justify-start h-14 text-base bg-blue-600 hover:bg-blue-500 shadow-lg gem-button"><Edit size={20} className="mr-4"/> Edit Selected...</Button>
+                        <Button onClick={handleOpenAssignDialog} className="w-full justify-start h-14 text-base bg-purple-600 hover:bg-purple-500 shadow-lg gem-button"><UserPlus size={20} className="mr-4"/> Assign to Person</Button>
+                        <Button onClick={handleOpenDueDateDialog} className="w-full justify-start h-14 text-base bg-green-600 hover:bg-green-500 shadow-lg gem-button"><CalendarDays size={20} className="mr-4"/> Set Due Date</Button>
                         <div className="grid grid-cols-2 gap-3 mt-1">
                             <Button onClick={handleCopySelected} variant="outline" className="w-full justify-center h-12 text-base"><Copy size={18} className="mr-2"/> Copy Text</Button>
                             <Button onClick={handleShareSelected} variant="outline" className="w-full justify-center h-12 text-base"><Share2 size={18} className="mr-2"/> Share via...</Button>
@@ -1366,8 +1374,8 @@ export default function ChatPageContent() {
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-medium text-muted-foreground">{selectedTaskIds.size} task{selectedTaskIds.size > 1 && 's'} selected</p>
                   <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="xs" onClick={handleOpenProjectDialog}>
-                      <Briefcase size={14} className="mr-1.5" /> Add to Project
+                     <Button variant="ghost" size="xs" onClick={handleEditSelected}>
+                      <Edit size={14} className="mr-1.5" /> Edit with AI
                     </Button>
                     <Button variant="ghost" size="xs" onClick={handleOpenAssignDialog}>
                       <UserPlus size={14} className="mr-1.5" /> Assign
