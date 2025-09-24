@@ -224,25 +224,45 @@ export function buildTranscriptText(items: { speaker: string; ts: string; text: 
 }
 
 function Sparkline({ data, color }: { data: { name: string; wordCount: number }[], color: string }) {
-  if (!data || data.length === 0) return <div className="h-16 w-full text-center text-xs text-muted-foreground">No activity data</div>;
-  const mapped = data.map((d) => ({ name: d.name, value: d.wordCount }));
-  return (
-    <div className="h-16 w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={mapped} margin={{ left: 0, right: 0, top: 6, bottom: 0 }}>
-          <RechartsTooltip cursor={{ stroke: "hsl(var(--foreground))", strokeOpacity: 0.05 }} contentStyle={{ display: "none" }} />
-          <defs>
-            <linearGradient id={`spark-${color.replace(/[^a-zA-Z0-9]/g, "")}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={color} stopOpacity={0.25} />
-              <stop offset="100%" stopColor={color} stopOpacity={0.02} />
-            </linearGradient>
-          </defs>
-          <Area type="monotone" dataKey="value" stroke={color} fill={`url(#spark-${color.replace(/[^a-zA-Z0-9]/g, "")})`} strokeWidth={2} />
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
-  );
+    if (!data || data.length === 0) {
+        return (
+            <div className="h-16 w-full flex items-center justify-center text-xs text-muted-foreground">
+                No activity data
+            </div>
+        );
+    }
+
+    const totalWords = data.reduce((sum, item) => sum + item.wordCount, 0);
+    if (totalWords === 0) {
+        return (
+            <div className="h-16 w-full flex items-center justify-center text-xs text-muted-foreground">
+                No speaking activity
+            </div>
+        );
+    }
+    
+    // The data is already in the correct format {name, wordCount}, so we can use `value` as dataKey
+    return (
+        <div className="h-16 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={data} margin={{ left: 0, right: 0, top: 6, bottom: 0 }}>
+                    <RechartsTooltip 
+                        cursor={{ stroke: "hsl(var(--foreground))", strokeOpacity: 0.05 }} 
+                        contentStyle={{ display: "none" }} 
+                    />
+                    <defs>
+                        <linearGradient id={`spark-${color.replace(/[^a-zA-Z0-9]/g, "")}`} x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor={color} stopOpacity={0.25} />
+                            <stop offset="100%" stopColor={color} stopOpacity={0.02} />
+                        </linearGradient>
+                    </defs>
+                    <Area type="monotone" dataKey="wordCount" stroke={color} fill={`url(#spark-${color.replace(/[^a-zA-Z0-9]/g, "")})`} strokeWidth={2} />
+                </AreaChart>
+            </ResponsiveContainer>
+        </div>
+    );
 }
+
 
 function Sentiment({ value }: { value: number | null | undefined }) {
   if (value === null || typeof value === 'undefined') return <div className="text-xs text-muted-foreground">N/A</div>;
@@ -298,7 +318,7 @@ function MeetingCard({ m, onOpen, onChat }: { m: Meeting; onOpen: (id: string) =
             <div className="col-span-2 flex flex-col gap-3 text-foreground">
               <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={m.attendees?.length || 0} />
               <Stat icon={<Clock className="h-4 w-4" />} label="min" value={m.duration || Math.floor(Math.random() * 30 + 20)} />
-              <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={m.extractedTasks?.length || 0} />
+              <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={(m.extractedTasks || []).length} />
             </div>
           </div>
           <Separator className="my-4 bg-border/20" />
