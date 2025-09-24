@@ -141,7 +141,7 @@ The user provides a general request, a topic, or raw text.
     4.  **Assign Tasks:** If tasks are linked to individuals, set the \`assigneeName\` field in ALL THREE task lists.
     5.  **Chat Response:** Formulate a concise \`chatResponseText\`.
     6.  {{#if isFirstMessage}}**Session Title:** Generate a short, descriptive \`sessionTitle\` for this new session.{{/if}}
-    7.  {{#if sourceMeetingTranscript}}**Meeting Summary:** Generate a proper summary of the meeting's content and place it in the \`meetingSummary\` field.{{/if}}
+    7.  {{#if sourceMeetingTranscript}}**Meeting Summary:** If the user's message is asking for a summary of the meeting (e.g., "how did it go?"), generate a proper summary of the meeting's content and place it in the \`meetingSummary\` field. Otherwise, use the transcript for context to create tasks or answer questions.{{/if}}
 
 {{/if}}
 
@@ -249,4 +249,3 @@ const extractTasksFromChatFlow = ai.defineFlow(
   },
   async (input) => extractTasksFromChat(input)
 );
-

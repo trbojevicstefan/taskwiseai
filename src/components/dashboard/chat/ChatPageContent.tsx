@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, ListChecks, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2, ListFilter, Edit } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, ListChecks, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2, ListFilter, Edit, Video } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -668,7 +668,7 @@ export default function ChatPageContent() {
         // Get meeting transcript if available
         const sourceMeetingId = currentSession?.sourceMeetingId;
         const sourceMeeting = sourceMeetingId ? meetings.find(m => m.id === sourceMeetingId) : undefined;
-
+        
         const extractInput: ExtractTasksFromChatInput = {
           message: promptText,
           existingTasks: sanitizedCurrentTasks.length > 0 ? sanitizedCurrentTasks : undefined,
@@ -676,9 +676,12 @@ export default function ChatPageContent() {
           sourceMeetingTranscript: sourceMeeting?.originalTranscript,
         };
 
-        const { tasks, chatResponseText, sessionTitle, people: peopleFromAI } = await extractTasksFromChat(extractInput);
+        const { tasks, chatResponseText, sessionTitle, people: peopleFromAI, meetingSummary } = await extractTasksFromChat(extractInput);
         
         aiChatResponseText = chatResponseText;
+        if(sourceMeetingId && meetingSummary) {
+          aiChatResponseText = meetingSummary;
+        }
 
         if (tasks) { 
           const assignUniqueIds = (tasks: any[]): ExtractedTaskSchema[] =>
@@ -690,7 +693,7 @@ export default function ChatPageContent() {
           
           // If we modified a selection, the AI returns the full list.
           // Otherwise, it returns just the new tasks.
-          if (selectedAITasks.length > 0) {
+          if (selectedAITasks.length > 0 || (isRegeneration && currentTasks.length > 0) || (sourceMeetingId && tasks.length > 0)) {
               extractedDisplayTasks = tasks.map(t => sanitizeTaskForFirestore(t) as ExtractedTaskSchema);
           } else {
               extractedDisplayTasks = assignUniqueIds(tasks);
@@ -1264,7 +1267,7 @@ export default function ChatPageContent() {
                       onClick={activeSessionId ? handleEditTitleClick : undefined}
                       title={currentSessionTitle}
                   >
-                      {truncateTitle(currentSessionTitle)}
+                      {currentSession?.sourceMeetingId ? truncateTitle(currentSession.title.replace('Chat about "', '').slice(0,-1)) : truncateTitle(currentSessionTitle)}
                   </h2>
               )}
               {sourceMeeting && (
@@ -1273,7 +1276,7 @@ export default function ChatPageContent() {
                         <TooltipTrigger asChild>
                             <Link href={`/meetings`}>
                                 <Button variant="outline" size="xs" className="h-7 gap-1.5 flex-shrink-0">
-                                    <Users size={12} /> <span className="hidden sm:inline">From: {truncateTitle(sourceMeeting.title, 15)}</span>
+                                    <Video size={12} /> <span className="hidden sm:inline">From: {truncateTitle(sourceMeeting.title, 15)}</span>
                                 </Button>
                             </Link>
                         </TooltipTrigger>
@@ -1627,4 +1630,3 @@ export default function ChatPageContent() {
     </>
   );
 }
-
