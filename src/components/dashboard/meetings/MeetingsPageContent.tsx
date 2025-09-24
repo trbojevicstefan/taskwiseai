@@ -354,7 +354,7 @@ function SummaryHeader({ meetings }: { meetings: any[] }) {
   );
 }
 
-function TaskRow({ task, onAssign }: { task: { id: string; title: string; assignee?: any; assigneeName?: string | null; dueAt?: string | null; priority?: 'high' | 'medium' | 'low' }; onAssign: () => void; }) {
+function TaskRow({ task, onAssign }: { task: ExtractedTaskSchema; onAssign: () => void; }) {
     const assigneeName = task.assignee?.name || task.assigneeName || 'Unassigned';
     return (
       <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2">
@@ -368,7 +368,7 @@ function TaskRow({ task, onAssign }: { task: { id: string; title: string; assign
                     {assigneeName}
                 </Button>
                 <span>·</span>
-                <span>Due {task.dueAt && isValid(new Date(task.dueAt)) ? format(new Date(task.dueAt), 'MMM d') : 'N/A'}</span>
+                <span>Due {task.dueAt && isValid(new Date(task.dueAt as string)) ? format(new Date(task.dueAt as string), 'MMM d') : 'N/A'}</span>
             </div>
           </div>
         </div>
@@ -521,10 +521,15 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
 
     const filteredTasks = useMemo(() => {
         if (!meeting) return [];
-        if (filterByPerson === 'all') return meeting.extractedTasks;
-        if (filterByPerson === 'unassigned') return meeting.extractedTasks.filter(t => !t.assignee && !t.assigneeName);
-        return meeting.extractedTasks.filter(t => t.assignee?.uid === filterByPerson || t.assigneeName === people.find(p => p.id === filterByPerson)?.name);
-    }, [meeting, filterByPerson, people]);
+        const tasks = meeting.extractedTasks || [];
+        if (filterByPerson === 'all') return tasks;
+        if (filterByPerson === 'unassigned') return tasks.filter(t => !t.assignee && !t.assigneeName);
+        
+        const selectedPerson = (meeting.attendees || []).find(p => p.name === filterByPerson);
+        if (!selectedPerson) return tasks;
+
+        return tasks.filter(t => t.assignee?.name === selectedPerson.name || t.assigneeName === selectedPerson.name);
+    }, [meeting, filterByPerson]);
 
 
     if (isLoadingMeetingHistory && id) {
@@ -600,8 +605,8 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                         <DropdownMenuRadioGroup value={filterByPerson} onValueChange={setFilterByPerson}>
                             <DropdownMenuRadioItem value="all">All</DropdownMenuRadioItem>
                             <DropdownMenuRadioItem value="unassigned">Unassigned</DropdownMenuRadioItem>
-                            {people.map(p => (
-                                <DropdownMenuRadioItem key={p.id} value={p.id}>{p.name}</DropdownMenuRadioItem>
+                            {(meeting.attendees || []).map(p => (
+                                <DropdownMenuRadioItem key={p.name} value={p.name}>{p.name}</DropdownMenuRadioItem>
                             ))}
                         </DropdownMenuRadioGroup>
                       </DropdownMenuContent>
@@ -687,7 +692,7 @@ export default function MeetingsGallery() {
   if (meetings.length === 0) {
     return (
       <>
-        <DashboardHeader pageIcon={null} pageTitle="" />
+        <DashboardHeader pageIcon={Video} pageTitle={<h1 className="text-2xl font-bold font-headline">Meetings</h1>} />
         <div className="flex-grow flex items-center justify-center p-8">
             <Card className="max-w-lg text-center p-8 border-dashed shadow-none bg-card/50 backdrop-blur-sm">
                 <CardHeader>
