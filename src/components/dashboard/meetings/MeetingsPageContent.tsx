@@ -9,6 +9,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  CardDescription,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,7 +72,7 @@ import {
 import DashboardHeader from "../DashboardHeader";
 import { useMeetingHistory } from "@/contexts/MeetingHistoryContext";
 import { useChatHistory } from "@/contexts/ChatHistoryContext";
-import { formatDistanceToNow, format } from 'date-fns';
+import { formatDistanceToNow, format, isValid } from 'date-fns';
 import { useRouter } from 'next/navigation';
 import { useToast } from "@/hooks/use-toast";
 import Link from 'next/link';
@@ -511,7 +512,7 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
                   </TabsContent>
 
                   <TabsContent value="tasks" className="space-y-2 pt-3">
-                    {(meeting.extractedTasks || []).map((t: any) => (<TaskRow key={t.id} task={{ ...t, owner: t.assigneeName || 'Unassigned', due: t.dueAt ? format(new Date(t.dueAt), 'MMM d') : 'N/A', done: false }} />))}
+                    {(meeting.extractedTasks || []).map((t: any) => (<TaskRow key={t.id} task={{ ...t, owner: t.assigneeName || 'Unassigned', due: t.dueAt && isValid(new Date(t.dueAt)) ? format(new Date(t.dueAt), 'MMM d') : 'N/A', done: false }} />))}
                     <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
                   </TabsContent>
 
