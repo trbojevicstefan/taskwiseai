@@ -265,6 +265,7 @@ export default function ChatPageContent() {
   
   const [isProjectDialogVisible, setIsProjectDialogVisible] = useState(false);
   const [tasksForProject, setTasksForProject] = useState<ExtractedTaskSchema[]>([]);
+  const [isSimplifyConfirmOpen, setIsSimplifyConfirmOpen] = useState(false);
 
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -905,6 +906,7 @@ export default function ChatPageContent() {
       toast({ title: "AI Error", description: "Could not simplify task.", variant: "destructive" });
     } finally {
       setIsProcessingAiAction(false);
+      setIsSimplifyConfirmOpen(false);
     }
   };
 
@@ -1312,7 +1314,7 @@ export default function ChatPageContent() {
                         onBreakDown={handleBreakDownTask}
                         onViewDetails={handleViewDetails}
                         onDeleteTask={dismissSuggestion}
-                        onSimplifyTask={handleSimplifyTask}
+                        onSimplifyTask={() => setIsSimplifyConfirmOpen(true)}
                         onAssignPerson={() => {
                             // This needs to be implemented or passed down
                         }}
@@ -1521,6 +1523,29 @@ export default function ChatPageContent() {
         onClose={() => setIsSetDueDateDialogOpen(false)}
         onConfirm={handleConfirmSetDueDate}
       />
+      <AlertDialog open={isSimplifyConfirmOpen} onOpenChange={setIsSimplifyConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center">
+              <SimplifyIcon className="mr-2 h-5 w-5 text-yellow-500"/>Confirm AI Simplification
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+                This will use AI to analyze the selected task and its subtasks, then replace it with a more concise version. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => {
+                const tasksToSimplify = getSelectedTasks();
+                tasksToSimplify.forEach(handleSimplifyTask);
+              }} 
+              disabled={isProcessingAiAction}>
+              {isProcessingAiAction ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+              Proceed
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <RadialMenu
           state={radialMenuState}
           onClose={() => setRadialMenuState({ ...radialMenuState, open: false })}
@@ -1534,8 +1559,7 @@ export default function ChatPageContent() {
             setRadialMenuState({ open: false, x: 0, y: 0 });
           }}
           onSimplify={() => {
-            const tasksToProcess = Array.from(selectedTaskIds).map(id => findTaskById(suggestedTasks, id)).filter(Boolean) as ExtractedTaskSchema[];
-            tasksToProcess.forEach(handleSimplifyTask);
+            setIsSimplifyConfirmOpen(true);
             setRadialMenuState({ open: false, x: 0, y: 0 });
           }}
       />

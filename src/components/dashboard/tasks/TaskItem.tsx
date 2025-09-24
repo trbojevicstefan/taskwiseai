@@ -34,7 +34,7 @@ interface TaskItemProps {
   allDisplayTasks: DisplayTask[];
   onBreakDown: (task: DisplayTask) => void;
   onViewDetails: (task: DisplayTask) => void;
-  onDeleteTask: (task: DisplayTask) => void;
+  onDeleteTask: (taskId: string) => void;
   onSimplifyTask: (task: DisplayTask) => void;
   onAssignPerson: (task: DisplayTask) => void;
   getCheckboxState: (task: DisplayTask, currentSelectedIds: Set<string>, allDisplayTasks: DisplayTask[]) => 'checked' | 'unchecked' | 'indeterminate';
@@ -102,9 +102,9 @@ const TaskItem: React.FC<TaskItemProps> = ({
                 <p className="text-xs text-muted-foreground truncate">{task.description}</p>
             )}
         </div>
-
-        <div className="flex items-center gap-2 ml-2 opacity-0 group-hover/task-item:opacity-100 transition-opacity">
-            {task.assignee?.name && (
+        
+        <div className="flex items-center gap-2 ml-2 flex-shrink-0">
+             {task.assignee?.name && (
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger>
@@ -119,24 +119,27 @@ const TaskItem: React.FC<TaskItemProps> = ({
                   </Tooltip>
                 </TooltipProvider>
             )}
-            {task.priority && <Badge variant={task.priority === 'high' ? 'destructive' : task.priority === 'medium' ? 'secondary' : 'outline'} className="capitalize">{task.priority}</Badge>}
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-7 w-7" disabled={isProcessing && !isCurrentlyBeingProcessed}>
-                  {isCurrentlyBeingProcessed ? <Loader2 size={16} className="animate-spin" /> : <MoreVertical size={16} />}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => onViewDetails(task)} disabled={isProcessing}><Edit3 className="mr-2 h-4 w-4" />View/Edit Details</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onAssignPerson(task)} disabled={isProcessing}><UserPlus className="mr-2 h-4 w-4" />Assign Person</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => onBreakDown(task)} disabled={isProcessing}><Brain className="mr-2 h-4 w-4" />Break Down with AI</DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onSimplifyTask(task)} disabled={isProcessing}><SimplifyIcon className="mr-2 h-4 w-4" />Simplify with AI</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => onDeleteTask(task)} disabled={isProcessing} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" />Delete Task</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <div className="flex items-center gap-2 opacity-0 group-hover/task-item:opacity-100 transition-opacity">
+                {task.priority && <Badge variant={task.priority === 'high' ? 'destructive' : task.priority === 'medium' ? 'secondary' : 'outline'} className="capitalize">{task.priority}</Badge>}
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" disabled={isProcessing && !isCurrentlyBeingProcessed}>
+                      {isCurrentlyBeingProcessed ? <Loader2 size={16} className="animate-spin" /> : <MoreVertical size={16} />}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => onViewDetails(task)} disabled={isProcessing}><Edit3 className="mr-2 h-4 w-4" />View/Edit Details</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onAssignPerson(task)} disabled={isProcessing}><UserPlus className="mr-2 h-4 w-4" />Assign Person</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => onBreakDown(task)} disabled={isProcessing}><Brain className="mr-2 h-4 w-4" />Break Down with AI</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onSimplifyTask(task)} disabled={isProcessing}><SimplifyIcon className="mr-2 h-4 w-4" />Simplify with AI</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => onDeleteTask(task.id)} disabled={isProcessing} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" />Delete Task</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
         </div>
       </div>
       
