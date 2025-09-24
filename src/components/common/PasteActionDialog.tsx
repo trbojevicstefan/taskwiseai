@@ -65,26 +65,25 @@ const PasteActionDialog = () => {
         toast({ title: 'AI is processing your content...', description: 'Please wait a moment.' });
 
         try {
+            // This now calls the unified, powerful AI flow.
             const result = await processPastedContent({ pastedText });
             
-            if (destination === 'meeting' && result.isMeeting && result.meeting) {
+            if (result.isMeeting && result.meeting) {
                  const { meeting } = result;
-                 // 1. Create the meeting using the centralized context function.
                  const newMeeting = await createNewMeeting(meeting);
                  
                  if (newMeeting) {
-                    // 2. Create the linked chat session
+                    // Create BOTH linked sessions
                     const newChat = await createNewChatSession({
                         title: `Chat about "${newMeeting.title}"`,
                         sourceMeetingId: newMeeting.id,
                         initialTasks: newMeeting.extractedTasks,
                         initialPeople: newMeeting.attendees,
                     });
-                    // 3. Create the linked planning session
                     const newPlan = await createNewPlanningSession(newMeeting.summary, newMeeting.extractedTasks, `Plan from "${newMeeting.title}"`, newMeeting.id);
                     
-                    // 4. Update the meeting with links to the new sessions
                     if (newChat && newPlan) {
+                        // Link them back to the meeting object
                         await updateMeeting(newMeeting.id, {
                             chatSessionId: newChat.id,
                             planningSessionId: newPlan.id
@@ -92,16 +91,20 @@ const PasteActionDialog = () => {
                     }
 
                     toast({ title: 'Meeting Processed!', description: `Created a meeting, chat, and plan.` });
-                    // 5. Navigate to the new meeting page
-                    router.push(`/meetings/${newMeeting.id}`);
+                    
+                    // Navigate based on user's initial choice
+                    if (destination === 'chat') router.push('/chat');
+                    else if (destination === 'plan') router.push('/planning');
+                    else router.push(`/meetings`);
                  } else {
                     throw new Error("Failed to create the meeting record.");
                  }
-            } else {
-                 const { tasks, titleSuggestion } = result;
+            } else { // This handles the case where it's NOT a meeting
+                 const { tasks, titleSuggestion, people } = result;
                 switch (destination) {
                     case 'chat':
-                        await createNewChatSession({ title: titleSuggestion, initialMessage: { id: `msg-${Date.now()}`, text: pastedText, sender: 'user', timestamp: Date.now(), name: 'You' }});
+                    case 'meeting': // If user chose "meeting" but AI disagrees, fallback to chat
+                        await createNewChatSession({ title: titleSuggestion, initialMessage: { id: `msg-${Date.now()}`, text: pastedText, sender: 'user', timestamp: Date.now(), name: 'You' }, initialTasks: tasks, initialPeople: people });
                         toast({ title: 'Success!', description: `Created new chat: "${titleSuggestion}"` });
                         router.push('/chat');
                         break;

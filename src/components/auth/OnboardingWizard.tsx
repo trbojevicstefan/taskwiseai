@@ -1,3 +1,4 @@
+
 // src/components/auth/OnboardingWizard.tsx
 "use client";
 
@@ -160,6 +161,7 @@ const OnboardingWizard = () => {
 
         try {
             if (template === 'chat') {
+                // UNIFIED LOGIC: Use the same process as the paste dialog
                 const result = await processPastedContent({ pastedText: meetingTranscriptExample });
                 
                 if (result.isMeeting && result.meeting) {
@@ -172,6 +174,7 @@ const OnboardingWizard = () => {
                         }
                     }
                 } else {
+                    // Fallback if the example is misclassified
                     await createNewChatSession({ title: result.titleSuggestion, initialTasks: result.tasks, initialPeople: result.people });
                     destination = '/chat';
                 }

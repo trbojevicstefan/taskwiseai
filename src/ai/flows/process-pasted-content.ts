@@ -103,6 +103,7 @@ const processPastedContentFlow = ai.defineFlow(
         const isMeeting = classification?.contentType === 'meeting_transcript';
 
         // ALWAYS use the powerful extractTasksFromChat flow.
+        // This is the unified entry point.
         const taskResult = await extractTasksFromChat({
             message: input.pastedText,
             isFirstMessage: true, // Assume pasted content starts a new "session"

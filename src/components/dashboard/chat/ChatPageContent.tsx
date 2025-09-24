@@ -1,3 +1,4 @@
+
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -414,7 +415,7 @@ export default function ChatPageContent() {
       });
   
       const ancestors = getAncestors(taskId, suggestedTasks);
-      ancestors.forEach(ancestorId => {
+      ancestors.reverse().forEach(ancestorId => {
         const ancestorTask = findTaskById(suggestedTasks, ancestorId);
         if (ancestorTask?.subtasks) {
           const allChildrenSelected = ancestorTask.subtasks.every(
@@ -618,6 +619,7 @@ export default function ChatPageContent() {
     if (!activeSessionId) {
         setIsSendingMessage(true);
         try {
+            // ALWAYS use processPastedContent for new sessions.
             const result = await processPastedContent({ pastedText: currentInput });
             
             // If it's a meeting, create everything and navigate.
@@ -633,8 +635,14 @@ export default function ChatPageContent() {
                 }
             } else {
                 // If not a meeting, create a normal chat session
-                await createNewSession({ initialMessage: userMessage, title: result.titleSuggestion, initialTasks: result.tasks, initialPeople: result.people });
-                await processTaskGeneration(currentInput, false);
+                const newSession = await createNewSession({ initialMessage: userMessage, title: result.titleSuggestion, initialTasks: result.tasks, initialPeople: result.people });
+                // We've already processed it, so no need to call processTaskGeneration again. The new session has the tasks.
+                if (newSession?.suggestedTasks && newSession.suggestedTasks.length > 0) {
+                    setSuggestedTasks(newSession.suggestedTasks);
+                }
+                if (newSession?.title) {
+                    setEditableTitle(newSession.title);
+                }
             }
         } catch (error) {
             console.error("Error processing initial message:", error);
@@ -1020,41 +1028,33 @@ export default function ChatPageContent() {
   };
 
   const handleConfirmAssignPerson = (person: Person) => {
-    const assigneeInfo = {
-      uid: person.id,
-      name: person.name,
-      email: person.email ?? null,
-      photoURL: person.avatarUrl ?? null,
-    };
-  
-    // Recursively update the tasks array
     const updateAssigneeRecursively = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
-        return tasks.map(task => {
-            let updatedTask = { ...task };
-            if (selectedTaskIds.has(task.id)) {
-                updatedTask.assignee = {
-                    uid: person.id,
-                    name: person.name,
-                    email: person.email,
-                    photoURL: person.avatarUrl,
-                };
-                updatedTask.assigneeName = person.name; // Also update assigneeName
-            }
-            if (task.subtasks) {
-                updatedTask.subtasks = updateAssigneeRecursively(task.subtasks);
-            }
-            // Use sanitizeTaskForFirestore to ensure consistency
-            return sanitizeTaskForFirestore(updatedTask);
-        });
+      return tasks.map(task => {
+        let updatedTask = { ...task };
+        if (selectedTaskIds.has(task.id)) {
+            updatedTask.assignee = {
+                uid: person.id,
+                name: person.name,
+                email: person.email ?? null, // Use nullish coalescing
+                photoURL: person.avatarUrl ?? null,
+            };
+            updatedTask.assigneeName = person.name;
+        }
+        // Recursively update subtasks if the parent is selected
+        if (updatedTask.subtasks) {
+          updatedTask.subtasks = updateAssigneeRecursively(updatedTask.subtasks);
+        }
+        return sanitizeTaskForFirestore(updatedTask);
+      });
     };
   
     const newExtractedTasks = updateAssigneeRecursively(suggestedTasks);
-    setSuggestedTasks(newExtractedTasks); // Update local state immediately
-    updateActiveSessionSuggestions(newExtractedTasks); // Persist to Firestore
+    setSuggestedTasks(newExtractedTasks);
+    updateActiveSessionSuggestions(newExtractedTasks);
     
     toast({ title: "Tasks Assigned", description: `${selectedTaskIds.size} task branch(es) assigned to ${person.name}.` });
     setIsAssignPersonDialogOpen(false);
-    setSelectedTaskIds(new Set()); // Clear selection
+    setSelectedTaskIds(new Set());
   };
 
   const handleCreatePerson = async (name: string): Promise<string | undefined> => {
@@ -1516,7 +1516,7 @@ export default function ChatPageContent() {
         discoveredPeople={currentSessionPeople}
         existingPeople={people}
       />
-      <SetDueDateDialog
+       <SetDueDateDialog
         isOpen={isSetDueDateDialogOpen}
         onClose={() => setIsSetDueDateDialogOpen(false)}
         onConfirm={handleConfirmSetDueDate}
