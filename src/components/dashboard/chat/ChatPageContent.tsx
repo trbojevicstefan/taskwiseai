@@ -81,10 +81,11 @@ import AssignPersonDialog from '../planning/AssignPersonDialog';
 import DashboardHeader from '../DashboardHeader';
 import { DragSelectSlider } from './DragSelectSlider';
 import { RadialMenu } from './RadialMenu';
-import TaskItem from '../tasks/TaskItem'; // Use the new canonical TaskItem
+import TaskItem from '../tasks/TaskItem'; 
 import ProjectSelectionDialog, { type Project } from './ProjectSelectionDialog';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
 import Link from 'next/link';
+import SetDueDateDialog from '../planning/SetDueDateDialog';
 
 
 const findTaskById = (tasks: ExtractedTaskSchema[], taskId: string): ExtractedTaskSchema | null => {
@@ -997,45 +998,34 @@ export default function ChatPageContent() {
   };
 
   const handleConfirmAssignPerson = (person: Person) => {
-      const assigneeInfo = {
-        uid: person.id,
-        name: person.name,
-        email: person.email || null,
-        photoURL: person.avatarUrl || null,
-      };
-
-      const idsToUpdate = new Set<string>();
-      selectedTaskIds.forEach(id => {
-        const task = findTaskById(suggestedTasks, id);
-        if (task) {
-          getTaskAndAllDescendantIds(task).forEach(descId => idsToUpdate.add(descId));
+    const assigneeInfo = {
+      uid: person.id,
+      name: person.name,
+      email: person.email || null,
+      photoURL: person.avatarUrl || null,
+    };
+  
+    const updateAssigneeRecursively = (nodes: ExtractedTaskSchema[], idsToUpdate: Set<string>): ExtractedTaskSchema[] => {
+      return nodes.map(node => {
+        let newNode = { ...node };
+        if (idsToUpdate.has(node.id)) {
+          newNode.assignee = assigneeInfo;
         }
+        if (node.subtasks) {
+          newNode.subtasks = updateAssigneeRecursively(node.subtasks, idsToUpdate);
+        }
+        return sanitizeTaskForFirestore(newNode);
       });
-      
-      const updateAssigneeRecursively = (nodes: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
-          return nodes.map(node => {
-              if (idsToUpdate.has(node.id)) {
-                  return {
-                      ...node,
-                      assignee: assigneeInfo,
-                      subtasks: node.subtasks ? updateAssigneeRecursively(node.subtasks) : null,
-                  };
-              }
-              if (node.subtasks) {
-                  return { ...node, subtasks: updateAssigneeRecursively(node.subtasks) };
-              }
-              return node;
-          });
-      };
-      
-      const newExtractedTasks = updateAssigneeRecursively(suggestedTasks);
-
-      setSuggestedTasks(newExtractedTasks);
-      updateActiveSessionSuggestions(newExtractedTasks);
-      
-      toast({ title: "Tasks Assigned", description: `${selectedTaskIds.size} task branch(es) assigned to ${person.name}.` });
-      setIsAssignPersonDialogOpen(false);
-      setSelectedTaskIds(new Set()); // Clear selection after assigning
+    };
+  
+    const newExtractedTasks = updateAssigneeRecursively(suggestedTasks, selectedTaskIds);
+  
+    setSuggestedTasks(newExtractedTasks);
+    updateActiveSessionSuggestions(newExtractedTasks);
+    
+    toast({ title: "Tasks Assigned", description: `${selectedTaskIds.size} task branch(es) assigned to ${person.name}.` });
+    setIsAssignPersonDialogOpen(false);
+    setSelectedTaskIds(new Set());
   };
 
   const handleCreatePerson = async (name: string): Promise<string | undefined> => {
