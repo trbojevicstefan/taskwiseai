@@ -1,4 +1,3 @@
-
 // src/components/common/PasteActionDialog.tsx
 "use client";
 
@@ -35,21 +34,18 @@ const Step = ({ children }: { children: React.ReactNode }) => (
     </motion.div>
 );
 
-const ActionButton = ({ icon: Icon, title, description, onClick, disabled, className, children }: { icon: React.ElementType, title: string, description: string, onClick: () => void, disabled: boolean, className: string, children?: React.ReactNode }) => (
-    <div className={`relative p-4 rounded-xl flex items-start text-left text-white transition-all duration-300 transform hover:scale-[1.02] hover:shadow-2xl focus-within:ring-4 focus-within:ring-offset-2 focus-within:ring-offset-background ${className}`}>
+const ActionButton = ({ icon: Icon, title, description, onClick, disabled, className }: { icon: React.ElementType, title: string, description: string, onClick: () => void, disabled: boolean, className: string }) => (
+    <button
+        onClick={onClick}
+        disabled={disabled}
+        className={`w-full p-4 rounded-xl flex items-start text-left text-white transition-all duration-300 transform hover:scale-[1.02] hover:shadow-2xl focus-within:ring-4 focus-within:ring-offset-2 focus-within:ring-offset-background ${className}`}
+    >
         <Icon size={32} className="mr-4 mt-1 flex-shrink-0" />
         <div className="flex-grow">
-            <button
-                onClick={onClick}
-                disabled={disabled}
-                className="w-full text-left"
-            >
-                <p className="font-bold text-lg">{title}</p>
-                <p className="text-sm text-white/80">{description}</p>
-            </button>
+            <p className="font-bold text-lg">{title}</p>
+            <p className="text-sm text-white/80">{description}</p>
         </div>
-        {children}
-    </div>
+    </button>
 );
 
 
@@ -184,9 +180,9 @@ const PasteActionDialog = () => {
                         </div>
                         
                         <div className="flex-shrink-0 grid grid-cols-1 gap-4">
-                            <div className={`relative p-4 rounded-xl flex items-start text-left text-white transition-all duration-300 transform hover:scale-[1.02] hover:shadow-2xl focus-within:ring-4 focus-within:ring-offset-2 focus-within:ring-offset-background bg-gradient-to-br from-blue-500 to-indigo-600 shadow-[0_8px_20px_-10px_rgba(59,130,246,0.5)]`}>
-                                <Users size={32} className="mr-4 mt-1 flex-shrink-0" />
-                                <div className="flex-grow">
+                            <div className="relative p-4 rounded-xl text-white transition-all duration-300 transform hover:scale-[1.02] hover:shadow-2xl focus-within:ring-4 focus-within:ring-offset-2 focus-within:ring-offset-background bg-gradient-to-br from-blue-500 to-indigo-600 shadow-[0_8px_20px_-10px_rgba(59,130,246,0.5)]">
+                                <div className="flex items-start text-left">
+                                    <Users size={32} className="mr-4 mt-1 flex-shrink-0" />
                                     <button
                                         onClick={() => handleSelection('meeting')}
                                         disabled={isProcessing}
@@ -196,19 +192,21 @@ const PasteActionDialog = () => {
                                         <p className="text-sm text-white/80">Extract summary, attendees, and tasks. Creates a meeting, chat, and plan.</p>
                                     </button>
                                 </div>
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button variant="outline" className="ml-2 bg-white/10 border-white/30 hover:bg-white/20 h-auto p-2 text-xs">
-                                            <span className="capitalize">{meetingGranularity}</span>
-                                            <ChevronsUpDown className="ml-1 h-3 w-3"/>
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent>
-                                        <DropdownMenuItem onSelect={() => setMeetingGranularity('light')}>Light</DropdownMenuItem>
-                                        <DropdownMenuItem onSelect={() => setMeetingGranularity('medium')}>Medium</DropdownMenuItem>
-                                        <DropdownMenuItem onSelect={() => setMeetingGranularity('detailed')}>Detailed</DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
+                                <div className="absolute top-4 right-4">
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="outline" className="bg-white/10 border-white/30 hover:bg-white/20 h-auto p-2 text-xs text-white">
+                                                <span className="capitalize">{meetingGranularity}</span>
+                                                <ChevronsUpDown className="ml-1 h-3 w-3"/>
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent>
+                                            <DropdownMenuItem onSelect={() => setMeetingGranularity('light')}>Light</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => setMeetingGranularity('medium')}>Medium</DropdownMenuItem>
+                                            <DropdownMenuItem onSelect={() => setMeetingGranularity('detailed')}>Detailed</DropdownMenuItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </div>
                             </div>
                              <ActionButton
                                 icon={Brain}
