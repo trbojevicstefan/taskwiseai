@@ -14,6 +14,7 @@ import {
   updateMeetingInFirestore,
 } from '@/lib/firebase/firestore';
 
+export type DetailLevel = 'light' | 'medium' | 'detailed';
 
 interface PlanningHistoryContextType {
   planningSessions: PlanningSession[];

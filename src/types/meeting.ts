@@ -1,4 +1,3 @@
-
 // src/types/meeting.ts
 import type { BaseSession } from './chat';
 import type { PersonSchema } from '@/ai/flows/process-pasted-content';
@@ -26,5 +25,9 @@ export interface Meeting extends BaseSession {
   duration?: number;
   overallSentiment?: number; // Changed name for clarity
   speakerActivity?: { name: string; wordCount: number }[]; // Added for activity chart
+  allTaskLevels?: { // Added to store all granularity levels
+    light: ExtractedTaskSchema[],
+    medium: ExtractedTaskSchema[],
+    detailed: ExtractedTaskSchema[],
+  } | null;
 }
-

@@ -1,4 +1,4 @@
-
+// src/components/common/PasteActionDialog.tsx
 "use client";
 
 import React, { useState } from 'react';
@@ -10,10 +10,17 @@ import { usePlanningHistory } from '@/contexts/PlanningHistoryContext';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
 import { useToast } from '@/hooks/use-toast';
 import { processPastedContent } from '@/ai/flows/process-pasted-content';
-
+import type { DetailLevel } from '@/contexts/PlanningHistoryContext'; // Assuming type is defined here or in a shared types file
 import { Button } from '@/components/ui/button';
-import { X, MessageSquare, Brain, Users } from 'lucide-react';
+import { X, MessageSquare, Brain, Users, ChevronsUpDown } from 'lucide-react';
 import CreatingMeetingAnimation from '../auth/CreatingMeetingAnimation';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
 
 const Step = ({ children }: { children: React.ReactNode }) => (
     <motion.div
@@ -27,18 +34,21 @@ const Step = ({ children }: { children: React.ReactNode }) => (
     </motion.div>
 );
 
-const ActionButton = ({ icon: Icon, title, description, onClick, disabled, className }: { icon: React.ElementType, title: string, description: string, onClick: () => void, disabled: boolean, className: string }) => (
-    <button
-        onClick={onClick}
-        disabled={disabled}
-        className={`h-auto w-full p-4 rounded-xl flex items-start text-left text-white transition-all duration-300 transform hover:scale-105 hover:shadow-2xl focus:outline-none focus:ring-4 focus:ring-offset-2 focus:ring-offset-background disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
-    >
+const ActionButton = ({ icon: Icon, title, description, onClick, disabled, className, children }: { icon: React.ElementType, title: string, description: string, onClick: () => void, disabled: boolean, className: string, children?: React.ReactNode }) => (
+    <div className={`relative p-4 rounded-xl flex items-start text-left text-white transition-all duration-300 transform hover:scale-[1.02] hover:shadow-2xl focus:outline-none focus:ring-4 focus:ring-offset-2 focus:ring-offset-background ${className}`}>
         <Icon size={32} className="mr-4 mt-1 flex-shrink-0" />
-        <div className="flex flex-col">
-            <p className="font-bold text-lg">{title}</p>
-            <p className="text-sm text-white/80">{description}</p>
+        <div className="flex-grow">
+            <button
+                onClick={onClick}
+                disabled={disabled}
+                className="w-full text-left"
+            >
+                <p className="font-bold text-lg">{title}</p>
+                <p className="text-sm text-white/80">{description}</p>
+            </button>
         </div>
-    </button>
+        {children}
+    </div>
 );
 
 
@@ -51,6 +61,7 @@ const PasteActionDialog = () => {
     const { createNewMeeting, updateMeeting } = useMeetingHistory();
 
     const [isProcessing, setIsProcessing] = useState(false);
+    const [meetingGranularity, setMeetingGranularity] = useState<DetailLevel>('medium');
 
     const handleClose = () => {
         // Don't close if it's processing
@@ -66,21 +77,38 @@ const PasteActionDialog = () => {
 
         try {
             // This now calls the unified, powerful AI flow.
-            const result = await processPastedContent({ pastedText });
+            const result = await processPastedContent({ 
+                pastedText,
+                requestedDetailLevel: meetingGranularity, // Pass the selected granularity
+            });
             
             if (result.isMeeting && result.meeting) {
                  const { meeting } = result;
-                 const newMeeting = await createNewMeeting(meeting);
+                 // Ensure the main tasks for the meeting are the ones matching the selected granularity
+                 const meetingWithCorrectTasks = {
+                     ...meeting,
+                     extractedTasks: result.tasks,
+                     allTaskLevels: result.allTaskLevels,
+                 };
+                 
+                 const newMeeting = await createNewMeeting(meetingWithCorrectTasks);
                  
                  if (newMeeting) {
-                    // Create BOTH linked sessions
+                    // Create BOTH linked sessions, ensuring they also get the right set of initial tasks
                     const newChat = await createNewChatSession({
                         title: `Chat about "${newMeeting.title}"`,
                         sourceMeetingId: newMeeting.id,
-                        initialTasks: newMeeting.extractedTasks,
+                        initialTasks: newMeeting.extractedTasks, // Use tasks from the new meeting
                         initialPeople: newMeeting.attendees,
+                        allTaskLevels: result.allTaskLevels,
                     });
-                    const newPlan = await createNewPlanningSession(newMeeting.summary, newMeeting.extractedTasks, `Plan from "${newMeeting.title}"`, newMeeting.id);
+                    const newPlan = await createNewPlanningSession(
+                        newMeeting.summary,
+                        newMeeting.extractedTasks, // Use tasks from the new meeting
+                        `Plan from "${newMeeting.title}"`,
+                        result.allTaskLevels,
+                        newMeeting.id
+                    );
                     
                     if (newChat && newPlan) {
                         // Link them back to the meeting object
@@ -109,7 +137,7 @@ const PasteActionDialog = () => {
                         router.push('/chat');
                         break;
                     case 'plan':
-                        await createNewPlanningSession(pastedText, tasks, titleSuggestion);
+                        await createNewPlanningSession(pastedText, tasks, titleSuggestion, result.allTaskLevels);
                         toast({ title: 'Success!', description: `Created new plan: "${titleSuggestion}"` });
                         router.push('/planning');
                         break;
@@ -162,7 +190,21 @@ const PasteActionDialog = () => {
                                  onClick={() => handleSelection('meeting')}
                                  disabled={isProcessing}
                                  className="bg-gradient-to-br from-blue-500 to-indigo-600 shadow-[0_8px_20px_-10px_rgba(59,130,246,0.5)]"
-                             />
+                             >
+                                 <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="outline" className="ml-2 bg-white/10 border-white/30 hover:bg-white/20 h-auto p-2 text-xs">
+                                            <span className="capitalize">{meetingGranularity}</span>
+                                            <ChevronsUpDown className="ml-1 h-3 w-3"/>
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent onClick={(e) => e.stopPropagation()}>
+                                        <DropdownMenuItem onSelect={() => setMeetingGranularity('light')}>Light</DropdownMenuItem>
+                                        <DropdownMenuItem onSelect={() => setMeetingGranularity('medium')}>Medium</DropdownMenuItem>
+                                        <DropdownMenuItem onSelect={() => setMeetingGranularity('detailed')}>Detailed</DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                 </DropdownMenu>
+                            </ActionButton>
                              <ActionButton
                                 icon={Brain}
                                 title="Create Plan"

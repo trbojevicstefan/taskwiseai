@@ -1,4 +1,4 @@
-
+// src/ai/flows/process-pasted-content.ts
 'use server';
 
 /**
@@ -14,9 +14,10 @@ import type { Meeting } from '@/types/meeting';
 import { extractTasksFromChat, type ExtractTasksFromChatInput, type ExtractTasksFromChatOutput } from './extract-tasks';
 import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 
-
+// Include detail level in the input schema
 const ProcessPastedContentInputSchema = z.object({
   pastedText: z.string().describe('The text content pasted by the user.'),
+  requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).default('medium').describe("The user's desired level of task breakdown detail."),
 });
 export type ProcessPastedContentInput = z.infer<typeof ProcessPastedContentInputSchema>;
 
@@ -30,9 +31,20 @@ const ProcessPastedContentOutputSchema = z.object({
       originalTranscript: z.string(),
       summary: z.string().describe("A concise summary of the meeting's key points, decisions, and outcomes."),
       attendees: z.array(z.custom<ExtractTasksFromChatOutput['people'][0]>()),
-      extractedTasks: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()),
+      extractedTasks: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()), // These will be set based on granularity
       title: z.string(),
+      // Adding all task levels to the meeting object
+      allTaskLevels: z.object({
+        light: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()),
+        medium: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()),
+        detailed: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()),
+      }).optional(),
   }).optional().describe('A structured meeting object, returned ONLY if the content is identified as a meeting transcript.'),
+  allTaskLevels: z.object({
+    light: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()),
+    medium: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()),
+    detailed: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()),
+  }).optional(),
 });
 
 export type ProcessPastedContentOutput = z.infer<typeof ProcessPastedContentOutputSchema>;
@@ -44,20 +56,25 @@ export async function processPastedContent(input: ProcessPastedContentInput): Pr
     people: ExtractTasksFromChatOutput['people'],
     titleSuggestion: string,
     isMeeting: boolean,
+    allTaskLevels?: ExtractTasksFromChatOutput['allTaskLevels'],
     meeting?: Omit<Meeting, 'id' | 'userId' | 'createdAt' | 'lastActivityAt' | 'chatSessionId' | 'planningSessionId'>
 }> {
   const result = await processPastedContentFlow(input);
   
   if (result.isMeeting && result.meeting) {
+    // The main 'tasks' are already set by the flow based on granularity.
+    // We just need to sanitize them.
     const meetingTasks = result.meeting.extractedTasks.map(t => sanitizeTaskForFirestore(t as ExtractedTaskSchema));
     return {
         tasks: meetingTasks,
         people: result.meeting.attendees,
         titleSuggestion: result.meeting.title,
         isMeeting: true,
+        allTaskLevels: result.allTaskLevels,
         meeting: {
             ...result.meeting,
             extractedTasks: meetingTasks,
+            allTaskLevels: result.allTaskLevels, // Pass all levels through
         }
     }
   }
@@ -69,6 +86,7 @@ export async function processPastedContent(input: ProcessPastedContentInput): Pr
     people: result.people || [],
     titleSuggestion: result.titleSuggestion,
     isMeeting: false,
+    allTaskLevels: result.allTaskLevels,
   };
 }
 
@@ -108,6 +126,7 @@ const processPastedContentFlow = ai.defineFlow(
             message: input.pastedText,
             isFirstMessage: true, // Assume pasted content starts a new "session"
             sourceMeetingTranscript: isMeeting ? input.pastedText : undefined, // Provide transcript if it is a meeting
+            requestedDetailLevel: input.requestedDetailLevel, // Pass through the requested granularity
         });
         
         if (!taskResult) {
@@ -120,13 +139,15 @@ const processPastedContentFlow = ai.defineFlow(
                 isMeeting: true,
                 titleSuggestion: meetingTitle,
                 people: taskResult.people || [],
-                tasks: [], // No general tasks when it's a meeting
+                tasks: taskResult.tasks || [], // This list is now correctly based on granularity
+                allTaskLevels: taskResult.allTaskLevels,
                 meeting: {
                     originalTranscript: input.pastedText,
                     summary: taskResult.meetingSummary || taskResult.chatResponseText, // Prioritize the real summary
                     attendees: taskResult.people || [],
-                    extractedTasks: taskResult.tasks || [], 
+                    extractedTasks: taskResult.tasks || [], // This list is also based on granularity
                     title: meetingTitle,
+                    allTaskLevels: taskResult.allTaskLevels, // Store all levels
                 }
             };
         }
@@ -136,7 +157,8 @@ const processPastedContentFlow = ai.defineFlow(
             isMeeting: false,
             tasks: taskResult.tasks,
             people: taskResult.people,
-            titleSuggestion: taskResult.sessionTitle || 'New Plan from Paste'
+            titleSuggestion: taskResult.sessionTitle || 'New Plan from Paste',
+            allTaskLevels: taskResult.allTaskLevels,
         };
     }
 );
