@@ -8,6 +8,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  CardDescription,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,7 +27,6 @@ import {
   SheetContent,
   SheetHeader,
   SheetTitle,
-  SheetDescription,
 } from "@/components/ui/sheet";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
@@ -260,11 +260,13 @@ function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
   
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="text-left h-full">
-      <Card
+      <div
         onClick={() => onOpen(m.id)}
-        className="cursor-pointer group relative overflow-hidden rounded-2xl border-border/60 shadow-sm hover:shadow-md transition-shadow h-full flex flex-col bg-card/60 dark:bg-black/30 backdrop-blur-sm"
+        className={`cursor-pointer group relative overflow-hidden rounded-2xl border-border/60 shadow-sm hover:shadow-md transition-shadow h-full flex flex-col bg-card/60 dark:bg-black/30 backdrop-blur-sm bg-gradient-to-br ${f.gradient}`}
       >
-        <CardHeader className={`relative pb-3 p-4 bg-gradient-to-r ${f.gradient}`}>
+        <div className="absolute inset-0 bg-black/50 group-hover:bg-black/40 transition-colors" />
+        <div className="absolute inset-0 bg-grid-slate-100/[0.03] bg-center [mask-image:linear-gradient(180deg,white,rgba(255,255,255,0))]"></div>
+        <CardHeader className="relative pb-3 p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <CardTitle className="text-base font-semibold tracking-[-0.01em] line-clamp-2 text-white/90">{m.title}</CardTitle>
@@ -283,16 +285,16 @@ function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
         <CardContent className="relative flex-grow flex flex-col p-4">
           <div className="grid grid-cols-5 gap-4 items-center">
             <div className="col-span-3">
-              <div className="text-xs text-muted-foreground mb-1">Activity</div>
-              <div className="text-foreground/70"><Sparkline data={[12, 18, 14, 22, 20, 26, 25, 30]} /></div>
+              <div className="text-xs text-white/60 mb-1">Activity</div>
+              <div className="text-white/70"><Sparkline data={[12, 18, 14, 22, 20, 26, 25, 30]} /></div>
             </div>
-            <div className="col-span-2 flex flex-col gap-3">
+            <div className="col-span-2 flex flex-col gap-3 text-white/80">
               <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={m.attendees?.length || 0} />
               <Stat icon={<Clock className="h-4 w-4" />} label="min" value={m.duration || Math.floor(Math.random() * 30 + 20)} />
               <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={m.extractedTasks?.length || 0} />
             </div>
           </div>
-          <Separator className="my-4" />
+          <Separator className="my-4 bg-white/10" />
           <div className="flex flex-wrap items-center justify-between gap-3">
              <AvatarGroup images={(m.attendees || []).map((p: any) => `https://api.dicebear.com/8.x/initials/svg?seed=${p.name}`)} />
             <div className="flex items-center gap-1 shrink-0">
@@ -303,7 +305,7 @@ function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
             </div>
           </div>
         </CardContent>
-      </Card>
+      </div>
     </motion.div>
   );
 }
