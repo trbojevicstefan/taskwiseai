@@ -12,6 +12,7 @@ import {
   updatePlanningSessionInFirestore,
   deletePlanningSessionFromFirestore,
   sanitizeTaskForFirestore, // Make sure this is imported
+  updateMeetingInFirestore,
 } from '@/lib/firebase/firestore';
 
 
@@ -139,7 +140,13 @@ export const PlanningHistoryProvider = ({ children }: { children: ReactNode }) =
 
   const deletePlanningSession = useCallback(async (sessionId: string) => {
     if (!user?.uid) return;
+    const sessionToDelete = planningSessions.find(s => s.id === sessionId);
     try {
+      // First, unlink from the meeting if necessary
+      if (sessionToDelete?.sourceMeetingId) {
+          await updateMeetingInFirestore(user.uid, sessionToDelete.sourceMeetingId, { planningSessionId: null });
+      }
+      // Then, delete the planning session document
       await deletePlanningSessionFromFirestore(user.uid, sessionId);
       if (activePlanningSessionId === sessionId) {
         setActivePlanningSessionIdState(null); 
@@ -149,7 +156,7 @@ export const PlanningHistoryProvider = ({ children }: { children: ReactNode }) =
       console.error("Failed to delete plan from Firestore", error);
       toast({ title: "Error", description: "Could not delete plan.", variant: "destructive" });
     }
-  }, [user, toast, activePlanningSessionId]);
+  }, [user, toast, activePlanningSessionId, planningSessions]);
 
   return (
     <PlanningHistoryContext.Provider value={{

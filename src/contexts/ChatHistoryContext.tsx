@@ -13,11 +13,12 @@ import {
   deleteChatSessionFromFirestore,
   updateMeetingInFirestore,
 } from '@/lib/firebase/firestore';
+import { v4 as uuidv4 } from 'uuid';
 
 // Helper function to sanitize ExtractedTaskSchema for Firestore
 function sanitizeTaskForFirestore(task: ExtractedTaskSchema): ExtractedTaskSchema {
   return {
-    id: task.id,
+    id: task.id || uuidv4(),
     title: task.title,
     description: task.description ?? null,
     priority: task.priority || 'medium',
@@ -70,7 +71,7 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
       const unsubscribe = onUserChatSessionsSnapshot(user.uid, (loadedSessions) => {
         const sanitizedSessions = loadedSessions.map(s => ({
           ...s,
-          suggestedTasks: (s.suggestedTasks || []).map(sanitizeTaskForFirestore), // Sanitize on load too
+          suggestedTasks: (s.suggestedTasks || []).map(t => sanitizeTaskForFirestore(t as ExtractedTaskSchema)),
           createdAt: s.createdAt, 
           lastActivityAt: s.lastActivityAt,
           people: s.people || [], // Ensure people is an array
@@ -224,14 +225,21 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
 
   const deleteSession = useCallback(async (sessionId: string) => {
     if (!user?.uid) return;
+    const sessionToDelete = sessions.find(s => s.id === sessionId);
+
     try {
+      // First, unlink from the meeting if necessary
+      if (sessionToDelete?.sourceMeetingId) {
+        await updateMeetingInFirestore(user.uid, sessionToDelete.sourceMeetingId, { chatSessionId: null });
+      }
+      // Then, delete the chat session document
       await deleteChatSessionFromFirestore(user.uid, sessionId);
       toast({ title: "Session Deleted", description: "The chat session has been removed." });
     } catch (error) {
       console.error("Failed to delete session from Firestore", error);
       toast({ title: "Error", description: "Could not delete session.", variant: "destructive" });
     }
-  }, [user, toast]);
+  }, [user, toast, sessions]);
 
   const updateActiveSessionSuggestions = useCallback(async (newSuggestions: ExtractedTaskSchema[]) => {
     if (!user?.uid || !activeSessionId) return;
