@@ -9,6 +9,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  CardDescription,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -269,18 +270,19 @@ function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
             className={`absolute inset-0 bg-gradient-to-br ${f.gradient} opacity-0 group-hover/card:opacity-20 transition-opacity duration-300`}
         />
 
-        <CardHeader className="relative pb-3 p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <CardTitle className="text-base font-semibold tracking-[-0.01em] line-clamp-2 text-foreground">{m.title}</CardTitle>
+        <CardHeader className="relative p-4">
+            <div className={`absolute -top-12 -left-12 w-48 h-48 bg-gradient-to-br ${f.gradient} opacity-20 dark:opacity-10 blur-3xl rounded-full`} />
+            <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <CardTitle className="text-base font-semibold tracking-[-0.01em] line-clamp-2 text-foreground">{m.title}</CardTitle>
+                </div>
+                <div className="text-right shrink-0">
+                    <p className="font-semibold text-foreground text-lg">{m.lastActivityAt ? format(m.lastActivityAt.toDate(), 'MMM d') : ''}</p>
+                    <p className="text-[11px] text-muted-foreground">{m.lastActivityAt ? formatDistanceToNow(m.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}</p>
+                </div>
             </div>
-            <div className="text-right shrink-0">
-              <p className="font-semibold text-foreground text-lg">{m.lastActivityAt ? format(m.lastActivityAt.toDate(), 'MMM d') : ''}</p>
-              <p className="text-[11px] text-muted-foreground">{m.lastActivityAt ? formatDistanceToNow(m.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}</p>
-            </div>
-          </div>
         </CardHeader>
-        <CardContent className="relative flex-grow flex flex-col p-4">
+        <CardContent className="relative flex-grow flex flex-col p-4 pt-0">
           <div className="grid grid-cols-5 gap-4 items-center">
             <div className="col-span-3">
               <div className="text-xs text-muted-foreground mb-1">Activity</div>
@@ -314,33 +316,24 @@ function SummaryHeader({ meetings }: { meetings: any[] }) {
   const avgSent = total > 0 ? Math.round((meetings.reduce((s, m) => s + (m.sentiment || 0.7), 0) / total) * 100) : 75;
   return (
     <div className="grid gap-4 md:grid-cols-3">
-      <Card className="rounded-2xl bg-card/50 backdrop-blur-sm border-border/20">
-        <CardContent className="p-5 flex items-center justify-between">
-          <div>
-            <p className="text-sm text-muted-foreground mb-1">Total Meetings</p>
-            <p className="text-4xl font-bold tracking-tight text-primary">{total}</p>
-          </div>
-          <div className="h-12 w-12 rounded-xl grid place-content-center bg-primary/10 text-primary"><CalendarClock className="h-6 w-6" /></div>
-        </CardContent>
-      </Card>
-      <Card className="rounded-2xl bg-card/50 backdrop-blur-sm border-border/20">
-        <CardContent className="p-5 flex items-center justify-between">
-          <div>
-            <p className="text-sm text-muted-foreground mb-1">Open Actions</p>
-            <p className="text-4xl font-bold tracking-tight text-emerald-500">{actions}</p>
-          </div>
-          <div className="h-12 w-12 rounded-xl grid place-content-center bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"><ListTodo className="h-6 w-6" /></div>
-        </CardContent>
-      </Card>
-      <Card className="rounded-2xl bg-card/50 backdrop-blur-sm border-border/20">
-        <CardContent className="p-5 flex items-center justify-between">
-          <div>
-            <p className="text-sm text-muted-foreground mb-1">Avg. Sentiment</p>
-            <p className="text-4xl font-bold tracking-tight text-rose-500">{avgSent}%</p>
-          </div>
-          <div className="h-12 w-12 rounded-xl grid place-content-center bg-rose-500/10 text-rose-600 dark:text-rose-400"><CheckCircle2 className="h-6 w-6" /></div>
-        </CardContent>
-      </Card>
+        <Card className="rounded-2xl bg-card/50 backdrop-blur-sm border-border/20">
+            <CardContent className="p-5">
+                <p className="text-sm text-muted-foreground mb-1">Total Meetings</p>
+                <p className="text-4xl font-bold tracking-tight text-primary">{total}</p>
+            </CardContent>
+        </Card>
+        <Card className="rounded-2xl bg-card/50 backdrop-blur-sm border-border/20">
+            <CardContent className="p-5">
+                <p className="text-sm text-muted-foreground mb-1">Open Actions</p>
+                <p className="text-4xl font-bold tracking-tight text-emerald-400">{actions}</p>
+            </CardContent>
+        </Card>
+        <Card className="rounded-2xl bg-card/50 backdrop-blur-sm border-border/20">
+            <CardContent className="p-5">
+                <p className="text-sm text-muted-foreground mb-1">Avg. Sentiment</p>
+                <p className="text-4xl font-bold tracking-tight text-rose-400">{avgSent}%</p>
+            </CardContent>
+        </Card>
     </div>
   );
 }
@@ -450,7 +443,7 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
     const meeting = useMemo(() => meetings.find((m) => m.id === id) || null, [id, meetings]);
     
     const details = id ? meetingDetails[id as keyof typeof meetingDetails] || meetingDetails.m1 : null;
-    const f = flavorMap[meeting?.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'];
+    const f = meeting ? flavorMap[meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'] : null;
 
     if (isLoadingMeetingHistory && id) {
       return (
@@ -467,7 +460,7 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
     return (
       <Sheet open={!!id} onOpenChange={(open) => { if (!open) onClose(); }}>
         <SheetContent side="right" className="w-full sm:max-w-2xl p-0">
-        {meeting && details && (
+        {meeting && details && f && (
           <div className="h-full grid grid-rows-[auto,1fr]">
             <div className="relative px-6 pt-6 pb-4 border-b">
               <div className={`absolute inset-x-0 -top-24 h-32 bg-gradient-to-r ${f.gradient} opacity-25 blur-2xl`} />
@@ -558,7 +551,7 @@ export default function MeetingsGallery() {
       <>
         <DashboardHeader pageIcon={null} pageTitle="" />
         <div className="flex-grow flex items-center justify-center p-8">
-            <Card className="max-w-lg text-center p-8 border-dashed shadow-none">
+            <Card className="max-w-lg text-center p-8 border-dashed shadow-none bg-card/50 backdrop-blur-sm">
                 <CardHeader>
                     <div className="mx-auto w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-4">
                         <Users className="h-8 w-8 text-primary"/>
