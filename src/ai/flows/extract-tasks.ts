@@ -96,7 +96,9 @@ The user wants to add sub-tasks to an existing task.
 {{else if existingTasks}}
 **Scenario: Modifying an Existing Task List**
 The user wants to add, remove, or change their current tasks.
--   **Current Task List (JSON):** \`\`\`json\n{{{existingTasksJSON}}}\n\`\`\`
+-   **Current Task List (JSON):** \`\`\`json
+{{{existingTasksJSON}}}
+\`\`\`
 -   **User's Request:** "{{{message}}}"
 -   **Instructions:**
     1.  Analyze the user's request to understand the desired modifications.
