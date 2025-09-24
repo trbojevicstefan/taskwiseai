@@ -1,4 +1,3 @@
-
 // src/contexts/PlanningHistoryContext.tsx
 "use client";
 
@@ -21,7 +20,13 @@ interface PlanningHistoryContextType {
   activePlanningSessionId: string | null;
   isLoadingPlanningHistory: boolean;
   setActivePlanningSessionId: (sessionId: string | null) => void;
-  createNewPlanningSession: (inputText: string, extractedTasks: ExtractedTaskSchema[], title?: string, sourceMeetingId?: string) => Promise<PlanningSession | undefined>;
+  createNewPlanningSession: (
+    inputText: string, 
+    extractedTasks: ExtractedTaskSchema[], 
+    title?: string, 
+    allTaskLevels?: any, // Accept allTaskLevels
+    sourceMeetingId?: string
+  ) => Promise<PlanningSession | undefined>;
   getActivePlanningSession: () => PlanningSession | undefined;
   updatePlanningSessionTitle: (sessionId: string, newTitle: string) => Promise<void>;
   deletePlanningSession: (sessionId: string) => Promise<void>;
@@ -70,7 +75,13 @@ export const PlanningHistoryProvider = ({ children }: { children: ReactNode }) =
     setActivePlanningSessionIdState(sessionId);
   }, []);
 
-  const createNewPlanningSession = useCallback(async (inputText: string, extractedTasks: ExtractedTaskSchema[], title?: string, sourceMeetingId?: string): Promise<PlanningSession | undefined> => {
+  const createNewPlanningSession = useCallback(async (
+    inputText: string, 
+    extractedTasks: ExtractedTaskSchema[], 
+    title?: string, 
+    allTaskLevels?: any,
+    sourceMeetingId?: string
+  ): Promise<PlanningSession | undefined> => {
     if (!user?.uid) {
       toast({ title: "Error", description: "You must be logged in.", variant: "destructive" });
       return undefined;
@@ -86,6 +97,7 @@ export const PlanningHistoryProvider = ({ children }: { children: ReactNode }) =
       extractedTasks: sanitizedExtractedTasks,
       folderId: null,
       sourceMeetingId: sourceMeetingId || null,
+      allTaskLevels: allTaskLevels || null,
     };
     try {
       const newSessionId = await addPlanningSessionToFirestore(user.uid, newSessionData);

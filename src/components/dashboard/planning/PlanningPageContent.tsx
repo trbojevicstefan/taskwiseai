@@ -5,7 +5,7 @@ import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input'; // Added for title editing
-import { Loader2, Sparkles, Brain, ListTree, Share2, PlusCircle, Settings, Edit2, AlertTriangle, X, CalendarDays, Zap as SimplifyIcon, Copy, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, Users, Code, Bot, UserPlus } from 'lucide-react';
+import { Loader2, Sparkles, Brain, ListTree, Share2, PlusCircle, Settings, Edit2, AlertTriangle, X, CalendarDays, Zap as SimplifyIcon, Copy, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, Users, Code, Bot, UserPlus, ListFilter } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { extractTasksFromChat, type ExtractTasksFromChatInput, type ExtractTasksFromChatOutput } from '@/ai/flows/extract-tasks';
 import { generateResearchBrief, type GenerateResearchBriefInput, type GenerateResearchBriefOutput } from '@/ai/flows/generate-research-brief-flow';
@@ -54,6 +54,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuPortal,
   DropdownMenuSubContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
 } from "@/components/ui/dropdown-menu";
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -75,6 +77,7 @@ import DashboardHeader from '../DashboardHeader';
 import SelectionToolbar from '../common/SelectionToolbar';
 import { v4 as uuidv4 } from 'uuid';
 
+type DetailLevel = 'light' | 'medium' | 'detailed';
 
 // Helper to sanitize a single task for Firestore compatibility
 const sanitizeTaskForInternalState = (task: any): DisplayTask => {
@@ -228,6 +231,7 @@ export default function PlanningPageContent() {
   const [taskToAssign, setTaskToAssign] = useState<DisplayTask | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [isLoadingPeople, setIsLoadingPeople] = useState(true);
+  const [currentDetailLevel, setCurrentDetailLevel] = useState<DetailLevel>('medium');
 
 
   const stableGetActivePlanningSession = useCallback(getActivePlanningSession, [getActivePlanningSession]);
@@ -266,6 +270,16 @@ export default function PlanningPageContent() {
     }
     setIsEditingTitle(false); // Ensure editing mode is off when session changes
   }, [activePlanningSessionId, stableGetActivePlanningSession]);
+
+  useEffect(() => {
+    const activeSession = getActivePlanningSession();
+    if (!activeSession?.allTaskLevels) {
+      setExtractedTasks(activeSession?.extractedTasks || []);
+      return;
+    }
+    const newTasks = activeSession.allTaskLevels[currentDetailLevel] || activeSession.extractedTasks || [];
+    setExtractedTasks(newTasks);
+  }, [currentDetailLevel, activePlanningSessionId, getActivePlanningSession]);
 
   useEffect(() => {
     if (selectedTaskIds.size > 0) {
@@ -337,18 +351,16 @@ export default function PlanningPageContent() {
         : typedInput;
 
     try {
-      const extractInput: ExtractTasksFromChatInput = { message: fullPrompt }; 
+      const extractInput: ExtractTasksFromChatInput = { 
+          message: fullPrompt,
+          requestedDetailLevel: currentDetailLevel,
+      }; 
       const result: ExtractTasksFromChatOutput = await extractTasksFromChat(extractInput);
+      
       let newDisplayTasks: DisplayTask[] = [];
 
       if (result.tasks && result.tasks.length > 0) {
-        const assignUniqueIds = (tasks: any[]): DisplayTask[] => 
-            tasks.map((task) => sanitizeTaskForInternalState({ 
-                ...task, 
-                id: uuidv4(), 
-                subtasks: task.subtasks ? assignUniqueIds(task.subtasks) : null 
-            }));
-        newDisplayTasks = assignUniqueIds(result.tasks);
+        newDisplayTasks = result.tasks.map(t => sanitizeTaskForInternalState(t as DisplayTask));
         setExtractedTasks(newDisplayTasks);
         toast({ title: "Plan Generated!", description: `${newDisplayTasks.length} macro task(s) identified.` });
         setIsInputAreaVisible(false); 
@@ -359,10 +371,19 @@ export default function PlanningPageContent() {
       }
 
       if (activePlanningSessionId) {
-        updateActivePlanningSession({ inputText: pastedContent, extractedTasks: newDisplayTasks.map(sanitizeTaskForFirestoreUtil) });
+        updateActivePlanningSession({ 
+            inputText: pastedContent, 
+            extractedTasks: newDisplayTasks.map(sanitizeTaskForFirestoreUtil),
+            allTaskLevels: result.allTaskLevels as any, // Save all levels
+        });
         setEditableTitle(getActivePlanningSession()?.title || typedInput.substring(0,40) || "Updated Plan");
       } else {
-        const newSession = await createNewPlanningSession(pastedContent, newDisplayTasks.map(sanitizeTaskForFirestoreUtil), typedInput);
+        const newSession = await createNewPlanningSession(
+            pastedContent, 
+            newDisplayTasks.map(sanitizeTaskForFirestoreUtil), 
+            typedInput,
+            result.allTaskLevels as any // Pass all levels to new session
+        );
         if(newSession) setEditableTitle(newSession.title);
       }
       setTypedInput(''); // Clear typed input after generation
@@ -1049,6 +1070,20 @@ export default function PlanningPageContent() {
     <>
       <div className="flex flex-col h-full bg-background">
         <DashboardHeader pageIcon={Brain} pageTitle={headerTitle}>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" disabled={!activePlanningSessionId} className="gem-button bg-background">
+                    <ListFilter className="mr-2 h-4 w-4" /> <span>{currentDetailLevel.charAt(0).toUpperCase() + currentDetailLevel.slice(1)}</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuRadioGroup value={currentDetailLevel} onValueChange={(v) => setCurrentDetailLevel(v as DetailLevel)}>
+                  <DropdownMenuRadioItem value="light">Light</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="medium">Medium</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="detailed">Detailed</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm" disabled={!activePlanningSessionId} className="gem-button bg-background">

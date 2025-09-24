@@ -1,4 +1,3 @@
-
 // src/types/chat.ts
 import type { AppUser } from '@/contexts/AuthContext';
 import type { PersonSchema } from '@/ai/flows/process-pasted-content';
@@ -47,6 +46,11 @@ export interface ChatSession extends BaseSession {
   suggestedTasks: ExtractedTaskSchema[];
   people?: PersonSchema[]; // Added to store discovered people
   sourceMeetingId?: string | null; // New: Link back to a meeting
+  allTaskLevels?: {
+    light: ExtractedTaskSchema[],
+    medium: ExtractedTaskSchema[],
+    detailed: ExtractedTaskSchema[],
+  } | null;
 }
 
 export interface PlanningSession extends BaseSession {
@@ -54,6 +58,11 @@ export interface PlanningSession extends BaseSession {
   extractedTasks: ExtractedTaskSchema[]; 
   projectId?: string;
   sourceMeetingId?: string | null; // New: Link back to a meeting
+  allTaskLevels?: {
+    light: ExtractedTaskSchema[],
+    medium: ExtractedTaskSchema[],
+    detailed: ExtractedTaskSchema[],
+  } | null;
 }
 
 export interface ExploreSession extends BaseSession {

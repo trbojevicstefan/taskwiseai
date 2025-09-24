@@ -46,6 +46,7 @@ interface ChatHistoryContextType {
     sourceMeetingId?: string;
     initialTasks?: ExtractedTaskSchema[];
     initialPeople?: any[];
+    allTaskLevels?: any;
   }) => Promise<ChatSession | undefined>;
   addMessageToActiveSession: (message: Message) => Promise<void>;
   getActiveSession: () => ChatSession | undefined;
@@ -106,8 +107,9 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
     sourceMeetingId?: string;
     initialTasks?: ExtractedTaskSchema[];
     initialPeople?: any[];
+    allTaskLevels?: any;
   } = {}): Promise<ChatSession | undefined> => {
-    const { initialMessage, title, sourceMeetingId, initialTasks, initialPeople } = options;
+    const { initialMessage, title, sourceMeetingId, initialTasks, initialPeople, allTaskLevels } = options;
 
     if (!user?.uid) {
       toast({ title: "Error", description: "You must be logged in to create a session.", variant: "destructive" });
@@ -123,6 +125,7 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
       people: initialPeople || [],
       folderId: null,
       sourceMeetingId: sourceMeetingId || null,
+      allTaskLevels: allTaskLevels || null,
     };
     try {
       const newSessionId = await addChatSessionToFirestore(user.uid, newSessionData);
