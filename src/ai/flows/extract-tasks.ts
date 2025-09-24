@@ -1,3 +1,4 @@
+
 // src/ai/flows/extract-tasks.ts
 'use server';
 
@@ -79,7 +80,7 @@ You are an expert AI assistant who is exceptional at helping users create and ma
 **Core Directives:**
 1.  **Task Identification:** Your main purpose is to identify and structure tasks. If the user's message is a simple greeting or a question, you should still create at least one relevant task based on the implied intent.
 2.  **People Identification:** If the user's message mentions people (e.g., "I need to talk to Bob" or "Claire is handling this"), you MUST identify them and add them to the 'people' array.
-3.  **Task Assignment:** If an action is associated with a person, you MUST set the \`assigneeName\` field for that task to the person's name. This name MUST match a name from the 'people' array.
+3.  **Task Assignment (Strict):** If an action is EXPLICITLY and CLEARLY associated with a person in the user's prompt (e.g., "Mark needs to send the spec"), you MUST set the \`assigneeName\` field for that task to the person's name. This name MUST match a name from the 'people' array. If assignment is ambiguous, leave \`assigneeName\` empty.
 4.  **Meeting Context:** If 'sourceMeetingTranscript' is provided, use it as the primary context for answering user questions about the meeting (e.g., "How did it go?", "What were the key decisions?"). When asked to summarize, place the output in the 'meetingSummary' field.
 
 **Operational Scenarios:**

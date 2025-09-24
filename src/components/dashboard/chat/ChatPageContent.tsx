@@ -1,3 +1,4 @@
+
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -206,14 +207,6 @@ const MessageDisplay: React.FC<{ message: ChatMessageType; onShowFullText: (text
 };
 
 
-type SuggestionFilter = "all" | "people" | "general";
-const suggestionFilters: { key: SuggestionFilter; label: string }[] = [
-    { key: "all", label: "View All" },
-    { key: "people", label: "People Tasks" },
-    { key: "general", label: "General Tasks" },
-];
-
-
 export default function ChatPageContent() {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -262,8 +255,6 @@ export default function ChatPageContent() {
   const [isDiscoveryDialogOpen, setIsDiscoveryDialogOpen] = useState(false);
 
   const [isSuggestionsPanelOpen, setIsSuggestionsPanelOpen] = useState(true);
-  
-  const [suggestionFilter, setSuggestionFilter] = useState<SuggestionFilter>("all");
   
   const [radialMenuState, setRadialMenuState] = useState<{ open: boolean; x: number; y: number }>({ open: false, x: 0, y: 0 });
   const [isSelectionDragging, setIsSelectionDragging] = useState(false);
@@ -1013,17 +1004,20 @@ export default function ChatPageContent() {
 
     let tasksMarked = 0;
     const markTasksAsAdded = (nodes: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
-      return nodes.map(node => {
-        let newNode = { ...node };
-        if (selectedTaskIds.has(node.id)) {
-          newNode.assignee = assigneeInfo;
-          tasksMarked++;
-        }
-        if (node.subtasks) {
-          newNode.subtasks = markTasksAsAdded(node.subtasks);
-        }
-        return newNode;
-      });
+        return nodes.map(node => {
+            if (selectedTaskIds.has(node.id)) {
+                tasksMarked++;
+                return {
+                    ...node,
+                    assignee: assigneeInfo,
+                    subtasks: node.subtasks ? markTasksAsAdded(node.subtasks) : null,
+                };
+            }
+            if (node.subtasks) {
+                return { ...node, subtasks: markTasksAsAdded(node.subtasks) };
+            }
+            return node;
+        });
     };
     
     const newExtractedTasks = markTasksAsAdded(suggestedTasks);
@@ -1139,7 +1133,6 @@ export default function ChatPageContent() {
       folders.map(f => [f.id, { ...f, children: [] }])
     );
     const rootFolders: (Folder & { children: Folder[] })[] = [];
-
     folders.forEach(f => {
         const folderWithChildren = folderMap.get(f.id)!;
         if (f.parentId && folderMap.has(f.parentId)) {
@@ -1157,64 +1150,6 @@ export default function ChatPageContent() {
   const currentFolderId = currentSession?.folderId;
   const currentSessionPeople = currentSession?.people || [];
   const sourceMeeting = currentSession?.sourceMeetingId ? meetings.find(m => m.id === currentSession.sourceMeetingId) : undefined;
-  
-  const tasksGroupedByPerson = useMemo(() => {
-    const personMap: { [key: string]: ExtractedTaskSchema[] } = {};
-    const generalTasks: ExtractedTaskSchema[] = [];
-
-    const groupTasks = (tasks: ExtractedTaskSchema[]) => {
-        tasks.forEach(task => {
-            if (task.assigneeName) {
-                if (!personMap[task.assigneeName]) {
-                    personMap[task.assigneeName] = [];
-                }
-                personMap[task.assigneeName].push(task);
-            } else {
-                generalTasks.push(task);
-            }
-        });
-    };
-
-    groupTasks(suggestedTasks);
-    
-    const personGroups: ExtractedTaskSchema[] = Object.entries(personMap).map(([name, tasks]) => ({
-        id: `person-group-${name}`,
-        title: name,
-        subtasks: tasks,
-        priority: 'medium',
-        isPersonGroup: true,
-    }));
-
-    if (generalTasks.length > 0) {
-        personGroups.push({
-            id: 'general-tasks-group',
-            title: 'General Tasks',
-            subtasks: generalTasks,
-            priority: 'medium',
-            isPersonGroup: true,
-        });
-    }
-
-    return personGroups;
-  }, [suggestedTasks]);
-
-
-  const filteredSuggestions = useMemo(() => {
-    if (suggestionFilter === 'all') {
-      return tasksGroupedByPerson;
-    }
-    if (suggestionFilter === 'people') {
-      return tasksGroupedByPerson.filter(task => task.id !== 'general-tasks-group');
-    }
-    if (suggestionFilter === 'general') {
-      return tasksGroupedByPerson.filter(task => task.id === 'general-tasks-group');
-    }
-    return [];
-  }, [suggestionFilter, tasksGroupedByPerson]);
-
-  const handleFilterChange = (filter: SuggestionFilter) => {
-      setSuggestionFilter(filter);
-  };
   
   const handleEditSelected = () => {
     if (selectedTaskIds.size === 0) return;
@@ -1320,21 +1255,6 @@ export default function ChatPageContent() {
     <div className="flex flex-col h-full bg-card/80 backdrop-blur-sm border-l border-border relative">
         <div className="p-4 border-b flex-wrap flex sm:flex-nowrap items-center justify-between gap-2 sticky top-0 bg-background/80 z-10">
              <div className="flex items-center gap-2">
-                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm" className="h-8">
-                            <ListFilter className="mr-2 h-4 w-4"/>
-                            {suggestionFilters.find(f => f.key === suggestionFilter)?.label}
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                        <DropdownMenuRadioGroup value={suggestionFilter} onValueChange={(v) => handleFilterChange(v as SuggestionFilter)}>
-                            {suggestionFilters.map(f => (
-                                <DropdownMenuRadioItem key={f.key} value={f.key}>{f.label}</DropdownMenuRadioItem>
-                            ))}
-                        </DropdownMenuRadioGroup>
-                    </DropdownMenuContent>
-                </DropdownMenu>
                 {currentSessionPeople.length > 0 && (
                     <Button onClick={() => setIsDiscoveryDialogOpen(true)} variant="outline" size="sm" className="h-8 relative">
                        <Users className="mr-2 h-4 w-4"/> People
@@ -1352,8 +1272,8 @@ export default function ChatPageContent() {
         <div className="flex-1 flex min-h-0">
           <ScrollArea className="flex-1" id="suggestion-scroll-area">
              <div className={cn("p-2 space-y-1 rounded-lg", isSelectionDragging && 'select-none')}>
-              {filteredSuggestions.length > 0 ? (
-                  filteredSuggestions.map(task => (
+              {suggestedTasks.length > 0 ? (
+                  suggestedTasks.map(task => (
                     <TaskItem
                         key={task.id}
                         task={task}
@@ -1508,7 +1428,7 @@ export default function ChatPageContent() {
                               disabled={isSendingMessage || (!activeSessionId && !inputValue) || isProcessingAiAction}
                           />
                       </div>
-                      <Button onClick={handleSendMessage} disabled={isSendingMessage || !inputValue.trim() || isProcessingAiAction} className="bg-primary text-primary-foreground hover:bg-primary/90"><Send className="h-5 w-5 mr-0 sm:mr-2" /><span className="hidden sm:inline">Send</span></Button>
+                      <Button onClick={handleSendMessage} disabled={isSendingMessage || !inputValue.trim() || isProcessingAiAction} className="bg-primary hover:bg-primary/90 text-primary-foreground"><Send className="h-5 w-5 mr-0 sm:mr-2" /><span className="hidden sm:inline">Send</span></Button>
                   </div>
               </div>
             </div>
