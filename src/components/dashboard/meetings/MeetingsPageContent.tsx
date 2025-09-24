@@ -124,8 +124,8 @@ const meetingDetails: Record<string, {
       { id: "t3", title: "Schedule enablement session", owner: "Anita", due: "Mon", done: false },
     ],
     people: [
-      { name: "Igor", role: "Host", speakingPct: 34, sentiment: 0.81, avatar: "/avatars/1.png" },
-      { name: "Predrag", role: "PMM", speakingPct: 14, sentiment: 0.77, avatar: "/avatars/16.png" },
+      { name: "Igor", role: "Host", speakingPct: 0.34, sentiment: 0.81, avatar: "/avatars/1.png" },
+      { name: "Predrag", role: "PMM", speakingPct: 0.14, sentiment: 0.77, avatar: "/avatars/16.png" },
     ],
     files: [
       { id: "f1", name: "sales-call-script-v4.docx", kind: "Doc", size: "112 KB" },
@@ -140,8 +140,8 @@ const meetingDetails: Record<string, {
       { id: "t5", title: "Draft Zapier alternatives", owner: "Stefan", due: "Fri", done: false, tag: "Automation" },
     ],
     people: [
-      { name: "Predrag", role: "Owner", speakingPct: 48, sentiment: 0.72, avatar: "/avatars/5.png" },
-      { name: "Stefan", role: "Ops", speakingPct: 31, sentiment: 0.75, avatar: "/avatars/1.png" },
+      { name: "Predrag", role: "Owner", speakingPct: 0.48, sentiment: 0.72, avatar: "/avatars/5.png" },
+      { name: "Stefan", role: "Ops", speakingPct: 0.31, sentiment: 0.75, avatar: "/avatars/1.png" },
     ],
     files: [{ id: "f3", name: "workflow-swimlane-v2.png", kind: "Image", size: "780 KB" }],
     recordingUrl: "https://example.com/recording/m2",
@@ -149,7 +149,7 @@ const meetingDetails: Record<string, {
   m3: {
     agenda: ["ETL failures", "Latency targets"],
     tasks: [{ id: "t6", title: "Add retries to transform job", owner: "Duane", due: "Today", done: false }],
-    people: [{ name: "Duane", role: "Data Lead", speakingPct: 62, sentiment: 0.66, avatar: "/avatars/20.png" }],
+    people: [{ name: "Duane", role: "Data Lead", speakingPct: 0.62, sentiment: 0.66, avatar: "/avatars/20.png" }],
     files: [{ id: "f4", name: "etl-dashboard.pdf", kind: "PDF", size: "1.2 MB" }],
   },
   m4: {
@@ -158,7 +158,7 @@ const meetingDetails: Record<string, {
       { id: "t7", title: "Fine-tune prompt for SDR agent", owner: "Stefan", due: "Fri", done: false },
       { id: "t8", title: "Define rejection rules", owner: "Igor", due: "Thu", done: false },
     ],
-    people: [{ name: "Stefan", role: "Owner", speakingPct: 44, sentiment: 0.81, avatar: "/avatars/1.png" }],
+    people: [{ name: "Stefan", role: "Owner", speakingPct: 0.44, sentiment: 0.81, avatar: "/avatars/1.png" }],
     files: [{ id: "f5", name: "agent-architecture.drawio", kind: "Diagram", size: "68 KB" }],
   },
 };
@@ -320,7 +320,7 @@ function MeetingCard({ m, onOpen, onChat }: { m: Meeting; onOpen: (id: string) =
 function SummaryHeader({ meetings }: { meetings: any[] }) {
   const total = meetings.length;
   const actions = meetings.reduce((s, m) => s + (m.extractedTasks?.length || 0), 0);
-  const avgSent = total > 0 ? Math.round((meetings.reduce((s, m) => s + (m.sentiment || 0.7), 0) / total) * 100) : 75;
+  const avgSent = total > 0 ? Math.round((meetings.reduce((s, m) => s + (m.overallSentiment || 0.7), 0) / total) * 100) : 75;
   return (
     <div className="grid gap-4 md:grid-cols-3">
         <Card className="rounded-2xl bg-card/50 backdrop-blur-sm border-border/20">
@@ -411,7 +411,7 @@ function PersonRow({ p }: { p: { name: string; role?: string; email?: string; sp
           {typeof p.speakingPct === "number" && (
             <div className="hidden md:flex items-center gap-2 text-xs text-muted-foreground">
               <Mic2 className="h-4 w-4" />
-              <span className="tabular-nums">{p.speakingPct}%</span>
+              <span className="tabular-nums">{Math.round((p.speakingPct || 0) * 100)}%</span>
             </div>
           )}
           {typeof p.sentiment === "number" && (
@@ -657,7 +657,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                 <ScrollArea className="h-full">
                 <div className="px-6 py-4 space-y-6">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={meeting.extractedTasks?.length || 0} />
+                    <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={(meeting.extractedTasks || []).filter(t => !t.subtasks || t.subtasks.length === 0).length} />
                     <Stat icon={<CheckCircle2 className="h-4 w-4" />} label="sentiment" value={`${Math.round((meeting.overallSentiment || 0.7) * 100)}%`} />
                     <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={meeting.attendees?.length || 0} />
                     </div>
