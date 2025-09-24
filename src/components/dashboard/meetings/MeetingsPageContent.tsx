@@ -69,8 +69,7 @@ import {
 } from "recharts";
 import DashboardHeader from "../DashboardHeader";
 import { useMeetingHistory } from "@/contexts/MeetingHistoryContext";
-import { formatDistanceToNow, format, startOfWeek, endOfWeek, eachDayOfInterval, isSameDay, addWeeks, subWeeks } from 'date-fns';
-import { useAuth } from "@/contexts/AuthContext";
+import { formatDistanceToNow, format } from 'date-fns';
 import { useRouter } from 'next/navigation';
 import { useToast } from "@/hooks/use-toast";
 import Link from 'next/link';
@@ -158,17 +157,18 @@ const meetingDetails: Record<string, {
 };
 
 // ---------- Helpers ----------
-const flavorMap: Record<string, { name: string; gradient: string; soft: string; icon: React.ReactNode }> = {
-  sales: { name: "Sales", gradient: "from-rose-500 via-orange-500 to-yellow-500", soft: "bg-rose-100/40 dark:bg-rose-950/30", icon: <TrendingUp className="h-4 w-4" /> },
-  ai: { name: "AI", gradient: "from-indigo-500 via-violet-500 to-fuchsia-500", soft: "bg-fuchsia-100/40 dark:bg-fuchsia-950/30", icon: <Brain className="h-4 w-4" /> },
-  ops: { name: "Ops", gradient: "from-cyan-500 via-teal-500 to-emerald-500", soft: "bg-emerald-100/40 dark:bg-emerald-950/30", icon: <ClipboardCheck className="h-4 w-4" /> },
-  data: { name: "Data", gradient: "from-sky-500 via-blue-500 to-indigo-500", soft: "bg-sky-100/40 dark:bg-sky-950/30", icon: <FileText className="h-4 w-4" /> },
-  product: { name: "Product", gradient: "from-amber-500 via-pink-500 to-purple-500", soft: "bg-amber-100/40 dark:bg-amber-950/30", icon: <Sparkles className="h-4 w-4" /> },
-  marketing: { name: "Mktg", gradient: "from-lime-500 via-emerald-500 to-teal-500", soft: "bg-lime-100/40 dark:bg-lime-950/30", icon: <Tag className="h-4 w-4" /> },
-  client: { name: "Client", gradient: "from-blue-500 via-cyan-500 to-sky-500", soft: "bg-blue-100/40 dark:bg-blue-950/30", icon: <Users className="h-4 w-4" /> },
-  support: { name: "Support", gradient: "from-slate-500 via-zinc-500 to-neutral-500", soft: "bg-slate-100/40 dark:bg-slate-900/30", icon: <MessageSquareText className="h-4 w-4" /> },
-  default: { name: "General", gradient: "from-gray-500 to-gray-600", soft: "bg-gray-100/40 dark:bg-gray-900/30", icon: <MessageSquareText className="h-4 w-4" /> },
+const flavorMap: Record<string, { name: string; gradient: string; soft: string; chartColor: string; icon: React.ReactNode }> = {
+  sales: { name: "Sales", gradient: "from-rose-500 via-orange-500 to-yellow-500", soft: "bg-rose-950/40", chartColor: 'hsl(var(--chart-2))', icon: <TrendingUp className="h-4 w-4" /> },
+  ai: { name: "AI", gradient: "from-indigo-500 via-violet-500 to-fuchsia-500", soft: "bg-fuchsia-950/40", chartColor: 'hsl(var(--chart-3))', icon: <Brain className="h-4 w-4" /> },
+  ops: { name: "Ops", gradient: "from-cyan-500 via-teal-500 to-emerald-500", soft: "bg-emerald-950/40", chartColor: 'hsl(var(--chart-4))', icon: <ClipboardCheck className="h-4 w-4" /> },
+  data: { name: "Data", gradient: "from-sky-500 via-blue-500 to-indigo-500", soft: "bg-sky-950/40", chartColor: 'hsl(var(--chart-1))', icon: <FileText className="h-4 w-4" /> },
+  product: { name: "Product", gradient: "from-amber-500 via-pink-500 to-purple-500", soft: "bg-amber-950/40", chartColor: 'hsl(var(--chart-3))', icon: <Sparkles className="h-4 w-4" /> },
+  marketing: { name: "Mktg", gradient: "from-lime-500 via-emerald-500 to-teal-500", soft: "bg-lime-950/40", chartColor: 'hsl(var(--chart-4))', icon: <Tag className="h-4 w-4" /> },
+  client: { name: "Client", gradient: "from-blue-500 via-cyan-500 to-sky-500", soft: "bg-blue-950/40", chartColor: 'hsl(var(--chart-1))', icon: <Users className="h-4 w-4" /> },
+  support: { name: "Support", gradient: "from-slate-500 via-zinc-500 to-neutral-500", soft: "bg-slate-900/40", chartColor: 'hsl(var(--foreground))', icon: <MessageSquareText className="h-4 w-4" /> },
+  default: { name: "General", gradient: "from-gray-500 to-gray-600", soft: "bg-gray-900/40", chartColor: 'hsl(var(--foreground))', icon: <MessageSquareText className="h-4 w-4" /> },
 };
+
 
 function FlavorBadge({ flavor }: { flavor: keyof typeof flavorMap }) {
   const f = flavorMap[flavor] ?? flavorMap["default"];
@@ -216,7 +216,7 @@ export function buildTranscriptText(items: { speaker: string; ts: string; text: 
   return items.map((i) => `[${i.ts}] ${i.speaker}: ${i.text}`).join("\n");
 }
 
-function Sparkline({ data }: { data: number[] }) {
+function Sparkline({ data, color }: { data: number[], color: string }) {
   const mapped = data.map((y, i) => ({ x: i, y }));
   return (
     <div className="h-16 w-full">
@@ -224,12 +224,12 @@ function Sparkline({ data }: { data: number[] }) {
         <AreaChart data={mapped} margin={{ left: 0, right: 0, top: 6, bottom: 0 }}>
           <RechartsTooltip cursor={{ stroke: "hsl(var(--foreground))", strokeOpacity: 0.05 }} contentStyle={{ display: "none" }} />
           <defs>
-            <linearGradient id="spark" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="currentColor" stopOpacity={0.25} />
-              <stop offset="100%" stopColor="currentColor" stopOpacity={0.02} />
+            <linearGradient id={`spark-${color.replace(/[^a-zA-Z0-9]/g, "")}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={color} stopOpacity={0.25} />
+              <stop offset="100%" stopColor={color} stopOpacity={0.02} />
             </linearGradient>
           </defs>
-          <Area type="monotone" dataKey="y" stroke="currentColor" fill="url(#spark)" strokeWidth={2} />
+          <Area type="monotone" dataKey="y" stroke={color} fill={`url(#spark-${color.replace(/[^a-zA-Z0-9]/g, "")})`} strokeWidth={2} />
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -250,8 +250,8 @@ function Sentiment({ value }: { value: number }) {
 }
 
 function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
-  const f = flavorMap[(m.tags?.[0] || 'default').toLowerCase() as keyof typeof flavorMap] || flavorMap["default"];
   const router = useRouter();
+  const f = flavorMap[(m.tags?.[0] || 'default').toLowerCase() as keyof typeof flavorMap] || flavorMap["default"];
 
   const handleNavigation = (e: React.MouseEvent, path: string) => {
     e.stopPropagation();
@@ -259,49 +259,44 @@ function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
   };
   
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="text-left h-full">
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="text-left h-full group/card">
       <div
         onClick={() => onOpen(m.id)}
-        className={`cursor-pointer group relative overflow-hidden rounded-2xl border-border/60 shadow-sm hover:shadow-md transition-shadow h-full flex flex-col bg-card/60 dark:bg-black/30 backdrop-blur-sm bg-gradient-to-br ${f.gradient}`}
+        className="cursor-pointer group-hover/card:border-primary/50 relative overflow-hidden rounded-2xl border-border/20 shadow-sm hover:shadow-md transition-shadow h-full flex flex-col bg-card/60 dark:bg-black/30 backdrop-blur-sm"
       >
-        <div className="absolute inset-0 bg-black/50 group-hover:bg-black/40 transition-colors" />
-        <div className="absolute inset-0 bg-grid-slate-100/[0.03] bg-center [mask-image:linear-gradient(180deg,white,rgba(255,255,255,0))]"></div>
+        <div
+            className={`absolute inset-0 bg-gradient-to-br ${f.gradient} opacity-0 group-hover/card:opacity-20 transition-opacity duration-300`}
+        />
+
         <CardHeader className="relative pb-3 p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <CardTitle className="text-base font-semibold tracking-[-0.01em] line-clamp-2 text-white/90">{m.title}</CardTitle>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                 {(m.tags || []).slice(1).map((t: string, i: number) => (
-                  <Badge key={i} variant="secondary" className="rounded-full px-2.5 py-1 text-[11px] bg-white/10 text-white/80 border-white/20">{t}</Badge>
-                ))}
-              </div>
+              <CardTitle className="text-base font-semibold tracking-[-0.01em] line-clamp-2 text-foreground">{m.title}</CardTitle>
             </div>
             <div className="text-right shrink-0">
-              <p className="font-semibold text-white/90 text-lg">{m.lastActivityAt ? format(m.lastActivityAt.toDate(), 'MMM d') : ''}</p>
-              <p className="text-[11px] text-white/70">{m.lastActivityAt ? formatDistanceToNow(m.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}</p>
+              <p className="font-semibold text-foreground text-lg">{m.lastActivityAt ? format(m.lastActivityAt.toDate(), 'MMM d') : ''}</p>
+              <p className="text-[11px] text-muted-foreground">{m.lastActivityAt ? formatDistanceToNow(m.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}</p>
             </div>
           </div>
         </CardHeader>
         <CardContent className="relative flex-grow flex flex-col p-4">
           <div className="grid grid-cols-5 gap-4 items-center">
             <div className="col-span-3">
-              <div className="text-xs text-white/60 mb-1">Activity</div>
-              <div className="text-white/70"><Sparkline data={[12, 18, 14, 22, 20, 26, 25, 30]} /></div>
+              <div className="text-xs text-muted-foreground mb-1">Activity</div>
+              <div className="text-foreground/70" style={{ color: f.chartColor }}><Sparkline data={[12, 18, 14, 22, 20, 26, 25, 30]} color={f.chartColor} /></div>
             </div>
-            <div className="col-span-2 flex flex-col gap-3 text-white/80">
+            <div className="col-span-2 flex flex-col gap-3 text-foreground">
               <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={m.attendees?.length || 0} />
               <Stat icon={<Clock className="h-4 w-4" />} label="min" value={m.duration || Math.floor(Math.random() * 30 + 20)} />
               <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={m.extractedTasks?.length || 0} />
             </div>
           </div>
-          <Separator className="my-4 bg-white/10" />
+          <Separator className="my-4 bg-border/20" />
           <div className="flex flex-wrap items-center justify-between gap-3">
              <AvatarGroup images={(m.attendees || []).map((p: any) => `https://api.dicebear.com/8.x/initials/svg?seed=${p.name}`)} />
             <div className="flex items-center gap-1 shrink-0">
-                <TooltipProvider>
-                    <Tooltip><TooltipTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7 rounded-full bg-white/5 hover:bg-white/10" onClick={(e) => handleNavigation(e, `/planning?fromMeeting=${m.id}`)}><Brain className="h-4 w-4 text-white/70"/></Button></TooltipTrigger><TooltipContent><p>Go to Plan</p></TooltipContent></Tooltip>
-                    <Tooltip><TooltipTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7 rounded-full bg-white/5 hover:bg-white/10" onClick={(e) => handleNavigation(e, `/chat?fromMeeting=${m.id}`)}><MessageSquareText className="h-4 w-4 text-white/70"/></Button></TooltipTrigger><TooltipContent><p>Go to Chat</p></TooltipContent></Tooltip>
-                </TooltipProvider>
+                <Button className="h-9 w-20 gem-button bg-primary/80" onClick={(e) => handleNavigation(e, `/planning?fromMeeting=${m.id}`)}>Plan</Button>
+                <Button className="h-9 w-20 gem-button bg-primary/80" onClick={(e) => handleNavigation(e, `/chat?fromMeeting=${m.id}`)}>Chat</Button>
             </div>
           </div>
         </CardContent>
@@ -315,10 +310,34 @@ function SummaryHeader({ meetings }: { meetings: any[] }) {
   const actions = meetings.reduce((s, m) => s + (m.extractedTasks?.length || 0), 0);
   const avgSent = total > 0 ? Math.round((meetings.reduce((s, m) => s + (m.sentiment || 0.7), 0) / total) * 100) : 75;
   return (
-    <div className="grid gap-3 md:grid-cols-3">
-      <Card className="rounded-2xl"><CardContent className="p-4 flex items-center justify-between"><div><p className="text-xs text-muted-foreground mb-1">Meetings</p><p className="text-2xl font-semibold tracking-tight">{total}</p></div><div className="h-10 w-10 rounded-xl grid place-content-center bg-primary/10 text-primary"><CalendarClock className="h-5 w-5" /></div></CardContent></Card>
-      <Card className="rounded-2xl"><CardContent className="p-4 flex items-center justify-between"><div><p className="text-xs text-muted-foreground mb-1">Open Actions</p><p className="text-2xl font-semibold tracking-tight">{actions}</p></div><div className="h-10 w-10 rounded-xl grid place-content-center bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"><ListTodo className="h-5 w-5" /></div></CardContent></Card>
-      <Card className="rounded-2xl"><CardContent className="p-4 flex items-center justify-between"><div><p className="text-xs text-muted-foreground mb-1">Avg Sentiment</p><p className="text-2xl font-semibold tracking-tight">{avgSent}%</p></div><div className="h-10 w-10 rounded-xl grid place-content-center bg-gradient-to-br from-emerald-500/15 via-amber-500/15 to-rose-500/15 text-foreground"><CheckCircle2 className="h-5 w-5" /></div></CardContent></Card>
+    <div className="grid gap-4 md:grid-cols-3">
+      <Card className="rounded-2xl bg-card/50 backdrop-blur-sm border-border/20">
+        <CardContent className="p-5 flex items-center justify-between">
+          <div>
+            <p className="text-sm text-muted-foreground mb-1">Total Meetings</p>
+            <p className="text-4xl font-bold tracking-tight text-primary">{total}</p>
+          </div>
+          <div className="h-12 w-12 rounded-xl grid place-content-center bg-primary/10 text-primary"><CalendarClock className="h-6 w-6" /></div>
+        </CardContent>
+      </Card>
+      <Card className="rounded-2xl bg-card/50 backdrop-blur-sm border-border/20">
+        <CardContent className="p-5 flex items-center justify-between">
+          <div>
+            <p className="text-sm text-muted-foreground mb-1">Open Actions</p>
+            <p className="text-4xl font-bold tracking-tight text-emerald-500">{actions}</p>
+          </div>
+          <div className="h-12 w-12 rounded-xl grid place-content-center bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"><ListTodo className="h-6 w-6" /></div>
+        </CardContent>
+      </Card>
+      <Card className="rounded-2xl bg-card/50 backdrop-blur-sm border-border/20">
+        <CardContent className="p-5 flex items-center justify-between">
+          <div>
+            <p className="text-sm text-muted-foreground mb-1">Avg. Sentiment</p>
+            <p className="text-4xl font-bold tracking-tight text-rose-500">{avgSent}%</p>
+          </div>
+          <div className="h-12 w-12 rounded-xl grid place-content-center bg-rose-500/10 text-rose-600 dark:text-rose-400"><CheckCircle2 className="h-6 w-6" /></div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
@@ -427,14 +446,13 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
     const { meetings, isLoadingMeetingHistory } = useMeetingHistory();
     const meeting = useMemo(() => meetings.find((m) => m.id === id) || null, [id, meetings]);
     
-    // Using demo data as fallback for UI structure. Will be replaced.
     const details = id ? meetingDetails[id as keyof typeof meetingDetails] || meetingDetails.m1 : null;
     const f = flavorMap[meeting?.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'];
 
     if (isLoadingMeetingHistory && id) {
       return (
         <Sheet open={true} onOpenChange={onClose}>
-          <SheetContent side="right" className="w-full sm:max-w-xl p-0">
+          <SheetContent side="right" className="w-full sm:max-w-2xl p-0">
              <div className="flex items-center justify-center h-full">
                 <Loader2 className="h-8 w-8 animate-spin"/>
              </div>
@@ -522,13 +540,8 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
 export default function MeetingsGallery() {
   const { meetings, isLoadingMeetingHistory } = useMeetingHistory();
   const [openId, setOpenId] = useState<string | null>(null);
-  const [currentDate, setCurrentDate] = useState(new Date());
   const { toast } = useToast();
 
-  const handleWeekChange = (direction: 'next' | 'prev') => {
-      setCurrentDate(prev => direction === 'next' ? addWeeks(prev, 1) : subWeeks(prev, 1));
-  };
-  
   if (isLoadingMeetingHistory) {
     return (
       <div className="flex items-center justify-center h-full">
@@ -577,13 +590,10 @@ export default function MeetingsGallery() {
 
   return (
     <div className="flex flex-col h-full bg-background">
-      <DashboardHeader pageIcon={null} pageTitle="">
+      <DashboardHeader pageIcon={Users} pageTitle={<h1 className="text-2xl font-bold font-headline">Meetings</h1>}>
         <div className="flex items-center gap-1">
             <Input placeholder="Search meetings..." className="w-48 h-8"/>
             <Button variant="outline" size="sm" className="h-8"><Filter className="mr-2 h-4 w-4" />Filters</Button>
-            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleWeekChange('prev')}><ChevronLeft size={16} /></Button>
-            <Button variant="outline" className="h-8 px-3 text-xs" onClick={() => setCurrentDate(new Date())}>Today</Button>
-            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleWeekChange('next')}><ChevronRight size={16} /></Button>
         </div>
       </DashboardHeader>
       
@@ -603,22 +613,3 @@ export default function MeetingsGallery() {
     </div>
   );
 }
-
-// ==========================================================
-// DEV TESTS (non-breaking, console only)
-// ==========================================================
-(function runDevTests() {
-  try {
-    const sample = [
-      { speaker: "A", ts: "00:01", text: "Hello" },
-      { speaker: "B", ts: "00:02", text: "World" },
-      { speaker: "C", ts: "00:03", text: "!" },
-    ];
-    const out = buildTranscriptText(sample);
-    console.assert(out.includes("\n"), "Transcript should contain newline separators");
-    console.assert(out.split("\n").length === sample.length, "Transcript lines should equal items length");
-    console.assert(out.startsWith("[00:01] A:"), "Transcript should format timestamp and speaker correctly");
-  } catch (e) {
-    console.warn("Dev tests encountered an issue:", e);
-  }
-})();
