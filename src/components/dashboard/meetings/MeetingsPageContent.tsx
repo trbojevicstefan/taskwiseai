@@ -1,7 +1,7 @@
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
-import React, { useMemo, useState, useCallback } from "react";
+import React, { useMemo, useState, useCallback, useEffect } from "react";
 import { motion } from "framer-motion";
 import {
   Card,
@@ -354,7 +354,7 @@ function SummaryHeader({ meetings }: { meetings: any[] }) {
   );
 }
 
-function TaskRow({ task, onAssign }: { task: ExtractedTaskSchema; onAssign: () => void; }) {
+function TaskRow({ task, onAssign }: { task: { id: string; title: string; assignee?: any; assigneeName?: string | null; dueAt?: string | null; priority?: 'high' | 'medium' | 'low' }; onAssign: () => void; }) {
     const assigneeName = task.assignee?.name || task.assigneeName || 'Unassigned';
     return (
       <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2">
@@ -368,7 +368,7 @@ function TaskRow({ task, onAssign }: { task: ExtractedTaskSchema; onAssign: () =
                     {assigneeName}
                 </Button>
                 <span>·</span>
-                <span>Due {task.dueAt && isValid(new Date(task.dueAt)) ? format(new Date(task.dueAt as string), 'MMM d') : 'N/A'}</span>
+                <span>Due {task.dueAt && isValid(new Date(task.dueAt)) ? format(new Date(task.dueAt), 'MMM d') : 'N/A'}</span>
             </div>
           </div>
         </div>
