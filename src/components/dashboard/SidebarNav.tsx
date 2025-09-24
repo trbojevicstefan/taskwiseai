@@ -4,7 +4,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { MessageSquare, CheckSquare, BarChart3, Settings as SettingsIcon, LogOut, PlusCircle, Trash2, Edit3, Archive, Brain, Waypoints, Search, FolderOpen, MessageCircle as MessageCircleIcon, ListChecks as ListChecksIcon, LayoutTemplate, SquareKanban, Star, MoreVertical, Folder as FolderIcon, FolderPlus, X, Check, Users } from 'lucide-react';
+import { MessageSquare, CheckSquare, BarChart3, Settings as SettingsIcon, LogOut, PlusCircle, Trash2, Edit3, Archive, Brain, Waypoints, Search, FolderOpen, MessageCircle as MessageCircleIcon, ListChecks as ListChecksIcon, LayoutTemplate, SquareKanban, Star, MoreVertical, Folder as FolderIcon, FolderPlus, X, Check, Users, Video } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
@@ -51,7 +51,7 @@ import React, { useState, useMemo, useCallback } from 'react';
 
 
 const mainNavItems = [
-  { href: '/meetings', label: 'Meetings', icon: Users },
+  { href: '/meetings', label: 'Meetings', icon: Video },
   { href: '/chat', label: 'Chat', icon: MessageSquare },
   { href: '/planning', label: 'Planning', icon: Brain },
   { href: '/explore', label: 'Explore', icon: Search },
@@ -153,7 +153,7 @@ export default function SidebarNav() {
 
   const allHistoryItems = useMemo(() => {
     return [
-      ...chatSessions.map(s => ({...s, type: 'chat', icon: s.sourceMeetingId ? Users : MessageCircleIcon})),
+      ...chatSessions.map(s => ({...s, type: 'chat', icon: s.sourceMeetingId ? Video : MessageCircleIcon})),
       ...planningSessions.map(s => ({...s, type: 'plan', icon: Brain})),
     ].sort((a,b) => {
         const timeA = a.lastActivityAt?.toMillis ? a.lastActivityAt.toMillis() : (a.lastActivityAt ? new Date(a.lastActivityAt).getTime() : 0);
@@ -260,7 +260,7 @@ export default function SidebarNav() {
      const isEditing = editingId === `session-${id}`;
 
      const displayTitle = type === 'chat' && sourceMeetingId
-        ? `Meeting: ${title.replace('Chat about "', '').slice(0,-1)}`
+        ? title.replace('Chat about "', '').slice(0,-1)
         : title;
 
      return (

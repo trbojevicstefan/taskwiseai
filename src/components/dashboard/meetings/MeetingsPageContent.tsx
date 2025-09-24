@@ -61,6 +61,7 @@ import {
   ChevronRight,
   Webhook,
   ClipboardPaste,
+  Video,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -301,7 +302,7 @@ function MeetingCard({ m, onOpen, onChat }: { m: any; onOpen: (id: string) => vo
             <div className="flex items-center gap-1 shrink-0">
                 <TooltipProvider>
                     <Tooltip><TooltipTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7 rounded-full bg-white/5 hover:bg-white/10" onClick={(e) => handleNavigation(e, `/planning?fromMeeting=${m.id}`)}><Brain className="h-4 w-4 text-white/70"/></Button></TooltipTrigger><TooltipContent><p>Go to Plan</p></TooltipContent></Tooltip>
-                    <Tooltip><TooltipTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7 rounded-full bg-white/5 hover:bg-white/10" onClick={(e) => { e.stopPropagation(); onChat(m); }}><MessageSquareText className="h-4 w-4 text-white/70"/></Button></TooltipTrigger><TooltipContent><p>Go to Chat</p></TooltipContent></Tooltip>
+                    <Tooltip><TooltipTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7 rounded-full bg-white/5 hover:bg-white/10" onClick={(e) => onChat(m)}><MessageSquareText className="h-4 w-4 text-white/70"/></Button></TooltipTrigger><TooltipContent><p>Go to Chat</p></TooltipContent></Tooltip>
                 </TooltipProvider>
             </div>
           </div>
@@ -580,7 +581,7 @@ export default function MeetingsGallery() {
             <Card className="max-w-lg text-center p-8 border-dashed shadow-none bg-card/50 backdrop-blur-sm">
                 <CardHeader>
                     <div className="mx-auto w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-4">
-                        <Users className="h-8 w-8 text-primary"/>
+                        <Video className="h-8 w-8 text-primary"/>
                     </div>
                     <CardTitle className="text-2xl font-headline">Log Your First Meeting</CardTitle>
                     <CardDescription className="text-base">
@@ -612,7 +613,7 @@ export default function MeetingsGallery() {
 
   return (
     <div className="flex flex-col h-full bg-background">
-      <DashboardHeader pageIcon={Users} pageTitle={<h1 className="text-2xl font-bold font-headline">Meetings</h1>}>
+      <DashboardHeader pageIcon={Video} pageTitle={<h1 className="text-2xl font-bold font-headline">Meetings</h1>}>
         <div className="flex items-center gap-1">
             <Input placeholder="Search meetings..." className="w-48 h-8"/>
             <Button variant="outline" size="sm" className="h-8"><Filter className="mr-2 h-4 w-4" />Filters</Button>
