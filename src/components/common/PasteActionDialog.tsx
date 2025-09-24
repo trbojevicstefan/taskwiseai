@@ -15,12 +15,7 @@ import type { DetailLevel } from '@/contexts/PlanningHistoryContext'; // Assumin
 import { Button } from '@/components/ui/button';
 import { X, Users, ChevronsUpDown, Check } from 'lucide-react';
 import CreatingMeetingAnimation from '../auth/CreatingMeetingAnimation';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { cn } from '@/lib/utils';
 
 
 const Step = ({ children }: { children: React.ReactNode }) => (
@@ -161,29 +156,24 @@ const PasteActionDialog = () => {
                         </div>
                         
                         <div className="flex-shrink-0 grid grid-cols-1 gap-4">
-                            <div className='flex items-center justify-between rounded-lg border p-3 bg-background/30'>
+                            <div className='flex flex-col items-start justify-between rounded-lg border p-3 bg-background/30'>
                                 <div>
                                     <label className="font-semibold text-sm">Task Granularity</label>
                                     <p className="text-xs text-muted-foreground">Select the level of detail for extracted tasks.</p>
                                 </div>
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button variant="outline" className="w-[120px] justify-between">
-                                            <span className="capitalize">{meetingGranularity}</span>
-                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50"/>
+                                <div className="flex items-center gap-2 mt-2">
+                                    {granularityLevels.map(item => (
+                                        <Button
+                                            key={item.level}
+                                            variant={meetingGranularity === item.level ? 'default' : 'outline'}
+                                            size="sm"
+                                            onClick={() => setMeetingGranularity(item.level)}
+                                            className="capitalize"
+                                        >
+                                            {item.label}
                                         </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent className="w-[120px]">
-                                        {granularityLevels.map(item => (
-                                            <DropdownMenuItem key={item.level} onSelect={() => setMeetingGranularity(item.level)}>
-                                                <div className="flex items-center justify-between w-full">
-                                                    <span>{item.label}</span>
-                                                    {meetingGranularity === item.level && <Check className="h-4 w-4" />}
-                                                </div>
-                                            </DropdownMenuItem>
-                                        ))}
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
+                                    ))}
+                                </div>
                             </div>
                            
                             <Button size="lg" onClick={handleProcessMeeting} disabled={isProcessing} className="w-full text-base h-12 bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg">
