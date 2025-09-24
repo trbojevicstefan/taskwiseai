@@ -8,7 +8,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  CardDescription,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -263,27 +262,25 @@ function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="text-left h-full">
       <Card
         onClick={() => onOpen(m.id)}
-        className="cursor-pointer group relative overflow-hidden rounded-2xl border-border/60 shadow-sm hover:shadow-md transition-shadow h-full flex flex-col bg-card"
+        className="cursor-pointer group relative overflow-hidden rounded-2xl border-border/60 shadow-sm hover:shadow-md transition-shadow h-full flex flex-col bg-card/60 dark:bg-black/30 backdrop-blur-sm"
       >
-        <div className={`absolute inset-x-0 -top-16 h-36 bg-gradient-to-r ${f.gradient} opacity-20 blur-2xl`} />
-        <CardHeader className="relative pb-3">
+        <CardHeader className={`relative pb-3 p-4 bg-gradient-to-r ${f.gradient}`}>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <CardTitle className="text-base font-semibold tracking-[-0.01em] line-clamp-2">{m.title}</CardTitle>
+              <CardTitle className="text-base font-semibold tracking-[-0.01em] line-clamp-2 text-white/90">{m.title}</CardTitle>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <FlavorBadge flavor={(m.tags?.[0] || 'default').toLowerCase() as keyof typeof flavorMap} />
-                {(m.tags || []).slice(1).map((t: string, i: number) => (
-                  <Badge key={i} variant="secondary" className="rounded-full px-2.5 py-1 text-[11px]">{t}</Badge>
+                 {(m.tags || []).slice(1).map((t: string, i: number) => (
+                  <Badge key={i} variant="secondary" className="rounded-full px-2.5 py-1 text-[11px] bg-white/10 text-white/80 border-white/20">{t}</Badge>
                 ))}
               </div>
             </div>
             <div className="text-right shrink-0">
-              <p className="font-semibold text-foreground text-lg">{m.lastActivityAt ? format(m.lastActivityAt.toDate(), 'MMM d') : ''}</p>
-              <p className="text-[11px] text-muted-foreground">{m.lastActivityAt ? formatDistanceToNow(m.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}</p>
+              <p className="font-semibold text-white/90 text-lg">{m.lastActivityAt ? format(m.lastActivityAt.toDate(), 'MMM d') : ''}</p>
+              <p className="text-[11px] text-white/70">{m.lastActivityAt ? formatDistanceToNow(m.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}</p>
             </div>
           </div>
         </CardHeader>
-        <CardContent className="relative flex-grow flex flex-col">
+        <CardContent className="relative flex-grow flex flex-col p-4">
           <div className="grid grid-cols-5 gap-4 items-center">
             <div className="col-span-3">
               <div className="text-xs text-muted-foreground mb-1">Activity</div>
@@ -297,16 +294,12 @@ function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
           </div>
           <Separator className="my-4" />
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-2">
-                 <AvatarGroup images={(m.attendees || []).map((p: any) => `https://api.dicebear.com/8.x/initials/svg?seed=${p.name}`)} />
-                <span className="text-xs text-muted-foreground">Owner <span className="font-medium text-foreground">{m.attendees?.[0]?.name || 'N/A'}</span></span>
-              </div>
-            </div>
-            <div className="flex items-center gap-4">
-               <Sentiment value={m.sentiment || Math.random() * 0.4 + 0.5} />
-               <Button variant="ghost" size="sm" className="h-8 gap-1" onClick={(e) => onOpen(m.id)}><ClipboardCheck className="h-4 w-4" />Open</Button>
-               <Button variant="ghost" size="sm" className="h-8 gap-1" onClick={(e) => { e.stopPropagation(); }}><FileText className="h-4 w-4" />Notes</Button>
+             <AvatarGroup images={(m.attendees || []).map((p: any) => `https://api.dicebear.com/8.x/initials/svg?seed=${p.name}`)} />
+            <div className="flex items-center gap-1 shrink-0">
+                <TooltipProvider>
+                    <Tooltip><TooltipTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7 rounded-full bg-white/5 hover:bg-white/10" onClick={(e) => handleNavigation(e, `/planning?fromMeeting=${m.id}`)}><Brain className="h-4 w-4 text-white/70"/></Button></TooltipTrigger><TooltipContent><p>Go to Plan</p></TooltipContent></Tooltip>
+                    <Tooltip><TooltipTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7 rounded-full bg-white/5 hover:bg-white/10" onClick={(e) => handleNavigation(e, `/chat?fromMeeting=${m.id}`)}><MessageSquareText className="h-4 w-4 text-white/70"/></Button></TooltipTrigger><TooltipContent><p>Go to Chat</p></TooltipContent></Tooltip>
+                </TooltipProvider>
             </div>
           </div>
         </CardContent>
