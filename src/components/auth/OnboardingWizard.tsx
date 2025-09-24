@@ -82,7 +82,7 @@ const OnboardingWizard = () => {
     const { addFolder } = useFolders();
     const { createNewPlanningSession } = usePlanningHistory();
     const { createNewSession: createNewChatSession } = useChatHistory();
-    const { createNewMeeting } = useMeetingHistory();
+    const { createNewMeeting, updateMeeting } = useMeetingHistory();
     const { toast } = useToast();
     const router = useRouter();
 
@@ -155,24 +155,25 @@ const OnboardingWizard = () => {
     }
     
     const handleTemplateSelection = async (template: 'chat' | 'plan') => {
-        setIsCreatingTemplate(true); // Show animation screen
+        setIsCreatingTemplate(true);
         
-        let destination = '/chat';
+        let destination = '/meetings';
 
         try {
             if (template === 'chat') {
-                destination = '/meetings';
                 const result = await processPastedContent({ pastedText: meetingTranscriptExample });
                 
                 if (result.isMeeting && result.meeting) {
-                    await createNewMeeting(result.meeting);
+                    const newMeeting = await createNewMeeting(result.meeting);
+                    if (newMeeting) {
+                        const newChat = await createNewChatSession({ title: `Chat about "${newMeeting.title}"`, sourceMeetingId: newMeeting.id, initialTasks: newMeeting.extractedTasks, initialPeople: newMeeting.attendees });
+                        const newPlan = await createNewPlanningSession(newMeeting.summary, newMeeting.extractedTasks, `Plan from "${newMeeting.title}"`, newMeeting.id);
+                        if(newChat && newPlan) {
+                            await updateMeeting(newMeeting.id, { chatSessionId: newChat.id, planningSessionId: newPlan.id });
+                        }
+                    }
                 } else {
-                    // Fallback if it's not classified as a meeting, though it should be.
-                    await createNewChatSession({ 
-                        title: result.titleSuggestion, 
-                        initialTasks: result.tasks, 
-                        initialPeople: result.people 
-                    });
+                    await createNewChatSession({ title: result.titleSuggestion, initialTasks: result.tasks, initialPeople: result.people });
                     destination = '/chat';
                 }
                 
@@ -188,7 +189,7 @@ const OnboardingWizard = () => {
             }
             
             setDestinationPage(destination);
-            setCurrentStep(4); // Move to the "You're All Set!" step
+            setCurrentStep(4);
 
         } catch (error) {
              console.error("Onboarding template error:", error);

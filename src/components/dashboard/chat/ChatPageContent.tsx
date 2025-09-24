@@ -84,6 +84,8 @@ import { RadialMenu } from './RadialMenu';
 import TaskItem from '../tasks/TaskItem'; 
 import ProjectSelectionDialog, { type Project } from './ProjectSelectionDialog';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
+import { usePlanningHistory } from '@/contexts/PlanningHistoryContext';
+import { processPastedContent } from '@/ai/flows/process-pasted-content';
 import Link from 'next/link';
 import SetDueDateDialog from '../planning/SetDueDateDialog';
 
@@ -222,10 +224,11 @@ export default function ChatPageContent() {
     updateSessionTitle,
     updateSession,
   } = useChatHistory();
+  const { createNewPlanningSession } = usePlanningHistory();
   const { folders } = useFolders();
   const { showCopyHint, setShowCopyHint } = useUIState();
   const { projects, isLoadingProjects, addProject } = useTasks();
-  const { meetings } = useMeetingHistory();
+  const { meetings, createNewMeeting, updateMeeting } = useMeetingHistory();
 
   const [inputValue, setInputValue] = useState('');
   const [isSendingMessage, setIsSendingMessage] = useState(false);
@@ -612,19 +615,39 @@ export default function ChatPageContent() {
     const currentInput = inputValue;
     setInputValue('');
     
-    let currentSessionId = activeSessionId;
-    if (!currentSessionId) {
-        const newSession = await createNewSession({initialMessage: userMessage});
-        if (!newSession) {
-            toast({ title: "Error", description: "Could not start a new chat session.", variant: "destructive" });
-            return;
+    // New logic: if this is a brand new chat, process for meeting first.
+    if (!activeSessionId) {
+        setIsSendingMessage(true);
+        try {
+            const result = await processPastedContent({ pastedText: currentInput });
+            
+            // If it's a meeting, create everything and navigate.
+            if (result.isMeeting && result.meeting) {
+                const newMeeting = await createNewMeeting(result.meeting);
+                if (newMeeting) {
+                    const newChat = await createNewSession({ title: `Chat about "${newMeeting.title}"`, sourceMeetingId: newMeeting.id, initialTasks: newMeeting.extractedTasks, initialPeople: newMeeting.attendees });
+                    const newPlan = await createNewPlanningSession(newMeeting.summary, newMeeting.extractedTasks, `Plan from "${newMeeting.title}"`, newMeeting.id);
+                    if (newChat && newPlan) {
+                        await updateMeeting(newMeeting.id, { chatSessionId: newChat.id, planningSessionId: newPlan.id });
+                    }
+                    // The useEffect will handle the navigation to the new active session
+                }
+            } else {
+                // If not a meeting, create a normal chat session
+                await createNewSession({ initialMessage: userMessage, title: result.titleSuggestion, initialTasks: result.tasks, initialPeople: result.people });
+                await processTaskGeneration(currentInput, false);
+            }
+        } catch (error) {
+            console.error("Error processing initial message:", error);
+            toast({ title: "AI Error", description: "Could not process initial message.", variant: "destructive" });
+        } finally {
+            setIsSendingMessage(false);
         }
-        currentSessionId = newSession.id;
     } else {
-       await addMessageToActiveSession(userMessage);
+        // Existing session logic
+        await addMessageToActiveSession(userMessage);
+        await processTaskGeneration(currentInput, false);
     }
-    
-    await processTaskGeneration(currentInput, false);
   };
 
 
@@ -999,32 +1022,48 @@ export default function ChatPageContent() {
 
   const handleConfirmAssignPerson = (person: Person) => {
     const assigneeInfo = {
-        uid: person.id,
-        name: person.name,
-        email: person.email || null,
-        photoURL: person.avatarUrl || null,
+      uid: person.id,
+      name: person.name,
+      email: person.email ?? null,
+      photoURL: person.avatarUrl ?? null,
     };
-
-    const updateAssigneeRecursively = (nodes: ExtractedTaskSchema[], idsToUpdate: Set<string>): ExtractedTaskSchema[] => {
-        return nodes.map(node => {
-            let newNode = { ...node };
-            if (idsToUpdate.has(node.id)) {
-                newNode.assignee = assigneeInfo;
-            }
-            if (node.subtasks && node.subtasks.length > 0) {
-                newNode.subtasks = updateAssigneeRecursively(node.subtasks, idsToUpdate);
-            }
-            return sanitizeTaskForFirestore(newNode);
-        });
+  
+    let idsToUpdate: Set<string>;
+    const activeSession = getActiveSession();
+    if (!activeSession) return;
+  
+    // Determine the full set of IDs to update, including all descendants
+    idsToUpdate = new Set();
+    selectedTaskIds.forEach(id => {
+      const task = findTaskById(activeSession.suggestedTasks, id);
+      if (task) {
+        getTaskAndAllDescendantIds(task).forEach(descId => idsToUpdate.add(descId));
+      }
+    });
+  
+    // Recursively update the tasks array
+    const updateAssigneeRecursively = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+      return tasks.map(task => {
+        let updatedTask = { ...task };
+        if (idsToUpdate.has(task.id)) {
+          updatedTask.assignee = assigneeInfo;
+          updatedTask.assigneeName = person.name; // Also update assigneeName
+        }
+        if (task.subtasks) {
+          updatedTask.subtasks = updateAssigneeRecursively(task.subtasks);
+        }
+        // Use sanitizeTaskForFirestore to ensure consistency, even though this is local state
+        return sanitizeTaskForFirestore(updatedTask);
+      });
     };
-
-    const newExtractedTasks = updateAssigneeRecursively(suggestedTasks, selectedTaskIds);
-    setSuggestedTasks(newExtractedTasks);
-    updateActiveSessionSuggestions(newExtractedTasks);
+  
+    const newExtractedTasks = updateAssigneeRecursively(suggestedTasks);
+    setSuggestedTasks(newExtractedTasks); // Update local state immediately
+    updateActiveSessionSuggestions(newExtractedTasks); // Persist to Firestore
     
     toast({ title: "Tasks Assigned", description: `${selectedTaskIds.size} task branch(es) assigned to ${person.name}.` });
     setIsAssignPersonDialogOpen(false);
-    setSelectedTaskIds(new Set());
+    setSelectedTaskIds(new Set()); // Clear selection
   };
 
   const handleCreatePerson = async (name: string): Promise<string | undefined> => {
@@ -1421,7 +1460,7 @@ export default function ChatPageContent() {
                               onChange={(e) => setInputValue(e.target.value)}
                               onKeyPress={(e) => e.key === 'Enter' && !isSendingMessage && handleSendMessage()}
                               className="w-full"
-                              disabled={isSendingMessage || (!activeSessionId && !inputValue) || isProcessingAiAction}
+                              disabled={isSendingMessage || isProcessingAiAction}
                           />
                       </div>
                       <Button onClick={handleSendMessage} disabled={isSendingMessage || (!inputValue.trim() && selectedTaskIds.size === 0) || isProcessingAiAction} className="bg-primary hover:bg-primary/90 text-primary-foreground"><Send className="h-5 w-5 mr-0 sm:mr-2" /><span className="hidden sm:inline">Send</span></Button>
