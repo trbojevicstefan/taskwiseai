@@ -42,7 +42,6 @@ import {
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
-    AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
   CalendarClock,
@@ -75,6 +74,7 @@ import {
   Video,
   UserPlus,
   Trash2,
+  Edit2,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -345,7 +345,7 @@ function SummaryHeader({ meetings }: { meetings: any[] }) {
   );
 }
 
-const TaskRow: React.FC<{ task: ExtractedTaskSchema; onAssign: () => void; level: number }> = ({ task, onAssign, level }) => {
+const TaskRow: React.FC<{ task: ExtractedTaskSchema; onAssign: () => void; onDelete: () => void; level: number }> = ({ task, onAssign, onDelete, level }) => {
     const [isExpanded, setIsExpanded] = useState(true);
     const hasSubtasks = task.subtasks && task.subtasks.length > 0;
     const assigneeName = task.assignee?.name || task.assigneeName || 'Unassigned';
@@ -374,13 +374,22 @@ const TaskRow: React.FC<{ task: ExtractedTaskSchema; onAssign: () => void; level
                 </div>
                 <div className="flex items-center gap-2">
                     {task.priority && <Badge variant={task.priority === 'high' ? 'destructive' : 'secondary'} className="rounded-full text-[11px] capitalize">{task.priority}</Badge>}
-                    <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100"><MoreHorizontal className="h-4 w-4" /></Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100"><MoreHorizontal className="h-4 w-4" /></Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                        <DropdownMenuItem onSelect={onAssign}><UserPlus className="mr-2 h-4 w-4" />Assign</DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
             </div>
             {hasSubtasks && isExpanded && (
                 <div className="mt-2 space-y-2">
                     {task.subtasks?.map(subtask => (
-                        <TaskRow key={subtask.id} task={subtask} onAssign={onAssign} level={level + 1} />
+                        <TaskRow key={subtask.id} task={subtask} onAssign={onAssign} onDelete={onDelete} level={level + 1} />
                     ))}
                 </div>
             )}
@@ -478,10 +487,18 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
     const [taskToAssign, setTaskToAssign] = useState<ExtractedTaskSchema | null>(null);
     const [filterByPerson, setFilterByPerson] = useState<string>('all');
     const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+    const [isEditingTitle, setIsEditingTitle] = useState(false);
+    const [editableTitle, setEditableTitle] = useState("");
 
 
     const meeting = useMemo(() => meetings.find((m) => m.id === id) || null, [id, meetings]);
     const { toast } = useToast();
+
+    useEffect(() => {
+      if (meeting) {
+        setEditableTitle(meeting.title);
+      }
+    }, [meeting]);
 
     useEffect(() => {
         if (user?.uid) {
@@ -552,6 +569,27 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
         setIsDeleteConfirmOpen(false);
     };
 
+    const handleDeleteTask = async (taskId: string) => {
+        if (!meeting) return;
+        const updatedTasks = (meeting.extractedTasks || []).filter(t => t.id !== taskId);
+        await updateMeeting(meeting.id, { extractedTasks: updatedTasks });
+        toast({ title: "Task Deleted", description: "The task has been removed from this meeting." });
+    };
+
+    const handleSaveTitle = async () => {
+      if (!meeting || !editableTitle.trim()) {
+        toast({title: "Title cannot be empty", variant: "destructive"});
+        return;
+      }
+      if (meeting.title === editableTitle.trim()) {
+        setIsEditingTitle(false);
+        return;
+      }
+      await updateMeeting(meeting.id, { title: editableTitle.trim() });
+      toast({ title: "Meeting Renamed" });
+      setIsEditingTitle(false);
+    };
+
 
     if (isLoadingMeetingHistory && id) {
       return (
@@ -569,20 +607,36 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
       <>
         <Sheet open={!!id} onOpenChange={(open) => { if (!open) onClose(); }}>
             <SheetContent side="right" className="w-full sm:max-w-2xl p-0">
-            {meeting && f && (
+            {meeting && f && details && (
             <>
             <div className="h-full grid grid-rows-[auto,1fr]">
                 <div className="relative px-6 pt-6 pb-4 border-b">
                 <div className={`absolute inset-x-0 -top-24 h-32 bg-gradient-to-r ${f.gradient} opacity-25 blur-2xl`} />
                 <SheetHeader>
-                    <SheetTitle className="text-xl tracking-tight">{meeting.title}</SheetTitle>
+                    <div className="flex items-center gap-2">
+                        {isEditingTitle ? (
+                          <Input
+                            value={editableTitle}
+                            onChange={(e) => setEditableTitle(e.target.value)}
+                            onBlur={handleSaveTitle}
+                            onKeyDown={(e) => e.key === 'Enter' && handleSaveTitle()}
+                            className="text-xl font-bold tracking-tight h-9"
+                            autoFocus
+                          />
+                        ) : (
+                          <SheetTitle className="text-xl tracking-tight flex-grow">{meeting.title}</SheetTitle>
+                        )}
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setIsEditingTitle(!isEditingTitle)}>
+                          <Edit2 className="h-4 w-4"/>
+                        </Button>
+                    </div>
 
                     <SheetDescription asChild>
                     <div className="text-muted-foreground flex items-center gap-2 text-xs">
                         <FlavorBadge flavor={meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'} />
-                        <span>{meeting.lastActivityAt && meeting.lastActivityAt.toDate ? formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}</span>
+                        <span>{meeting.lastActivityAt?.toDate ? formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}</span>
                         <span>•</span>
-                        <span>{details?.duration || Math.floor(Math.random() * 30 + 20)} min</span>
+                        <span>{details.duration || Math.floor(Math.random() * 30 + 20)} min</span>
                         <span>•</span>
                         <span className="flex items-center gap-1"><Users className="h-3 w-3"/>{meeting.attendees?.length || 0}</span>
                     </div>
@@ -612,7 +666,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                 <div className="px-6 py-4 space-y-6">
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={meeting.extractedTasks?.length || 0} />
-                    <Stat icon={<CheckCircle2 className="h-4 w-4" />} label="sentiment" value={`${Math.round((details?.sentiment || 0.7) * 100)}%`} />
+                    <Stat icon={<CheckCircle2 className="h-4 w-4" />} label="sentiment" value={`${Math.round((details.sentiment || 0.7) * 100)}%`} />
                     <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={meeting.attendees?.length || 0} />
                     </div>
 
@@ -659,7 +713,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                     </TabsContent>
 
                     <TabsContent value="tasks" className="space-y-2 pt-3">
-                        {filteredTasks.map((t) => (<TaskRow key={t.id} task={t} onAssign={() => handleOpenAssignDialog(t)} level={0} />))}
+                        {filteredTasks.map((t) => (<TaskRow key={t.id} task={t} onAssign={() => handleOpenAssignDialog(t)} onDelete={() => handleDeleteTask(t.id)} level={0} />))}
                         <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
                     </TabsContent>
 
@@ -670,7 +724,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                             <div className="space-y-2 rounded-xl border bg-card p-3 text-sm leading-relaxed">{meeting.originalTranscript}</div>
                             </div>
                         </TabsContent>
-                    {details?.files && details.files.length > 0 && (
+                    {details.files && details.files.length > 0 && (
                         <TabsContent value="files" className="pt-3"><FilesSection files={details.files} /></TabsContent>
                     )}
                     </Tabs>

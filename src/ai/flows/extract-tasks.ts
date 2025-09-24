@@ -106,6 +106,7 @@ Your primary role is to be an expert on the meeting transcript provided. You mus
         *   **Identify People & Assign Tasks:** Identify all unique individuals for the 'people' array. If tasks are linked to individuals, set the \`assigneeName\` field in ALL THREE task lists.
     3.  **CRITICAL**: Do not invent information. Stick to the transcript. If the answer isn't in the transcript, say so.
     4.  **Always Populate Chat Response**: Formulate a concise \`chatResponseText\` confirming the action taken (e.g., "I've summarized the meeting and extracted action items.").
+    5.  **Meeting Title**: Examine the transcript for an explicit title (e.g., "Meeting: Q3 Planning"). If found, use it for the \`sessionTitle\`. If not, create a concise, descriptive title based on the content.
 
 {{else if selectedTasks}}
 **Scenario: Modifying a Specific Selection of Tasks**
