@@ -999,27 +999,26 @@ export default function ChatPageContent() {
 
   const handleConfirmAssignPerson = (person: Person) => {
     const assigneeInfo = {
-      uid: person.id,
-      name: person.name,
-      email: person.email || null,
-      photoURL: person.avatarUrl || null,
+        uid: person.id,
+        name: person.name,
+        email: person.email || null,
+        photoURL: person.avatarUrl || null,
     };
-  
+
     const updateAssigneeRecursively = (nodes: ExtractedTaskSchema[], idsToUpdate: Set<string>): ExtractedTaskSchema[] => {
-      return nodes.map(node => {
-        let newNode = { ...node };
-        if (idsToUpdate.has(node.id)) {
-          newNode.assignee = assigneeInfo;
-        }
-        if (node.subtasks) {
-          newNode.subtasks = updateAssigneeRecursively(node.subtasks, idsToUpdate);
-        }
-        return sanitizeTaskForFirestore(newNode);
-      });
+        return nodes.map(node => {
+            let newNode = { ...node };
+            if (idsToUpdate.has(node.id)) {
+                newNode.assignee = assigneeInfo;
+            }
+            if (node.subtasks && node.subtasks.length > 0) {
+                newNode.subtasks = updateAssigneeRecursively(node.subtasks, idsToUpdate);
+            }
+            return sanitizeTaskForFirestore(newNode);
+        });
     };
-  
+
     const newExtractedTasks = updateAssigneeRecursively(suggestedTasks, selectedTaskIds);
-  
     setSuggestedTasks(newExtractedTasks);
     updateActiveSessionSuggestions(newExtractedTasks);
     
@@ -1175,7 +1174,7 @@ export default function ChatPageContent() {
     </TooltipProvider>
   );
 
-  const Icon = ListChecks;
+  const Icon = sourceMeeting ? Video : ListChecks;
 
   const headerTitle = (
       <div className="flex items-center gap-2 flex-grow min-w-0">
