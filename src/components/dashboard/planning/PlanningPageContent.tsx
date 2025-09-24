@@ -1,4 +1,3 @@
-
 // src/components/dashboard/planning/PlanningPageContent.tsx
 "use client";
 
@@ -74,11 +73,12 @@ import { Badge } from '@/components/ui/badge';
 import type { StyleOption } from '@/types/paste-options';
 import DashboardHeader from '../DashboardHeader';
 import SelectionToolbar from '../common/SelectionToolbar';
+import { v4 as uuidv4 } from 'uuid';
 
 
 // Helper to sanitize a single task for Firestore compatibility
 const sanitizeTaskForInternalState = (task: any): DisplayTask => {
-  const newId = task.id || `temp-id-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+  const newId = task.id || uuidv4();
   return {
     id: newId,
     title: task.title || "Untitled Task",
@@ -342,11 +342,11 @@ export default function PlanningPageContent() {
       let newDisplayTasks: DisplayTask[] = [];
 
       if (result.tasks && result.tasks.length > 0) {
-        const assignUniqueIds = (tasks: any[], parentId = `plan-task-${Date.now()}`): DisplayTask[] => 
-            tasks.map((task, index) => sanitizeTaskForInternalState({ 
+        const assignUniqueIds = (tasks: any[]): DisplayTask[] => 
+            tasks.map((task) => sanitizeTaskForInternalState({ 
                 ...task, 
-                id: `${parentId}-${index}-${Math.random().toString(16).slice(2,6)}`, 
-                subtasks: task.subtasks ? assignUniqueIds(task.subtasks, `${parentId}-${index}`) : null 
+                id: uuidv4(), 
+                subtasks: task.subtasks ? assignUniqueIds(task.subtasks) : null 
             }));
         newDisplayTasks = assignUniqueIds(result.tasks);
         setExtractedTasks(newDisplayTasks);
@@ -491,13 +491,13 @@ export default function PlanningPageContent() {
       let finalUpdatedTasks: DisplayTask[] = extractedTasks;
 
       if (result.tasks && result.tasks.length > 0) {
-        const assignUniqueIdsToBranch = (tasks: any[], parentPathId: string): DisplayTask[] => 
-            tasks.map((task, index) => sanitizeTaskForInternalState({ 
+        const assignUniqueIdsToBranch = (tasks: any[]): DisplayTask[] => 
+            tasks.map((task) => sanitizeTaskForInternalState({ 
                 ...task, 
-                id: `${parentPathId}-subgen-${index}-${Math.random().toString(16).slice(2,6)}`,
-                subtasks: task.subtasks ? assignUniqueIdsToBranch(task.subtasks, `${parentPathId}-subgen-${index}`) : null 
+                id: uuidv4(),
+                subtasks: task.subtasks ? assignUniqueIdsToBranch(task.subtasks) : null 
             }));
-        const newSubTasks = assignUniqueIdsToBranch(result.tasks, taskToBreakDown.id);
+        const newSubTasks = assignUniqueIdsToBranch(result.tasks);
 
         const updateTasksRecursivelyImmutable = (
             nodes: DisplayTask[],
@@ -693,15 +693,15 @@ export default function PlanningPageContent() {
         let finalUpdatedTasks: DisplayTask[] = extractedTasks;
 
         if (result.simplifiedTask) {
-            const assignUniqueIdsToSimplifiedBranch = (aiTask: any, parentPathId: string): DisplayTask => 
+            const assignUniqueIdsToSimplifiedBranch = (aiTask: any): DisplayTask => 
                 sanitizeTaskForInternalState({
                     ...aiTask,
-                    id: `${parentPathId}-simpl-${Math.random().toString(16).slice(2,6)}`,
+                    id: uuidv4(),
                     researchBrief: taskToSimplify.researchBrief, 
-                    subtasks: aiTask.subtasks?.map((sub: any) => assignUniqueIdsToSimplifiedBranch(sub, `${parentPathId}-simpl-${Math.random().toString(16).slice(2,6)}`)) || null
+                    subtasks: aiTask.subtasks?.map((sub: any) => assignUniqueIdsToSimplifiedBranch(sub)) || null
                 });
             
-            const newSimplifiedBranchRoot = assignUniqueIdsToSimplifiedBranch(result.simplifiedTask, `task-${Date.now()}`);
+            const newSimplifiedBranchRoot = assignUniqueIdsToSimplifiedBranch(result.simplifiedTask);
 
             const replaceTaskInTree = (nodes: DisplayTask[], taskToReplaceId: string, replacementNode: DisplayTask): DisplayTask[] => {
                 return nodes.map(node => {

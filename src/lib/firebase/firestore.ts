@@ -1,4 +1,3 @@
-
 // src/lib/firebase/firestore.ts
 import {
   doc,
@@ -547,8 +546,8 @@ export function sanitizeTaskForFirestore(task: any): ExtractedTaskSchema {
     let sanitizedAssignee = null;
     if (task.assignee) {
         sanitizedAssignee = {
-            uid: task.assignee.uid || null,
-            name: task.assignee.name || null,
+            uid: task.assignee.uid ?? null,
+            name: task.assignee.name ?? null,
             email: task.assignee.email === undefined ? null : task.assignee.email,
             photoURL: task.assignee.photoURL === undefined ? null : task.assignee.photoURL,
         };
@@ -556,7 +555,7 @@ export function sanitizeTaskForFirestore(task: any): ExtractedTaskSchema {
 
     const sanitizedSubtasks = task.subtasks ? (task.subtasks || []).map(sanitizeTaskForFirestore) : null;
     return {
-      id: task.id || `temp-id-${Date.now()}`,
+      id: task.id || uuidv4(),
       title: task.title || "Untitled Task",
       description: task.description === undefined ? null : task.description,
       priority: task.priority || 'medium',

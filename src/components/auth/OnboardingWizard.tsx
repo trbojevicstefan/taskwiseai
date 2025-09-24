@@ -1,4 +1,3 @@
-
 // src/components/auth/OnboardingWizard.tsx
 "use client";
 

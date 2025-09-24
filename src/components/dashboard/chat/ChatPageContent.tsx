@@ -1,4 +1,3 @@
-
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -1043,18 +1042,23 @@ export default function ChatPageContent() {
   
     // Recursively update the tasks array
     const updateAssigneeRecursively = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
-      return tasks.map(task => {
-        let updatedTask = { ...task };
-        if (idsToUpdate.has(task.id)) {
-          updatedTask.assignee = assigneeInfo;
-          updatedTask.assigneeName = person.name; // Also update assigneeName
-        }
-        if (task.subtasks) {
-          updatedTask.subtasks = updateAssigneeRecursively(task.subtasks);
-        }
-        // Use sanitizeTaskForFirestore to ensure consistency, even though this is local state
-        return sanitizeTaskForFirestore(updatedTask);
-      });
+        return tasks.map(task => {
+            let updatedTask = { ...task };
+            if (idsToUpdate.has(task.id)) {
+                updatedTask.assignee = {
+                    uid: person.id,
+                    name: person.name,
+                    email: person.email,
+                    photoURL: person.avatarUrl,
+                };
+                updatedTask.assigneeName = person.name; // Also update assigneeName
+            }
+            if (task.subtasks) {
+                updatedTask.subtasks = updateAssigneeRecursively(task.subtasks);
+            }
+            // Use sanitizeTaskForFirestore to ensure consistency
+            return sanitizeTaskForFirestore(updatedTask);
+        });
     };
   
     const newExtractedTasks = updateAssigneeRecursively(suggestedTasks);
