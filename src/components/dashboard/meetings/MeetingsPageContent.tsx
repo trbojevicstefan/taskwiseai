@@ -1,3 +1,4 @@
+
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
@@ -8,7 +9,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  CardDescription,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,6 +27,7 @@ import {
   SheetContent,
   SheetHeader,
   SheetTitle,
+  SheetDescription,
 } from "@/components/ui/sheet";
 import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
@@ -292,11 +293,13 @@ function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
             </div>
           </div>
           <Separator className="my-4 bg-border/20" />
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 mt-auto">
              <AvatarGroup images={(m.attendees || []).map((p: any) => `https://api.dicebear.com/8.x/initials/svg?seed=${p.name}`)} />
             <div className="flex items-center gap-1 shrink-0">
-                <Button className="h-9 w-20 gem-button bg-primary/80" onClick={(e) => handleNavigation(e, `/planning?fromMeeting=${m.id}`)}>Plan</Button>
-                <Button className="h-9 w-20 gem-button bg-primary/80" onClick={(e) => handleNavigation(e, `/chat?fromMeeting=${m.id}`)}>Chat</Button>
+                <TooltipProvider>
+                    <Tooltip><TooltipTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7 rounded-full bg-white/5 hover:bg-white/10" onClick={(e) => handleNavigation(e, `/planning?fromMeeting=${m.id}`)}><Brain className="h-4 w-4 text-white/70"/></Button></TooltipTrigger><TooltipContent><p>Go to Plan</p></TooltipContent></Tooltip>
+                    <Tooltip><TooltipTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7 rounded-full bg-white/5 hover:bg-white/10" onClick={(e) => handleNavigation(e, `/chat?fromMeeting=${m.id}`)}><MessageSquareText className="h-4 w-4 text-white/70"/></Button></TooltipTrigger><TooltipContent><p>Go to Chat</p></TooltipContent></Tooltip>
+                </TooltipProvider>
             </div>
           </div>
         </CardContent>
