@@ -193,12 +193,12 @@ const PasteActionDialog = () => {
                              >
                                  <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
-                                        <Button variant="outline" className="ml-2 bg-white/10 border-white/30 hover:bg-white/20 h-auto p-2 text-xs">
+                                        <Button variant="outline" className="ml-2 bg-white/10 border-white/30 hover:bg-white/20 h-auto p-2 text-xs" onClick={(e) => e.stopPropagation()}>
                                             <span className="capitalize">{meetingGranularity}</span>
                                             <ChevronsUpDown className="ml-1 h-3 w-3"/>
                                         </Button>
                                     </DropdownMenuTrigger>
-                                    <DropdownMenuContent onClick={(e) => e.stopPropagation()}>
+                                    <DropdownMenuContent>
                                         <DropdownMenuItem onSelect={() => setMeetingGranularity('light')}>Light</DropdownMenuItem>
                                         <DropdownMenuItem onSelect={() => setMeetingGranularity('medium')}>Medium</DropdownMenuItem>
                                         <DropdownMenuItem onSelect={() => setMeetingGranularity('detailed')}>Detailed</DropdownMenuItem>
