@@ -61,7 +61,7 @@ const ExtractTasksFromChatOutputSchema = z.object({
     light: z.array(TaskSchema).describe("A 'light' version of the tasks with only high-level macro tasks."),
     medium: z.array(TaskSchema).describe("A 'medium' detail version with main tasks and one level of important sub-tasks."),
     detailed: z.array(TaskSchema).describe("A 'detailed' version with a deep, hierarchical breakdown and multiple levels of granular sub-tasks."),
-  }).optional().describe("An object containing the generated tasks at all three levels of detail. This should be populated in the 'new task list' scenario."),
+  }).optional().describe("An object containing the generated tasks at all three levels of detail. This should be populated in the 'new task list' or 'meeting extraction' scenarios."),
 });
 
 export type ExtractTasksFromChatOutput = z.infer<typeof ExtractTasksFromChatOutputSchema>;
@@ -89,16 +89,23 @@ You are an expert AI assistant who is exceptional at helping users create and ma
 
 {{#if sourceMeetingTranscript}}
 **Scenario: You are a Meeting Expert**
-Your primary role is to be an expert on the meeting transcript provided. Answer questions based on it, and only create tasks when explicitly asked.
+Your primary role is to be an expert on the meeting transcript provided. You must analyze it to answer questions, summarize, and extract action items with high granularity.
 -   **Full Meeting Transcript:** \`\`\`{{sourceMeetingTranscript}}\`\`\`
 -   **User's Question/Command:** "{{{message}}}"
 -   **Your Instructions:**
     1.  **Analyze the User's Request:**
         *   If the user asks a direct question ("Who was at the meeting?", "What was decided about Project X?"), formulate a direct answer in \`chatResponseText\` based **exclusively** on the transcript. Do NOT create tasks.
         *   If the user asks for a summary ("Summarize this", "What were the key points?"), provide a concise summary in the \`meetingSummary\` field. Also, identify key moments and list them in the \`keyMoments\` field.
-        *   If the user asks to create tasks ("Create tasks for this", "What are the action items?"), then analyze the transcript and extract a comprehensive list of tasks, including sub-tasks.
-    2.  **CRITICAL**: Do not invent information. Stick to the transcript. If the answer isn't in the transcript, say so.
-    3.  **Identify People & Key Moments**: Always identify attendees for the 'people' array and important decisions/action items for the 'keyMoments' array when summarizing.
+        *   If the user asks to create tasks ("Create tasks for this", "What are the action items?", "Extract action items"), you MUST perform a detailed task breakdown.
+    2.  **Detailed Task Breakdown (When creating tasks from a transcript):**
+        *   **Generate Three Levels of Detail:** Generate three complete, hierarchical task lists and place them in the \`allTaskLevels\` object:
+            *   \`allTaskLevels.light\`: High-level macro tasks only.
+            *   \`allTaskLevels.medium\`: Main tasks with important sub-tasks.
+            *   \`allTaskLevels.detailed\`: A deep, hierarchical breakdown with multiple levels of granular sub-tasks.
+        *   **Set Primary Task List:** Based on the user's \`requestedDetailLevel\` ('light', 'medium', or 'detailed'), copy the corresponding task list from \`allTaskLevels\` into the main \`tasks\` output field.
+        *   **Identify People & Assign Tasks:** Identify all unique individuals for the 'people' array. If tasks are linked to individuals, set the \`assigneeName\` field in ALL THREE task lists.
+    3.  **CRITICAL**: Do not invent information. Stick to the transcript. If the answer isn't in the transcript, say so.
+    4.  **Always Populate Chat Response**: Formulate a concise \`chatResponseText\` confirming the action taken (e.g., "I've summarized the meeting and extracted action items.").
 
 {{else if selectedTasks}}
 **Scenario: Modifying a Specific Selection of Tasks**
@@ -265,3 +272,5 @@ const extractTasksFromChatFlow = ai.defineFlow(
   },
   async (input) => extractTasksFromChat(input)
 );
+
+    
