@@ -1,3 +1,4 @@
+
 // src/components/dashboard/planning/MindMapNode.tsx
 "use client";
 
