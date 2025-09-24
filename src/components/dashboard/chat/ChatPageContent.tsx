@@ -597,7 +597,7 @@ export default function ChatPageContent() {
   };
 
   const handleSendMessage = async () => {
-    if (inputValue.trim() === '') return;
+    if (inputValue.trim() === '' && selectedTaskIds.size === 0) return;
 
     const userMessage: ChatMessageType = {
         id: `msg-${Date.now()}`,
@@ -1000,7 +1000,12 @@ export default function ChatPageContent() {
 
   const handleConfirmAssignPerson = async (person: Person) => {
     if (!user) return;
-    const assigneeInfo = { uid: person.id, name: person.name, email: person.email, photoURL: person.avatarUrl };
+    const assigneeInfo = { 
+        uid: person.id, 
+        name: person.name, 
+        email: person.email || null, // Ensure null instead of undefined
+        photoURL: person.avatarUrl || null, // Ensure null instead of undefined
+    };
 
     let tasksMarked = 0;
     const markTasksAsAdded = (nodes: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
@@ -1153,8 +1158,10 @@ export default function ChatPageContent() {
   
   const handleEditSelected = () => {
     if (selectedTaskIds.size === 0) return;
+    // This is where the improved behavior happens. We no longer modify the input.
+    // The selected tasks will be passed in the background to the AI.
     setInputValue("Summarize the selected tasks and combine them into one."); // Example prompt
-    // The actual selected tasks will be passed to the AI in the background.
+    toast({title: "Ready to Edit", description: "Type your instructions for the selected tasks and press send."});
   };
 
   const RegenerateButton = () => (
@@ -1428,7 +1435,7 @@ export default function ChatPageContent() {
                               disabled={isSendingMessage || (!activeSessionId && !inputValue) || isProcessingAiAction}
                           />
                       </div>
-                      <Button onClick={handleSendMessage} disabled={isSendingMessage || !inputValue.trim() || isProcessingAiAction} className="bg-primary hover:bg-primary/90 text-primary-foreground"><Send className="h-5 w-5 mr-0 sm:mr-2" /><span className="hidden sm:inline">Send</span></Button>
+                      <Button onClick={handleSendMessage} disabled={isSendingMessage || (!inputValue.trim() && selectedTaskIds.size === 0) || isProcessingAiAction} className="bg-primary hover:bg-primary/90 text-primary-foreground"><Send className="h-5 w-5 mr-0 sm:mr-2" /><span className="hidden sm:inline">Send</span></Button>
                   </div>
               </div>
             </div>

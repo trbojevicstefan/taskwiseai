@@ -511,6 +511,18 @@ export function convertTimestamps<T>(data: T): T {
 // Helper function to sanitize ExtractedTaskSchema for Firestore
 export function sanitizeTaskForFirestore(task: any): ExtractedTaskSchema {
     if (!task) return {} as ExtractedTaskSchema; // Return empty object if task is null/undefined
+    
+    // Ensure assignee is either a valid object with nulls or just null
+    let sanitizedAssignee = null;
+    if (task.assignee) {
+        sanitizedAssignee = {
+            uid: task.assignee.uid || null,
+            name: task.assignee.name || null,
+            email: task.assignee.email || null,
+            photoURL: task.assignee.photoURL || null,
+        };
+    }
+
     const sanitizedSubtasks = task.subtasks ? (task.subtasks || []).map(sanitizeTaskForFirestore) : null;
     return {
       id: task.id || `temp-id-${Date.now()}`,
@@ -518,7 +530,7 @@ export function sanitizeTaskForFirestore(task: any): ExtractedTaskSchema {
       description: task.description === undefined ? null : task.description,
       priority: task.priority || 'medium',
       dueAt: task.dueAt === undefined ? null : task.dueAt,
-      assignee: task.assignee === undefined ? null : task.assignee,
+      assignee: sanitizedAssignee,
       assigneeName: task.assigneeName === undefined ? null : task.assigneeName,
       researchBrief: task.researchBrief === undefined ? null : task.researchBrief,
       aiAssistanceText: task.aiAssistanceText === undefined ? null : task.aiAssistanceText,
