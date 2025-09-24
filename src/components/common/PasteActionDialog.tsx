@@ -180,19 +180,19 @@ const PasteActionDialog = () => {
                         </div>
                         
                         <div className="flex-shrink-0 grid grid-cols-1 gap-4">
-                            <div className="relative p-4 rounded-xl text-white transition-all duration-300 transform hover:scale-[1.02] hover:shadow-2xl focus-within:ring-4 focus-within:ring-offset-2 focus-within:ring-offset-background bg-gradient-to-br from-blue-500 to-indigo-600 shadow-[0_8px_20px_-10px_rgba(59,130,246,0.5)]">
-                                <div className="flex items-start text-left">
+                             <div className="group/action-item relative flex items-center p-4 rounded-xl text-white bg-gradient-to-br from-blue-500 to-indigo-600 shadow-[0_8px_20px_-10px_rgba(59,130,246,0.5)] transition-all duration-300 transform hover:scale-[1.02] hover:shadow-2xl">
+                                <button
+                                    onClick={() => handleSelection('meeting')}
+                                    disabled={isProcessing}
+                                    className="flex items-start text-left flex-grow"
+                                >
                                     <Users size={32} className="mr-4 mt-1 flex-shrink-0" />
-                                    <button
-                                        onClick={() => handleSelection('meeting')}
-                                        disabled={isProcessing}
-                                        className="w-full text-left"
-                                    >
+                                    <div className="flex-grow">
                                         <p className="font-bold text-lg">Process as Meeting</p>
                                         <p className="text-sm text-white/80">Extract summary, attendees, and tasks. Creates a meeting, chat, and plan.</p>
-                                    </button>
-                                </div>
-                                <div className="absolute top-4 right-4">
+                                    </div>
+                                </button>
+                                <div className="ml-4 flex-shrink-0">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
                                             <Button variant="outline" className="bg-white/10 border-white/30 hover:bg-white/20 h-auto p-2 text-xs text-white">
