@@ -9,7 +9,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  CardDescription,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,6 +70,7 @@ import {
 } from "recharts";
 import DashboardHeader from "../DashboardHeader";
 import { useMeetingHistory } from "@/contexts/MeetingHistoryContext";
+import { useChatHistory } from "@/contexts/ChatHistoryContext";
 import { formatDistanceToNow, format } from 'date-fns';
 import { useRouter } from 'next/navigation';
 import { useToast } from "@/hooks/use-toast";
@@ -251,7 +251,7 @@ function Sentiment({ value }: { value: number }) {
   );
 }
 
-function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
+function MeetingCard({ m, onOpen, onChat }: { m: any; onOpen: (id: string) => void; onChat: (meeting: any) => void; }) {
   const router = useRouter();
   const f = flavorMap[(m.tags?.[0] || 'default').toLowerCase() as keyof typeof flavorMap] || flavorMap["default"];
 
@@ -300,7 +300,7 @@ function MeetingCard({ m, onOpen }: { m: any; onOpen: (id: string) => void }) {
             <div className="flex items-center gap-1 shrink-0">
                 <TooltipProvider>
                     <Tooltip><TooltipTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7 rounded-full bg-white/5 hover:bg-white/10" onClick={(e) => handleNavigation(e, `/planning?fromMeeting=${m.id}`)}><Brain className="h-4 w-4 text-white/70"/></Button></TooltipTrigger><TooltipContent><p>Go to Plan</p></TooltipContent></Tooltip>
-                    <Tooltip><TooltipTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7 rounded-full bg-white/5 hover:bg-white/10" onClick={(e) => handleNavigation(e, `/chat?fromMeeting=${m.id}`)}><MessageSquareText className="h-4 w-4 text-white/70"/></Button></TooltipTrigger><TooltipContent><p>Go to Chat</p></TooltipContent></Tooltip>
+                    <Tooltip><TooltipTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7 rounded-full bg-white/5 hover:bg-white/10" onClick={(e) => { e.stopPropagation(); onChat(m); }}><MessageSquareText className="h-4 w-4 text-white/70"/></Button></TooltipTrigger><TooltipContent><p>Go to Chat</p></TooltipContent></Tooltip>
                 </TooltipProvider>
             </div>
           </div>
@@ -534,9 +534,34 @@ function MeetingDetailSheet({ id, onClose }: { id: string | null; onClose: () =>
 }
 
 export default function MeetingsGallery() {
-  const { meetings, isLoadingMeetingHistory } = useMeetingHistory();
+  const { meetings, isLoadingMeetingHistory, updateMeeting } = useMeetingHistory();
+  const { createNewSession, setActiveSessionId } = useChatHistory();
   const [openId, setOpenId] = useState<string | null>(null);
   const { toast } = useToast();
+  const router = useRouter();
+
+  const handleChatNavigation = async (meeting: any) => {
+    if (meeting.chatSessionId) {
+      setActiveSessionId(meeting.chatSessionId);
+      router.push('/chat');
+    } else {
+      toast({ title: 'Creating Chat Session...' });
+      const newSession = await createNewSession({
+        title: `Chat about "${meeting.title}"`,
+        sourceMeetingId: meeting.id,
+        initialTasks: meeting.extractedTasks,
+        initialPeople: meeting.attendees,
+      });
+
+      if (newSession) {
+        await updateMeeting(meeting.id, { chatSessionId: newSession.id });
+        setActiveSessionId(newSession.id);
+        router.push('/chat');
+      } else {
+        toast({ title: 'Error', description: 'Could not create chat session.', variant: 'destructive' });
+      }
+    }
+  };
 
   if (isLoadingMeetingHistory) {
     return (
@@ -598,7 +623,7 @@ export default function MeetingsGallery() {
         
         <div className="mt-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-6" style={{ gridAutoRows: '1fr' }}>
           {meetings.map((m) => (
-            <MeetingCard key={m.id} m={m} onOpen={(id) => setOpenId(id)} />
+            <MeetingCard key={m.id} m={m} onOpen={(id) => setOpenId(id)} onChat={handleChatNavigation} />
           ))}
         </div>
 
@@ -609,3 +634,17 @@ export default function MeetingsGallery() {
     </div>
   );
 }
+
+// ==========================================================
+// DEV TESTS (non-breaking, console-only)
+// ==========================================================
+(function runDevTests() {
+  try {
+    const sample = [{ speaker: "A", ts: "00:01", text: "Hello" }, { speaker: "B", ts: "00:02", text: "World" }];
+    const out = buildTranscriptText(sample);
+    console.assert(out.includes("\n"), "Transcript should contain newline separators");
+    console.assert(out.startsWith("[00:01] A:"), "Transcript should format timestamp and speaker correctly");
+  } catch (e) {
+    console.warn("Dev tests encountered an issue:", e);
+  }
+})();
