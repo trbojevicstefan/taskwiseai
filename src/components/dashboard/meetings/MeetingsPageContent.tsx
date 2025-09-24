@@ -586,7 +586,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                     <SheetDescription asChild>
                     <div className="text-muted-foreground flex items-center gap-2 text-xs">
                         <FlavorBadge flavor={meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'} />
-                        <span>{formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true })}</span>
+                        <span>{meeting.lastActivityAt && meeting.lastActivityAt.toDate ? formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}</span>
                         <span>•</span>
                         <span>{details.duration || Math.floor(Math.random() * 30 + 20)} min</span>
                         <span>•</span>
