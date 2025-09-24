@@ -153,7 +153,7 @@ export default function SidebarNav() {
 
   const allHistoryItems = useMemo(() => {
     return [
-      ...chatSessions.map(s => ({...s, type: 'chat', icon: MessageCircleIcon})),
+      ...chatSessions.map(s => ({...s, type: 'chat', icon: s.sourceMeetingId ? Users : MessageCircleIcon})),
       ...planningSessions.map(s => ({...s, type: 'plan', icon: Brain})),
     ].sort((a,b) => {
         const timeA = a.lastActivityAt?.toMillis ? a.lastActivityAt.toMillis() : (a.lastActivityAt ? new Date(a.lastActivityAt).getTime() : 0);
@@ -242,7 +242,7 @@ export default function SidebarNav() {
 
 
   const renderSessionItem = (session: any) => {
-     const { id, title, type, icon: IconComponent, folderId } = session;
+     const { id, title, type, icon: IconComponent, folderId, sourceMeetingId } = session;
      let isActive = false;
      let handleDelete = () => {};
 
@@ -258,6 +258,10 @@ export default function SidebarNav() {
      }
 
      const isEditing = editingId === `session-${id}`;
+
+     const displayTitle = type === 'chat' && sourceMeetingId
+        ? `Meeting: ${title.replace('Chat about "', '').slice(0,-1)}`
+        : title;
 
      return (
         <div key={`${type}-${id}`} className="group relative flex items-center w-full rounded-md hover:bg-sidebar-accent/50 pr-1">
@@ -283,7 +287,7 @@ export default function SidebarNav() {
                     className="flex-grow justify-start pr-8 min-w-0"
                 >
                     <IconComponent size={12}/>
-                    <span className="truncate">{truncateTitle(title)}</span>
+                    <span className="truncate">{truncateTitle(displayTitle)}</span>
                 </SidebarMenuButton>
 
                 <div className="flex items-center flex-shrink-0 opacity-0 group-hover/item:opacity-100 transition-opacity absolute right-1.5 top-1/2 -translate-y-1/2 bg-sidebar-accent/50 rounded-full z-10">
