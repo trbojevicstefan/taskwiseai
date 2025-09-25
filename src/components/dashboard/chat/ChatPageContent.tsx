@@ -159,7 +159,7 @@ const useTypingEffect = (fullText: string, speed = 50, onFinished?: () => void) 
     return displayedText;
 };
 
-const MessageSources: React.FC<{ sources: ChatMessageType['sources'] }> = ({ sources }) => {
+const MessageSources: React.FC<{ sources?: ChatMessageType['sources'] }> = ({ sources }) => {
   if (!sources || sources.length === 0) {
     return null;
   }
@@ -318,7 +318,7 @@ export default function ChatPageContent() {
         newSet.add(messageId);
         return newSet;
     });
-  }, [onAnimationComplete, message.id]);
+  }, []);
 
   useEffect(() => {
     const activeSession = getActiveSession();
