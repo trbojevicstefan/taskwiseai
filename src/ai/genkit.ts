@@ -2,6 +2,13 @@ import {genkit} from 'genkit';
 import {googleAI} from '@genkit-ai/googleai';
 
 export const ai = genkit({
-  plugins: [googleAI()],
-  model: 'googleai/gemini-2.0-flash',
+  plugins: [
+    googleAI({
+      // Pin the model version for stability.
+      // Add temperature and maxOutputTokens to reduce randomness and ensure complete responses.
+      model: 'gemini-1.5-flash-latest',
+      temperature: 0.2,
+      maxOutputTokens: 8192,
+    }),
+  ],
 });
