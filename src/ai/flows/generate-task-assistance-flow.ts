@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview AI flow for providing assistance on a given task, including potential obstacles, solution strategies, and research prompts.
@@ -28,6 +27,7 @@ export async function generateTaskAssistance(input: GenerateTaskAssistanceInput)
 
 const taskAssistancePrompt = ai.definePrompt({
   name: 'taskAssistancePrompt',
+  models: [{ model: 'gemini-1.5-flash-latest' }],
   input: {schema: GenerateTaskAssistanceInputSchema},
   output: {schema: GenerateTaskAssistanceOutputSchema},
   prompt: `You are a helpful AI assistant and an expert project coach. A user is looking for help with the following task:

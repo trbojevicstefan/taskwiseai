@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview AI flow for merging multiple tasks into a single, coherent task.
@@ -36,6 +35,7 @@ export async function mergeTasks(input: MergeTasksInput): Promise<MergeTasksOutp
 
 const mergeTasksPrompt = ai.definePrompt({
   name: 'mergeTasksPrompt',
+  models: [{ model: 'gemini-1.5-flash-latest' }],
   input: {schema: MergeTasksInputSchema},
   output: {schema: MergeTasksOutputSchema},
   prompt: `You are an expert task synthesizer and project manager.

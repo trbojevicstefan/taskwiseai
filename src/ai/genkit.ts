@@ -3,16 +3,12 @@ import {googleAI} from '@genkit-ai/googleai';
 
 export const ai = genkit({
   plugins: [
-    googleAI({
-      // Pin the model version for stability.
-      // Use the flash model for speed and cost-effectiveness.
-      model: 'gemini-1.5-flash-latest',
-    }),
+    googleAI(),
   ],
-  // Log all AI activity to the console for debugging.
-  // This can be removed in production.
   logLevel: 'debug',
-  // Define default generation config for all calls.
+  // Set a default model for any direct `ai.generate()` calls.
+  // Note: `definePrompt` does not inherit this automatically.
+  model: 'gemini-1.5-flash-latest', 
   temperature: 0.2,
   maxOutputTokens: 8192,
 });

@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview AI flow for simplifying a task and its existing sub-tasks.
@@ -50,6 +49,7 @@ export async function simplifyTaskBranch(input: SimplifyTaskBranchInput): Promis
 
 const simplifyTaskPrompt = ai.definePrompt({
     name: 'simplifyTaskBranchPrompt',
+    models: [{ model: 'gemini-1.5-flash-latest' }],
     input: {schema: SimplifyTaskBranchInputSchema},
     output: {schema: SimplifyTaskBranchOutputSchema},
     prompt: `You are an expert project manager AI specializing in task simplification and refinement.

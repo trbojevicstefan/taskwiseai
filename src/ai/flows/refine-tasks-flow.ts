@@ -1,4 +1,3 @@
-
 // src/ai/flows/refine-tasks-flow.ts
 'use server';
 /**
@@ -29,6 +28,7 @@ const PromptInputSchema = RefineTasksInputSchema.extend({
 
 const refineTasksPrompt = ai.definePrompt({
   name: 'refineTasksPrompt',
+  models: [{ model: 'gemini-1.5-flash-latest' }],
   input: { schema: PromptInputSchema },
   output: { schema: RefineTasksOutputSchema },
   prompt: `

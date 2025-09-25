@@ -1,4 +1,3 @@
-
 // src/ai/flows/analyze-meeting-flow.ts
 'use server';
 /**
@@ -22,6 +21,7 @@ import {
 
 const analyzeMeetingPrompt = ai.definePrompt({
   name: 'analyzeMeetingPrompt',
+  models: [{ model: 'gemini-1.5-flash-latest' }],
   input: { schema: AnalyzeMeetingInputSchema },
   output: { schema: AnalyzeMeetingOutputSchema },
   prompt: `

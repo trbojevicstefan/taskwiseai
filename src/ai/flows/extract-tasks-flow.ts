@@ -1,4 +1,3 @@
-
 // src/ai/flows/extract-tasks-flow.ts
 'use server';
 /**
@@ -26,6 +25,7 @@ const PromptInputSchema = ExtractTasksFromMessageInputSchema.extend({
 
 const extractTasksPrompt = ai.definePrompt({
   name: 'extractTasksFromMessagePrompt',
+  models: [{ model: 'gemini-1.5-flash-latest' }],
   input: { schema: PromptInputSchema },
   output: { schema: ExtractTasksFromMessageOutputSchema },
   prompt: `
