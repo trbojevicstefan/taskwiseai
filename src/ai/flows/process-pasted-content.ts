@@ -9,46 +9,19 @@
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
+import {
+  type OrchestratorInput,
+  type OrchestratorOutput,
+  ProcessPastedContentInputSchema,
+  type ProcessPastedContentInput,
+  ProcessPastedContentOutputSchema,
+  type ProcessPastedContentOutput,
+} from './schemas';
+import { extractTasksFromChat } from './extract-tasks';
+import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import type { Meeting } from '@/types/meeting';
-import { extractTasksFromChat, type OrchestratorInput, type OrchestratorOutput } from './extract-tasks';
-import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
-
-// Include detail level in the input schema
-const ProcessPastedContentInputSchema = z.object({
-  pastedText: z.string().describe('The text content pasted by the user.'),
-  requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).default('medium').describe("The user's desired level of task breakdown detail."),
-});
-export type ProcessPastedContentInput = z.infer<typeof ProcessPastedContentInputSchema>;
-
-// The output schema now can return either a meeting object OR general tasks
-const ProcessPastedContentOutputSchema = z.object({
-  isMeeting: z.boolean().describe('Indicates if the content was processed as a meeting transcript.'),
-  tasks: z.array(z.custom<OrchestratorOutput['tasks'][0]>()).optional().describe('The tasks extracted from general text.'),
-  people: z.array(z.custom<OrchestratorOutput['people'][0]>()).optional().describe("An array of unique people identified from the content."),
-  titleSuggestion: z.string().describe('A suggested title for the new session/plan based on the content.'),
-  meeting: z.object({
-      originalTranscript: z.string(),
-      summary: z.string().describe("A concise summary of the meeting's key points, decisions, and outcomes."),
-      attendees: z.array(z.custom<OrchestratorOutput['people'][0]>()),
-      extractedTasks: z.array(z.custom<OrchestratorOutput['tasks'][0]>()), // These will be set based on granularity
-      title: z.string(),
-      // Adding all task levels to the meeting object
-      allTaskLevels: z.object({
-        light: z.array(z.custom<OrchestratorOutput['tasks'][0]>()),
-        medium: z.array(z.custom<OrchestratorOutput['tasks'][0]>()),
-        detailed: z.array(z.custom<OrchestratorOutput['tasks'][0]>()),
-      }).optional(),
-  }).optional().describe('A structured meeting object, returned ONLY if the content is identified as a meeting transcript.'),
-  allTaskLevels: z.object({
-    light: z.array(z.custom<OrchestratorOutput['tasks'][0]>()),
-    medium: z.array(z.custom<OrchestratorOutput['tasks'][0]>()),
-    detailed: z.array(z.custom<OrchestratorOutput['tasks'][0]>()),
-  }).optional(),
-});
-
-export type ProcessPastedContentOutput = z.infer<typeof ProcessPastedContentOutputSchema>;
-
+import { googleAI } from '@genkit-ai/googleai';
 
 // The exported function will now return a more complex object
 export async function processPastedContent(input: ProcessPastedContentInput): Promise<{
@@ -64,7 +37,7 @@ export async function processPastedContent(input: ProcessPastedContentInput): Pr
   if (result.isMeeting && result.meeting) {
     // The main 'tasks' are already set by the flow based on granularity.
     // We just need to sanitize them.
-    const meetingTasks = result.meeting.extractedTasks.map(t => sanitizeTaskForFirestore(t as ExtractedTaskSchema));
+    const meetingTasks = (result.meeting.extractedTasks || []).map(t => sanitizeTaskForFirestore(t as ExtractedTaskSchema));
     return {
         tasks: meetingTasks,
         people: result.meeting.attendees,
@@ -93,6 +66,7 @@ export async function processPastedContent(input: ProcessPastedContentInput): Pr
 
 const contentClassifierPrompt = ai.definePrompt({
     name: 'contentClassifierPrompt',
+    models: [googleAI('gemini-1.5-flash-latest')],
     input: { schema: z.object({ pastedText: z.string() }) },
     output: { schema: z.object({ contentType: z.enum(['meeting_transcript', 'general_text']) }) },
     prompt: `
