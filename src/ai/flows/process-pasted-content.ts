@@ -85,7 +85,6 @@ const contentClassifierPrompt = ai.definePrompt({
     """
     {{{pastedText}}}
     """
-    Return JSON only.
     `,
 });
 
