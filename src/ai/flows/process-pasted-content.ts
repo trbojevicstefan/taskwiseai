@@ -11,7 +11,7 @@ import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import type { Meeting } from '@/types/meeting';
-import { extractTasksFromChat, type ExtractTasksFromChatInput, type ExtractTasksFromChatOutput } from './extract-tasks';
+import { extractTasksFromChat, type OrchestratorInput, type OrchestratorOutput } from './extract-tasks';
 import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 
 // Include detail level in the input schema
@@ -24,26 +24,26 @@ export type ProcessPastedContentInput = z.infer<typeof ProcessPastedContentInput
 // The output schema now can return either a meeting object OR general tasks
 const ProcessPastedContentOutputSchema = z.object({
   isMeeting: z.boolean().describe('Indicates if the content was processed as a meeting transcript.'),
-  tasks: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()).optional().describe('The tasks extracted from general text.'),
-  people: z.array(z.custom<ExtractTasksFromChatOutput['people'][0]>()).optional().describe("An array of unique people identified from the content."),
+  tasks: z.array(z.custom<OrchestratorOutput['tasks'][0]>()).optional().describe('The tasks extracted from general text.'),
+  people: z.array(z.custom<OrchestratorOutput['people'][0]>()).optional().describe("An array of unique people identified from the content."),
   titleSuggestion: z.string().describe('A suggested title for the new session/plan based on the content.'),
   meeting: z.object({
       originalTranscript: z.string(),
       summary: z.string().describe("A concise summary of the meeting's key points, decisions, and outcomes."),
-      attendees: z.array(z.custom<ExtractTasksFromChatOutput['people'][0]>()),
-      extractedTasks: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()), // These will be set based on granularity
+      attendees: z.array(z.custom<OrchestratorOutput['people'][0]>()),
+      extractedTasks: z.array(z.custom<OrchestratorOutput['tasks'][0]>()), // These will be set based on granularity
       title: z.string(),
       // Adding all task levels to the meeting object
       allTaskLevels: z.object({
-        light: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()),
-        medium: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()),
-        detailed: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()),
+        light: z.array(z.custom<OrchestratorOutput['tasks'][0]>()),
+        medium: z.array(z.custom<OrchestratorOutput['tasks'][0]>()),
+        detailed: z.array(z.custom<OrchestratorOutput['tasks'][0]>()),
       }).optional(),
   }).optional().describe('A structured meeting object, returned ONLY if the content is identified as a meeting transcript.'),
   allTaskLevels: z.object({
-    light: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()),
-    medium: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()),
-    detailed: z.array(z.custom<ExtractTasksFromChatOutput['tasks'][0]>()),
+    light: z.array(z.custom<OrchestratorOutput['tasks'][0]>()),
+    medium: z.array(z.custom<OrchestratorOutput['tasks'][0]>()),
+    detailed: z.array(z.custom<OrchestratorOutput['tasks'][0]>()),
   }).optional(),
 });
 
@@ -53,10 +53,10 @@ export type ProcessPastedContentOutput = z.infer<typeof ProcessPastedContentOutp
 // The exported function will now return a more complex object
 export async function processPastedContent(input: ProcessPastedContentInput): Promise<{
     tasks: ExtractedTaskSchema[],
-    people: ExtractTasksFromChatOutput['people'],
+    people: OrchestratorOutput['people'],
     titleSuggestion: string,
     isMeeting: boolean,
-    allTaskLevels?: ExtractTasksFromChatOutput['allTaskLevels'],
+    allTaskLevels?: OrchestratorOutput['allTaskLevels'],
     meeting?: Omit<Meeting, 'id' | 'userId' | 'createdAt' | 'lastActivityAt' | 'chatSessionId' | 'planningSessionId'>
 }> {
   const result = await processPastedContentFlow(input);
@@ -122,7 +122,7 @@ const processPastedContentFlow = ai.defineFlow(
 
         // ALWAYS use the powerful extractTasksFromChat flow.
         // This is the unified entry point.
-        const taskResult = await extractTasksFromChat({
+        const taskResult: OrchestratorOutput = await extractTasksFromChat({
             message: input.pastedText,
             isFirstMessage: true, // Assume pasted content starts a new "session"
             sourceMeetingTranscript: isMeeting ? input.pastedText : undefined, // Provide transcript if it is a meeting
