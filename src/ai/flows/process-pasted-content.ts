@@ -9,7 +9,6 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import {
-  type OrchestratorInput,
   type OrchestratorOutput,
   ProcessPastedContentInputSchema,
   type ProcessPastedContentInput,
@@ -20,6 +19,7 @@ import { extractTasksFromChat } from './extract-tasks';
 import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import type { Meeting } from '@/types/meeting';
+
 
 const contentClassifierPrompt = ai.definePrompt({
     name: 'contentClassifierPrompt',
