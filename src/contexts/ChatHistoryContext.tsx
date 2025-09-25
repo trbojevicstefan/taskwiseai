@@ -12,27 +12,8 @@ import {
   updateChatSessionInFirestore,
   deleteChatSessionFromFirestore,
   updateMeetingInFirestore,
+  sanitizeTaskForFirestore, // This is now the single source of truth for sanitization
 } from '@/lib/firebase/firestore';
-import { v4 as uuidv4 } from 'uuid';
-
-// Helper function to sanitize ExtractedTaskSchema for Firestore
-function sanitizeTaskForFirestore(task: ExtractedTaskSchema): ExtractedTaskSchema {
-  return {
-    id: task.id || uuidv4(),
-    title: task.title,
-    description: task.description ?? null,
-    priority: task.priority || 'medium',
-    dueAt: task.dueAt ?? null,
-    subtasks: task.subtasks ? task.subtasks.map(sanitizeTaskForFirestore) : null,
-    addedToProjectId: task.addedToProjectId ?? null,
-    addedToProjectName: task.addedToProjectName ?? null,
-    firestoreTaskId: task.firestoreTaskId ?? null,
-    researchBrief: task.researchBrief ?? null,
-    aiAssistanceText: task.aiAssistanceText ?? null,
-    assignee: task.assignee ?? null,
-    assigneeName: task.assigneeName ?? null,
-  };
-}
 
 
 interface ChatHistoryContextType {
@@ -157,9 +138,10 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
 
       } catch (error) {
         console.error(`Failed to update session ${sessionId} in Firestore`, error);
-        toast({ title: "Error", description: "Could not save session changes.", variant: "destructive" });
+        // Do not show toast for every background save. Let caller decide.
+        // toast({ title: "Error", description: "Could not save session changes.", variant: "destructive" });
       }
-  }, [user, toast, sessions]);
+  }, [user, sessions]);
 
   const addMessageToActiveSession = useCallback(async (message: Message) => {
     if (!user?.uid || !activeSessionId) return;
@@ -175,19 +157,14 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
         const existingIndicatorIndex = targetSession.messages.findIndex(m => m.id === 'ai-typing-indicator');
 
         if (message.id === 'ai-typing-indicator') {
-            // Add the indicator if it doesn't already exist
             if (existingIndicatorIndex === -1) {
                 newMessagesArray = [...targetSession.messages, message];
             } else {
-                return currentSessions; // Do nothing if it's already there
+                return currentSessions;
             }
-        } else if (message.sender === 'ai' && message.id !== 'ai-typing-indicator') {
-            // This is the final AI response. Remove the indicator and add the new message.
+        } else {
              const messagesWithoutIndicator = targetSession.messages.filter(m => m.id !== 'ai-typing-indicator');
              newMessagesArray = [...messagesWithoutIndicator, message];
-        } else {
-            // This is a user message. Just add it.
-            newMessagesArray = [...targetSession.messages, message];
         }
 
         const updatedSession = {
@@ -198,7 +175,6 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
 
         newSessions[sessionIndex] = updatedSession;
         
-        // Persist to Firestore only for non-indicator messages or final AI messages.
         if (message.id !== 'ai-typing-indicator') {
             updateChatSessionInFirestore(user.uid, activeSessionId, { messages: updatedSession.messages }).catch(error => {
                 console.error("Failed to update session messages in Firestore", error);
@@ -218,7 +194,6 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
   const updateSessionTitle = useCallback(async (sessionId: string, newTitle: string) => {
     if (!user?.uid) return;
     try {
-      // Pass true to avoid updating the timestamp
       await updateChatSessionInFirestore(user.uid, sessionId, { title: newTitle }, true);
     } catch (error) {
       console.error("Failed to update session title in Firestore", error);
@@ -231,11 +206,9 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
     const sessionToDelete = sessions.find(s => s.id === sessionId);
 
     try {
-      // First, unlink from the meeting if necessary
       if (sessionToDelete?.sourceMeetingId) {
         await updateMeetingInFirestore(user.uid, sessionToDelete.sourceMeetingId, { chatSessionId: null });
       }
-      // Then, delete the chat session document
       await deleteChatSessionFromFirestore(user.uid, sessionId);
       toast({ title: "Session Deleted", description: "The chat session has been removed." });
     } catch (error) {
@@ -251,9 +224,8 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
       await updateSession(activeSessionId, { suggestedTasks: sanitizedSuggestions });
     } catch (error) {
       console.error("Failed to update session suggestions in Firestore", error);
-      toast({ title: "Error", description: "Could not update AI suggestions.", variant: "destructive" });
     }
-  }, [user, activeSessionId, toast, updateSession]);
+  }, [user, activeSessionId, updateSession]);
 
   const removeSuggestionFromActiveSession = useCallback(async (suggestionId: string) => {
     if (!user?.uid || !activeSessionId) return;

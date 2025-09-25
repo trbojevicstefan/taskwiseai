@@ -2,7 +2,13 @@
 import { config } from 'dotenv';
 config();
 
+// Keep existing flows for now, new orchestrator will delegate.
 import '@/ai/flows/extract-tasks.ts';
+
+// New Modular Flows (as they are created)
+// Will be added here once the files exist. Note: The user's plan implies these will be created.
+// For now, we are refactoring the main entry point. The old flows will be deprecated or replaced.
+
 import '@/ai/flows/summarize-chat-session.ts';
 import '@/ai/flows/merge-tasks-flow.ts'; 
 import '@/ai/flows/generate-research-brief-flow.ts'; 

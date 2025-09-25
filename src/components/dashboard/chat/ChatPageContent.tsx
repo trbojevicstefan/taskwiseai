@@ -13,7 +13,7 @@ import { Paperclip, Send, Bot, User, Loader2, Sparkles, PlusCircle, ChevronDown,
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { extractTasksFromChat, type ExtractTasksFromChatInput } from '@/ai/flows/extract-tasks';
+import { extractTasksFromChat, type OrchestratorInput, type TaskType as ExtractedTaskSchema } from '@/ai/flows/extract-tasks';
 import { simplifyTaskBranch, type SimplifyTaskBranchInput, type SimplifyTaskBranchOutput } from '@/ai/flows/simplify-task-branch-flow';
 import { useToast } from "@/hooks/use-toast";
 import { useChatHistory } from '@/contexts/ChatHistoryContext';
@@ -21,7 +21,7 @@ import { useFolders } from '@/contexts/FolderContext';
 import { useUIState } from '@/contexts/UIStateContext';
 import { useTasks } from '@/contexts/TaskContext';
 import type { Folder } from '@/types/folder';
-import type { Message as ChatMessageType, ExtractedTaskSchema } from '@/types/chat';
+import type { Message as ChatMessageType } from '@/types/chat';
 import type { AppUser } from '@/contexts/AuthContext';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
@@ -616,28 +616,22 @@ export default function ChatPageContent() {
     const currentInput = inputValue;
     setInputValue('');
     
-    // New logic: if this is a brand new chat, process for meeting first.
     if (!activeSessionId) {
         setIsSendingMessage(true);
         try {
-            // ALWAYS use processPastedContent for new sessions.
             const result = await processPastedContent({ pastedText: currentInput });
             
-            // If it's a meeting, create everything and navigate.
             if (result.isMeeting && result.meeting) {
                 const newMeeting = await createNewMeeting(result.meeting);
                 if (newMeeting) {
-                    const newChat = await createNewSession({ title: `Chat about "${newMeeting.title}"`, sourceMeetingId: newMeeting.id, initialTasks: newMeeting.extractedTasks, initialPeople: newMeeting.attendees });
-                    const newPlan = await createNewPlanningSession(newMeeting.summary, newMeeting.extractedTasks, `Plan from "${newMeeting.title}"`, newMeeting.id);
+                    const newChat = await createNewSession({ title: `Chat about "${newMeeting.title}"`, sourceMeetingId: newMeeting.id, initialTasks: result.tasks, initialPeople: result.people });
+                    const newPlan = await createNewPlanningSession(newMeeting.summary, result.tasks, `Plan from "${newMeeting.title}"`, result.allTaskLevels, newMeeting.id);
                     if (newChat && newPlan) {
                         await updateMeeting(newMeeting.id, { chatSessionId: newChat.id, planningSessionId: newPlan.id });
                     }
-                    // The useEffect will handle the navigation to the new active session
                 }
             } else {
-                // If not a meeting, create a normal chat session
-                const newSession = await createNewSession({ initialMessage: userMessage, title: result.titleSuggestion, initialTasks: result.tasks, initialPeople: result.people });
-                // We've already processed it, so no need to call processTaskGeneration again. The new session has the tasks.
+                const newSession = await createNewSession({ initialMessage: userMessage, title: result.titleSuggestion, initialTasks: result.tasks, initialPeople: result.people, allTaskLevels: result.allTaskLevels });
                 if (newSession?.suggestedTasks && newSession.suggestedTasks.length > 0) {
                     setSuggestedTasks(newSession.suggestedTasks);
                 }
@@ -652,16 +646,15 @@ export default function ChatPageContent() {
             setIsSendingMessage(false);
         }
     } else {
-        // Existing session logic
         await addMessageToActiveSession(userMessage);
-        await processTaskGeneration(currentInput, false);
+        await processAIResponse(currentInput, false);
     }
   };
 
 
-  const processTaskGeneration = async (promptText: string, isRegeneration: boolean = false) => {
+  const processAIResponse = async (promptText: string, isRegeneration: boolean = false) => {
       if (!user?.uid) {
-        toast({ title: "Authentication Error", description: "You must be logged in to generate tasks.", variant: "destructive" });
+        toast({ title: "Authentication Error", description: "You must be logged in.", variant: "destructive" });
         return;
       }
       setIsSendingMessage(true);
@@ -678,92 +671,76 @@ export default function ChatPageContent() {
         await addMessageToActiveSession(tempTypingIndicator);
       }
 
-      let aiChatResponseText = "I'm having a little trouble. Could you rephrase?";
-      let extractedDisplayTasks: ExtractedTaskSchema[] = [];
-
       try {
         const currentSession = getActiveSession();
         const currentTasks = currentSession?.suggestedTasks || [];
         const sanitizedCurrentTasks = sanitizeTasksForAI(currentTasks);
-        
         const selectedAITasks = sanitizeTasksForAI(getSelectedTasks());
-
-        // Get meeting transcript if available
-        const sourceMeetingId = currentSession?.sourceMeetingId;
-        const sourceMeeting = sourceMeetingId ? meetings.find(m => m.id === sourceMeetingId) : undefined;
+        const sourceMeeting = currentSession?.sourceMeetingId ? meetings.find(m => m.id === currentSession.sourceMeetingId) : undefined;
         
-        const extractInput: ExtractTasksFromChatInput = {
+        const orchestratorInput: OrchestratorInput = {
           message: promptText,
           existingTasks: sanitizedCurrentTasks.length > 0 ? sanitizedCurrentTasks : undefined,
           selectedTasks: selectedAITasks.length > 0 ? selectedAITasks : undefined,
           sourceMeetingTranscript: sourceMeeting?.originalTranscript,
         };
 
-        const { tasks, chatResponseText, sessionTitle, people: peopleFromAI, meetingSummary } = await extractTasksFromChat(extractInput);
+        const result = await extractTasksFromChat(orchestratorInput);
         
-        aiChatResponseText = chatResponseText;
-        if(sourceMeetingId && meetingSummary) {
-          aiChatResponseText = meetingSummary;
-        }
-
-        if (tasks) { 
-          const assignUniqueIds = (tasks: any[]): ExtractedTaskSchema[] =>
-            tasks.map((task) => sanitizeTaskForFirestore({ 
-                    ...task, 
-                    id: uuidv4(),
-                    subtasks: task.subtasks ? assignUniqueIds(task.subtasks) : null 
-                }));
-          
-          if (selectedAITasks.length > 0 || (currentTasks.length > 0 && tasks.some(t => currentTasks.find(ct => ct.title === t.title)))) {
-              extractedDisplayTasks = tasks.map(t => sanitizeTaskForFirestore(t as ExtractedTaskSchema));
-          } else {
-              extractedDisplayTasks = assignUniqueIds(tasks);
-          }
+        if (activeSessionId) {
+            if (result.tasks) {
+                setSuggestedTasks(result.tasks);
+                updateActiveSessionSuggestions(result.tasks);
+            }
+            if (result.sessionTitle) {
+                updateSessionTitle(activeSessionId, result.sessionTitle);
+            }
+            if (result.people && result.people.length > 0) {
+                const existingPeopleNames = new Set((currentSession?.people || []).map(p => p.name));
+                const newPeopleDiscovered = result.people.filter(p => !existingPeopleNames.has(p.name));
+                if (newPeopleDiscovered.length > 0) {
+                    await updateSession(activeSessionId, { people: result.people });
+                    // People discovery popup is now handled by useEffect with sessionStorage
+                }
+            }
+            await addMessageToActiveSession({
+                id: `ai-msg-${Date.now()}`,
+                text: result.chatResponseText,
+                sender: 'ai',
+                timestamp: Date.now(),
+                name: aiName
+            });
         }
         
-        setSuggestedTasks(extractedDisplayTasks);
-        updateActiveSessionSuggestions(extractedDisplayTasks);
-        setSelectedTaskIds(new Set()); // Always clear selection after an action
-        
-        if (sessionTitle && activeSessionId) {
-          updateSessionTitle(activeSessionId, sessionTitle);
-        }
-
-        if (extractedDisplayTasks.length > 0 && !isSuggestionsPanelOpen) {
+        setSelectedTaskIds(new Set());
+        if (result.tasks && result.tasks.length > 0 && !isSuggestionsPanelOpen) {
           setIsSuggestionsPanelOpen(true);
         }
-
-        if (peopleFromAI && peopleFromAI.length > 0 && activeSessionId) {
-            await updateSession(activeSessionId, { people: peopleFromAI });
-            // The popup dialog is now handled by the useEffect based on session storage
-        }
-
       } catch (error) {
-        console.error("Error extracting tasks:", error);
-        aiChatResponseText = "Sorry, I encountered an error processing your request. Please try again.";
-        toast({ title: "AI Error", description: "Could not process tasks.", variant: "destructive" });
-      }
-
-      if(activeSessionId) {
-        await addMessageToActiveSession({
-            id: `ai-msg-${Date.now()}`,
-            text: aiChatResponseText,
-            sender: 'ai',
-            timestamp: Date.now(),
-            name: aiName
-        });
+        console.error("Error in AI processing orchestrator:", error);
+        const aiErrorResponse = "Sorry, I encountered an error processing your request. Please try again.";
+        toast({ title: "AI Error", description: "Could not process your request.", variant: "destructive" });
+        if(activeSessionId) {
+            await addMessageToActiveSession({
+                id: `ai-msg-${Date.now()}`,
+                text: aiErrorResponse,
+                sender: 'ai',
+                timestamp: Date.now(),
+                name: aiName
+            });
+        }
       }
 
       setIsSendingMessage(false);
   };
-
+  
   const handleRegenerateSuggestions = async () => {
     const lastUserMessage = [...(getActiveSession()?.messages || [])].reverse().find(m => m.sender === 'user')?.text;
     if (!lastUserMessage) {
-      toast({ title: "Cannot Regenerate", description: "No previous message context found for task generation.", variant: "destructive"});
+      toast({ title: "Cannot Regenerate", description: "No previous message found to regenerate from.", variant: "destructive"});
       return;
     }
-    await processTaskGeneration(lastUserMessage, true);
+    await processAIResponse(lastUserMessage, true);
   };
 
 
@@ -784,53 +761,17 @@ export default function ChatPageContent() {
     const taskBeingProcessedId = taskToBreakDown.id;
     toast({ title: "AI Breaking Down Task...", description: `Generating sub-tasks for "${taskToBreakDown.title}".` });
     try {
-      const input: ExtractTasksFromChatInput = {
+      const input: OrchestratorInput = {
         message: `Break down the task: ${taskToBreakDown.title}. Description: ${taskToBreakDown.description || ''}`,
         contextTaskTitle: taskToBreakDown.title,
         contextTaskDescription: taskToBreakDown.description || undefined,
+        existingTasks: suggestedTasks, // Provide full context
       };
       const result = await extractTasksFromChat(input);
       
-      let finalUpdatedTasks = suggestedTasks;
-
-      if (result.tasks && result.tasks.length > 0) {
-        const assignUniqueIdsToBranch = (tasks: any[]): ExtractedTaskSchema[] => 
-            tasks.map((task) => sanitizeTaskForFirestore({ 
-                ...task, 
-                id: uuidv4(),
-                subtasks: task.subtasks ? assignUniqueIdsToBranch(task.subtasks) : null 
-            }));
-        const newSubTasks = assignUniqueIdsToBranch(result.tasks);
-
-        const updateTasksRecursively = (
-            nodes: ExtractedTaskSchema[],
-            targetParentId: string,
-            newSubTasksToAdd: ExtractedTaskSchema[]
-        ): ExtractedTaskSchema[] => {
-            return nodes.map(node => {
-                if (node.id === targetParentId) {
-                    const existingSubtasks = node.subtasks ? [...node.subtasks] : [];
-                    return sanitizeTaskForFirestore({
-                        ...node,
-                        subtasks: [...existingSubtasks, ...newSubTasksToAdd]
-                    });
-                }
-                if (node.subtasks && node.subtasks.length > 0) {
-                    const updatedSubtasks = updateTasksRecursively(node.subtasks, targetParentId, newSubTasksToAdd);
-                    return sanitizeTaskForFirestore({ ...node, subtasks: updatedSubtasks });
-                }
-                return node; 
-            });
-        };
-        
-        finalUpdatedTasks = updateTasksRecursively(suggestedTasks, taskToBreakDown.id, newSubTasks);
-        toast({ title: "Sub-tasks Added", description: `${newSubTasks.length} sub-tasks added under "${taskToBreakDown.title}".` });
-      } else {
-        toast({ title: "No Sub-tasks Generated", description: `AI didn't find specific sub-tasks for "${taskToBreakDown.title}".` });
-      }
-      
-      setSuggestedTasks(finalUpdatedTasks);
-      updateActiveSessionSuggestions(finalUpdatedTasks);
+      setSuggestedTasks(result.tasks);
+      updateActiveSessionSuggestions(result.tasks);
+      toast({ title: "Sub-tasks Added", description: `Sub-tasks added under "${taskToBreakDown.title}".` });
 
     } catch (error) {
       console.error("Error breaking down task:", error);
@@ -846,55 +787,17 @@ export default function ChatPageContent() {
     const taskBeingProcessedId = taskToSimplify.id;
     toast({ title: "AI Simplifying Task...", description: `Processing "${taskToSimplify.title}".` });
 
-    const mapToAISchema = (displayTask: ExtractedTaskSchema): any => ({
-      title: displayTask.title || "Untitled",
-      description: displayTask.description || undefined,
-      priority: displayTask.priority || 'medium',
-      dueAt: displayTask.dueAt || undefined,
-      subtasks: displayTask.subtasks?.map(mapToAISchema) || undefined
-    });
-
     try {
-        const input: SimplifyTaskBranchInput = {
-            taskToSimplify: mapToAISchema(taskToSimplify),
-            requestedComplexity: 'low', 
-        };
-        const result = await simplifyTaskBranch(input);
+        const result = await extractTasksFromChat({
+            message: `Simplify this task and its subtasks: ${taskToSimplify.title}`,
+            selectedTasks: [taskToSimplify],
+            existingTasks: suggestedTasks,
+        });
+
+        setSuggestedTasks(result.tasks);
+        updateActiveSessionSuggestions(result.tasks);
+        toast({ title: "Task Simplified", description: `"${taskToSimplify.title}" has been simplified.` });
         
-        let finalUpdatedTasks = suggestedTasks;
-
-        if (result.simplifiedTask) {
-            const assignUniqueIdsToSimplifiedBranch = (aiTask: any): ExtractedTaskSchema => 
-                sanitizeTaskForFirestore({
-                    ...aiTask,
-                    id: uuidv4(),
-                    subtasks: aiTask.subtasks?.map(assignUniqueIdsToSimplifiedBranch) || null
-                });
-            
-            const newSimplifiedBranchRoot = assignUniqueIdsToSimplifiedBranch(result.simplifiedTask);
-
-            const replaceTaskInTree = (nodes: ExtractedTaskSchema[], taskToReplaceId: string, replacementNode: ExtractedTaskSchema): ExtractedTaskSchema[] => {
-                return nodes.map(node => {
-                    if (node.id === taskToReplaceId) {
-                        return replacementNode; 
-                    }
-                    if (node.subtasks) {
-                        const updatedSubtasks = replaceTaskInTree(node.subtasks, taskToReplaceId, replacementNode);
-                        return { ...node, subtasks: updatedSubtasks };
-                    }
-                    return node;
-                }).filter(node => node !== null) as ExtractedTaskSchema[]; 
-            };
-            
-            finalUpdatedTasks = replaceTaskInTree(suggestedTasks, taskToSimplify.id, newSimplifiedBranchRoot);
-            toast({ title: "Task Simplified", description: result.aiSummaryMessage || `"${taskToSimplify.title}" has been simplified.` });
-        } else {
-            toast({ title: "Simplification Failed", description: "AI did not return a simplified task.", variant: "destructive" });
-        }
-        
-        setSuggestedTasks(finalUpdatedTasks);
-        updateActiveSessionSuggestions(finalUpdatedTasks);
-
     } catch (error) {
       console.error("Error simplifying task:", error);
       toast({ title: "AI Error", description: "Could not simplify task.", variant: "destructive" });

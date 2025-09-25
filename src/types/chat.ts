@@ -1,33 +1,40 @@
+
 // src/types/chat.ts
 import type { AppUser } from '@/contexts/AuthContext';
-import type { PersonSchema } from '@/ai/flows/process-pasted-content';
+import type { PersonSchema as AIPersonSchema } from '@/ai/flows/extract-tasks';
 
-
-// Task schema extracted from AI flow
+// Task schema used throughout the application, including AI flows and Firestore.
 export interface ExtractedTaskSchema {
-  id: string; // Temporary ID, will be replaced by Firestore ID on save
+  id: string; // Stable client-side UUID
   title: string;
-  description?: string | null; // Allow null
+  description?: string | null;
   priority: 'high' | 'medium' | 'low';
-  dueAt?: string | Date | null; // Allow string, Date, or null
-  subtasks?: ExtractedTaskSchema[] | null; // Allow null
+  dueAt?: string | Date | null;
+  subtasks?: ExtractedTaskSchema[] | null;
   assignee?: Partial<AppUser> | null;
-  assigneeName?: string | null;
-  addedToProjectId?: string | null; // To mark if task has been added
-  addedToProjectName?: string | null; // To display which project it was added to
-  firestoreTaskId?: string | null; // ID of the task in Firestore once added
-  researchBrief?: string | null; 
-  aiAssistanceText?: string | null; // Added to store task assistance
-  sourceSessionId?: string; // To trace back to the session it came from
-  isPersonGroup?: boolean; // Display-only hint for UI
+  assigneeName?: string | null; // Name from AI, used for matching
+  
+  // UI/Client-side state fields
+  addedToProjectId?: string | null;
+  addedToProjectName?: string | null;
+  firestoreTaskId?: string | null;
+  
+  // AI-generated content
+  researchBrief?: string | null;
+  aiAssistanceText?: string | null;
+  
+  // Provenance
+  sourceSessionId?: string; // Links back to the session it originated from
+  isPersonGroup?: boolean; // UI hint
 }
 
+
 export interface Message {
-  id: string; // Firestore document ID or temporary client-side ID
+  id: string;
   text: string;
-  attachedContent?: string | null; // New field for large pasted content
+  attachedContent?: string | null;
   sender: 'user' | 'ai';
-  timestamp: number; // Firestore Timestamp or client-side number
+  timestamp: number;
   avatar?: string;
   name?: string;
 }
@@ -44,8 +51,8 @@ export interface BaseSession {
 export interface ChatSession extends BaseSession {
   messages: Message[]; 
   suggestedTasks: ExtractedTaskSchema[];
-  people?: PersonSchema[]; // Added to store discovered people
-  sourceMeetingId?: string | null; // New: Link back to a meeting
+  people?: AIPersonSchema[];
+  sourceMeetingId?: string | null;
   allTaskLevels?: {
     light: ExtractedTaskSchema[],
     medium: ExtractedTaskSchema[],
@@ -57,7 +64,7 @@ export interface PlanningSession extends BaseSession {
   inputText: string;
   extractedTasks: ExtractedTaskSchema[]; 
   projectId?: string;
-  sourceMeetingId?: string | null; // New: Link back to a meeting
+  sourceMeetingId?: string | null;
   allTaskLevels?: {
     light: ExtractedTaskSchema[],
     medium: ExtractedTaskSchema[],
@@ -73,8 +80,8 @@ export interface ExploreSession extends BaseSession {
 export interface Meeting extends BaseSession {
   originalTranscript: string;
   summary: string;
-  attendees: PersonSchema[];
+  attendees: AIPersonSchema[];
   extractedTasks: ExtractedTaskSchema[];
-  chatSessionId?: string | null; // ID of the ChatSession created from this meeting
-  planningSessionId?: string | null; // ID of the PlanningSession created from this meeting
+  chatSessionId?: string | null;
+  planningSessionId?: string | null;
 }
