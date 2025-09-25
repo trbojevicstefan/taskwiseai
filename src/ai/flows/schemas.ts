@@ -1,7 +1,9 @@
+
 // src/ai/flows/schemas.ts
 import { z } from 'zod';
 
-// Base schema for a task, now with a client-side UUID.
+// --- Base Schemas ---
+
 export const BaseTaskSchema = z.object({
   id: z.string().uuid().describe('The unique client-side identifier for the task.'),
   title: z.string().describe('The meaningful and descriptive title of the task.'),
@@ -24,3 +26,143 @@ export const PersonSchema = z.object({
     email: z.string().optional().describe("The person's email address, if mentioned."),
     title: z.string().optional().describe("The person's job title or role, if mentioned."),
 });
+
+
+// --- AnalyzeMeetingFlow Schemas ---
+
+export const AnalyzeMeetingInputSchema = z.object({
+  transcript: z.string().describe('The full transcript of the source meeting.'),
+  requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).default('medium'),
+});
+export type AnalyzeMeetingInput = z.infer<typeof AnalyzeMeetingInputSchema>;
+
+export const AnalyzeMeetingOutputSchema = z.object({
+  chatResponseText: z.string().describe('A concise textual response summarizing the action taken.'),
+  sessionTitle: z.string().optional().describe('A short, descriptive title for the session based on the meeting content.'),
+  
+  allTaskLevels: z.object({
+    light: z.array(TaskSchema).describe("A 'light' version with only high-level macro tasks. Task descriptions should be more detailed if only a few tasks are generated."),
+    medium: z.array(TaskSchema).describe("A 'medium' detail version with main tasks and one level of important sub-tasks."),
+    detailed: z.array(TaskSchema).describe("A 'detailed' version with a deep, hierarchical breakdown and multiple levels of granular sub-tasks."),
+  }),
+  
+  people: z.array(PersonSchema).optional().describe("An array of unique people identified from the transcript."),
+  meetingSummary: z.string().optional().describe("A concise summary of the meeting's key points, decisions, and outcomes."),
+  keyMoments: z.array(z.object({
+      timestamp: z.string().describe("The timestamp from the transcript (e.g., '03:12') where the moment occurred."),
+      description: z.string().describe("A brief description of the key moment, decision, or action item.")
+  })).optional().describe("A list of key moments identified from the meeting transcript."),
+  overallSentiment: z.number().optional().describe("Overall sentiment of the meeting from 0.0 (very negative) to 1.0 (very positive)."),
+  speakerActivity: z.array(z.object({ name: z.string(), wordCount: z.number() })).optional().describe("An array of speakers and their total word count."),
+});
+export type AnalyzeMeetingOutput = z.infer<typeof AnalyzeMeetingOutputSchema>;
+
+
+// --- ExtractTasksFromMessageFlow Schemas ---
+
+export const ExtractTasksFromMessageInputSchema = z.object({
+  message: z.string().describe('The chat message to extract tasks from.'),
+  isFirstMessage: z.boolean().optional().describe('Set to true if this is the first message of a new session, to trigger title generation.'),
+  requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).default('medium'),
+  existingTasks: z.array(TaskSchema).optional().describe('An optional list of existing tasks. If provided, the AI should modify this list based on the user\'s message.'),
+});
+export type ExtractTasksFromMessageInput = z.infer<typeof ExtractTasksFromMessageInputSchema>;
+
+
+export const ExtractTasksFromMessageOutputSchema = z.object({
+  chatResponseText: z.string().describe('A concise textual response for the chat interface.'),
+  sessionTitle: z.string().optional().describe('A short, descriptive title for the session (only if `isFirstMessage` was true).'),
+  
+  tasks: z.array(TaskSchema),
+  
+  allTaskLevels: z.object({
+    light: z.array(TaskSchema),
+    medium: z.array(TaskSchema),
+    detailed: z.array(TaskSchema),
+  }).optional(),
+});
+export type ExtractTasksFromMessageOutput = z.infer<typeof ExtractTasksFromMessageOutputSchema>;
+
+
+// --- Orchestrator Schemas (extract-tasks.ts) ---
+
+export const OrchestratorInputSchema = z.object({
+  message: z.string().describe('The user\'s chat message or command.'),
+  isFirstMessage: z.boolean().optional().describe('Set to true for the first message of a new session.'),
+  requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).default('medium').describe("The desired level of task breakdown detail."),
+  
+  contextTaskTitle: z.string().optional().describe('The title of an existing task to break down further.'),
+  contextTaskDescription: z.string().optional().describe('The description of an existing task to break down further.'),
+  
+  existingTasks: z.array(TaskSchema).optional().describe('The full, current list of tasks in the session.'),
+  
+  sourceMeetingTranscript: z.string().optional().describe('The full transcript of a source meeting.'),
+  
+  selectedTasks: z.array(TaskSchema).optional().describe('A specific subset of tasks the user has selected for an operation.'),
+});
+export type OrchestratorInput = z.infer<typeof OrchestratorInputSchema>;
+
+export const OrchestratorOutputSchema = z.object({
+  chatResponseText: z.string().describe('A concise textual response for the chat interface.'),
+  sessionTitle: z.string().optional().describe('A short, descriptive title for the session.'),
+  
+  tasks: z.array(TaskSchema).describe("The complete, final, and updated list of tasks for the session."),
+  
+  people: z.array(PersonSchema).optional().describe("Array of unique people identified from a transcript."),
+  meetingSummary: z.string().optional().describe("A concise summary of a meeting."),
+  keyMoments: z.array(z.object({ timestamp: z.string(), description: z.string() })).optional(),
+  overallSentiment: z.number().optional(),
+  speakerActivity: z.array(z.object({ name: z.string(), wordCount: z.number() })).optional(),
+
+  allTaskLevels: z.object({
+    light: z.array(TaskSchema),
+    medium: z.array(TaskSchema),
+    detailed: z.array(TaskSchema),
+  }).optional(),
+
+  qaAnswer: z.object({
+      answerText: z.string(),
+      sources: z.array(z.object({ timestamp: z.string(), snippet: z.string() })).optional(),
+  }).optional(),
+});
+export type OrchestratorOutput = z.infer<typeof OrchestratorOutputSchema>;
+
+
+// --- RefineTasksFlow Schemas ---
+
+export const RefineTasksInputSchema = z.object({
+  instruction: z.string().describe("The user's instruction, e.g., 'Break this down' or 'Merge these'."),
+  
+  fullTaskList: z.array(TaskSchema).describe("The entire current list of tasks for context."),
+
+  contextTask: TaskSchema.optional().describe("A single task to be refined or broken down."),
+  tasksToRefine: z.array(TaskSchema).optional().describe("A specific subset of tasks to be modified (e.g., merged, reworded)."),
+});
+export type RefineTasksInput = z.infer<typeof RefineTasksInputSchema>;
+
+
+export const RefineTasksOutputSchema = z.object({
+  chatResponseText: z.string().describe('A concise textual response for the chat interface.'),
+  updatedTasks: z.array(TaskSchema).describe('The complete, final, and updated list of tasks after applying the refinement.'),
+});
+export type RefineTasksOutput = z.infer<typeof RefineTasksOutputSchema>;
+
+
+// --- TranscriptQAFlow Schemas ---
+
+export const TranscriptQAInputSchema = z.object({
+  question: z.string().describe("The user's question about the transcript."),
+  transcript: z.string().describe("The full meeting transcript to be queried."),
+  tasks: z.array(TaskSchema).optional().describe("The current list of tasks for additional context."),
+});
+export type TranscriptQAInput = z.infer<typeof TranscriptQAInputSchema>;
+
+
+export const TranscriptQAOutputSchema = z.object({
+  answerText: z.string().describe("A direct, synthesized answer to the user's question."),
+  sources: z.array(z.object({
+    timestamp: z.string().describe("The timestamp from the transcript that supports the answer."),
+    snippet: z.string().describe("The exact text snippet from the transcript."),
+  })).optional().describe("A list of transcript excerpts that ground the answer."),
+});
+export type TranscriptQAOutput = z.infer<typeof TranscriptQAOutputSchema>;

@@ -1,3 +1,4 @@
+
 // src/ai/flows/refine-tasks-flow.ts
 'use server';
 /**
@@ -8,30 +9,13 @@
 
 import { z } from 'zod';
 import { ai } from '@/ai/genkit';
-import { TaskSchema } from './schemas'; // Import shared schemas
-
-// --- INPUT/OUTPUT SCHEMAS ---
-
-export const RefineTasksInputSchema = z.object({
-  instruction: z.string().describe("The user's instruction, e.g., 'Break this down' or 'Merge these'."),
-  
-  // The full context of all tasks in the session.
-  fullTaskList: z.array(TaskSchema).describe("The entire current list of tasks for context."),
-
-  // User can provide one of these two contexts for refinement:
-  contextTask: TaskSchema.optional().describe("A single task to be refined or broken down."),
-  tasksToRefine: z.array(TaskSchema).optional().describe("A specific subset of tasks to be modified (e.g., merged, reworded)."),
-});
-export type RefineTasksInput = z.infer<typeof RefineTasksInputSchema>;
-
-
-export const RefineTasksOutputSchema = z.object({
-  chatResponseText: z.string().describe('A concise textual response for the chat interface.'),
-  // This flow MUST return the complete and final task list, not just the changed parts.
-  updatedTasks: z.array(TaskSchema).describe('The complete, final, and updated list of tasks after applying the refinement.'),
-});
-export type RefineTasksOutput = z.infer<typeof RefineTasksOutputSchema>;
-
+import { 
+  TaskSchema,
+  RefineTasksInputSchema,
+  type RefineTasksInput,
+  RefineTasksOutputSchema,
+  type RefineTasksOutput,
+} from './schemas';
 
 // --- GENKIT PROMPT ---
 

@@ -1,3 +1,4 @@
+
 // src/ai/flows/extract-tasks.ts
 'use server';
 
@@ -14,69 +15,24 @@
 
 import { z } from 'zod';
 import { ai } from '@/ai/genkit';
-import { analyzeMeeting, type AnalyzeMeetingOutput } from './analyze-meeting-flow';
-import { refineTasks, type RefineTasksInput, type RefineTasksOutput } from './refine-tasks-flow';
-import { answerFromTranscript, type TranscriptQAOutput } from './transcript-qa-flow';
-import { extractTasksFromMessage, type ExtractTasksFromMessageOutput } from './extract-tasks-flow';
+import { analyzeMeeting } from './analyze-meeting-flow';
+import { refineTasks } from './refine-tasks-flow';
+import { answerFromTranscript } from './transcript-qa-flow';
+import { extractTasksFromMessage } from './extract-tasks-flow';
 import { v4 as uuidv4 } from 'uuid';
-import { TaskSchema, PersonSchema, type TaskType } from './schemas';
-
-// --- ORCHESTRATOR INPUT/OUTPUT SCHEMAS ---
-
-// This is the single, unified input schema for the main orchestrator function.
-// It contains all possible fields that might be needed to decide which sub-flow to call.
-export const OrchestratorInputSchema = z.object({
-  message: z.string().describe('The user\'s chat message or command.'),
-  isFirstMessage: z.boolean().optional().describe('Set to true for the first message of a new session.'),
-  requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).default('medium').describe("The desired level of task breakdown detail."),
-  
-  // Context for refining/editing existing tasks
-  contextTaskTitle: z.string().optional().describe('The title of an existing task to break down further.'),
-  contextTaskDescription: z.string().optional().describe('The description of an existing task to break down further.'),
-  
-  // Full task list context
-  existingTasks: z.array(TaskSchema).optional().describe('The full, current list of tasks in the session.'),
-  
-  // Context for transcript-related operations
-  sourceMeetingTranscript: z.string().optional().describe('The full transcript of a source meeting.'),
-  
-  // Context for operating on a specific subset of tasks
-  selectedTasks: z.array(TaskSchema).optional().describe('A specific subset of tasks the user has selected for an operation.'),
-});
-export type OrchestratorInput = z.infer<typeof OrchestratorInputSchema>;
-
-
-// This is the single, unified output schema for the orchestrator.
-// It contains all possible fields that a sub-flow might return. The orchestrator
-// is responsible for populating the correct fields based on which flow was called.
-export const OrchestratorOutputSchema = z.object({
-  chatResponseText: z.string().describe('A concise textual response for the chat interface.'),
-  sessionTitle: z.string().optional().describe('A short, descriptive title for the session.'),
-  
-  // The primary task list. This is the result of a patch/merge operation.
-  tasks: z.array(TaskSchema).describe("The complete, final, and updated list of tasks for the session."),
-  
-  // Transcript-specific outputs
-  people: z.array(PersonSchema).optional().describe("Array of unique people identified from a transcript."),
-  meetingSummary: z.string().optional().describe("A concise summary of a meeting."),
-  keyMoments: z.array(z.object({ timestamp: z.string(), description: z.string() })).optional(),
-  overallSentiment: z.number().optional(),
-  speakerActivity: z.array(z.object({ name: z.string(), wordCount: z.number() })).optional(),
-
-  // Different detail levels for new plans
-  allTaskLevels: z.object({
-    light: z.array(TaskSchema),
-    medium: z.array(TaskSchema),
-    detailed: z.array(TaskSchema),
-  }).optional(),
-
-  // For Q&A - the direct answer from the AI
-  qaAnswer: z.object({
-      answerText: z.string(),
-      sources: z.array(z.object({ timestamp: z.string(), snippet: z.string() })).optional(),
-  }).optional(),
-});
-export type OrchestratorOutput = z.infer<typeof OrchestratorOutputSchema>;
+import { 
+  TaskSchema, 
+  PersonSchema, 
+  type TaskType,
+  OrchestratorInputSchema,
+  type OrchestratorInput,
+  OrchestratorOutputSchema,
+  type OrchestratorOutput,
+  type AnalyzeMeetingOutput,
+  type RefineTasksOutput,
+  type TranscriptQAOutput,
+  type ExtractTasksFromMessageOutput,
+} from './schemas';
 
 
 // --- TASK ID AND PATCHING LOGIC ---
@@ -109,6 +65,28 @@ function applyTaskPatch(existingTasks: TaskType[], newOrUpdatedTasks: TaskType[]
     // is the primary mode when the AI is asked to modify the list.
     // The key is that the orchestrator will PRESERVE tasks the AI wasn't asked about.
     return newOrUpdatedTasks;
+}
+
+// Helper to find a task by title for the refinement context
+async function findTaskByTitle(tasks: TaskType[], title: string): Promise<TaskType | undefined> {
+    for (const task of tasks) {
+        if (task.title === title) return task;
+        if (task.subtasks) {
+            const found = await findTaskByTitle(task.subtasks, title);
+            if (found) return found;
+        }
+    }
+    return undefined;
+}
+
+// Helper to ensure tasks from AI have IDs and are sanitized
+async function sanitizeAndAssignIds(task: any): Promise<TaskType> {
+    const subtasks = task.subtasks ? await Promise.all(task.subtasks.map(sanitizeAndAssignIds)) : undefined;
+    return {
+      ...task,
+      id: task.id || uuidv4(),
+      subtasks: subtasks,
+    };
 }
 
 // --- ORCHESTRATOR/DISPATCHER LOGIC ---
@@ -219,28 +197,6 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
       chatResponseText: generalResult.chatResponseText,
       sessionTitle: generalResult.sessionTitle,
   };
-}
-
-// Helper to find a task by title for the refinement context
-async function findTaskByTitle(tasks: TaskType[], title: string): Promise<TaskType | undefined> {
-    for (const task of tasks) {
-        if (task.title === title) return task;
-        if (task.subtasks) {
-            const found = await findTaskByTitle(task.subtasks, title);
-            if (found) return found;
-        }
-    }
-    return undefined;
-}
-
-// Helper to ensure tasks from AI have IDs and are sanitized
-async function sanitizeAndAssignIds(task: any): Promise<TaskType> {
-    const subtasks = task.subtasks ? await Promise.all(task.subtasks.map(sanitizeAndAssignIds)) : undefined;
-    return {
-      ...task,
-      id: task.id || uuidv4(),
-      subtasks: subtasks,
-    };
 }
 
 

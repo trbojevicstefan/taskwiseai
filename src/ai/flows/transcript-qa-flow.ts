@@ -1,3 +1,4 @@
+
 // src/ai/flows/transcript-qa-flow.ts
 'use server';
 /**
@@ -8,27 +9,13 @@
 
 import { z } from 'zod';
 import { ai } from '@/ai/genkit';
-import { TaskSchema } from './schemas'; // Import for context
-
-// --- INPUT/OUTPUT SCHEMAS ---
-
-export const TranscriptQAInputSchema = z.object({
-  question: z.string().describe("The user's question about the transcript."),
-  transcript: z.string().describe("The full meeting transcript to be queried."),
-  tasks: z.array(TaskSchema).optional().describe("The current list of tasks for additional context."),
-});
-export type TranscriptQAInput = z.infer<typeof TranscriptQAInputSchema>;
-
-
-export const TranscriptQAOutputSchema = z.object({
-  answerText: z.string().describe("A direct, synthesized answer to the user's question."),
-  // Optional: Add source tracking in the future if needed.
-  sources: z.array(z.object({
-    timestamp: z.string().describe("The timestamp from the transcript that supports the answer."),
-    snippet: z.string().describe("The exact text snippet from the transcript."),
-  })).optional().describe("A list of transcript excerpts that ground the answer."),
-});
-export type TranscriptQAOutput = z.infer<typeof TranscriptQAOutputSchema>;
+import { 
+  TaskSchema,
+  TranscriptQAInputSchema,
+  type TranscriptQAInput,
+  TranscriptQAOutputSchema,
+  type TranscriptQAOutput,
+} from './schemas';
 
 // --- GENKIT PROMPT ---
 

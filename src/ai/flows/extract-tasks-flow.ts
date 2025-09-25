@@ -1,3 +1,4 @@
+
 // src/ai/flows/extract-tasks-flow.ts
 'use server';
 /**
@@ -8,34 +9,13 @@
 
 import { z } from 'zod';
 import { ai } from '@/ai/genkit';
-import { TaskSchema, PersonSchema } from './schemas'; // Import shared schemas
-
-// --- INPUT/OUTPUT SCHEMAS ---
-
-export const ExtractTasksFromMessageInputSchema = z.object({
-  message: z.string().describe('The chat message to extract tasks from.'),
-  isFirstMessage: z.boolean().optional().describe('Set to true if this is the first message of a new session, to trigger title generation.'),
-  requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).default('medium'),
-  existingTasks: z.array(TaskSchema).optional().describe('An optional list of existing tasks. If provided, the AI should modify this list based on the user\'s message.'),
-});
-export type ExtractTasksFromMessageInput = z.infer<typeof ExtractTasksFromMessageInputSchema>;
-
-
-export const ExtractTasksFromMessageOutputSchema = z.object({
-  chatResponseText: z.string().describe('A concise textual response for the chat interface.'),
-  sessionTitle: z.string().optional().describe('A short, descriptive title for the session (only if `isFirstMessage` was true).'),
-  
-  // This is the primary output. If existingTasks were provided, this should be the complete, updated list.
-  tasks: z.array(TaskSchema),
-  
-  // This is for generating a brand new plan, providing multiple detail options.
-  allTaskLevels: z.object({
-    light: z.array(TaskSchema),
-    medium: z.array(TaskSchema),
-    detailed: z.array(TaskSchema),
-  }).optional(),
-});
-export type ExtractTasksFromMessageOutput = z.infer<typeof ExtractTasksFromMessageOutputSchema>;
+import { 
+  TaskSchema, 
+  ExtractTasksFromMessageInputSchema,
+  type ExtractTasksFromMessageInput,
+  ExtractTasksFromMessageOutputSchema,
+  type ExtractTasksFromMessageOutput,
+} from './schemas';
 
 // --- GENKIT PROMPT ---
 
