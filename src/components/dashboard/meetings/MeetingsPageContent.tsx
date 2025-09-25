@@ -30,7 +30,6 @@ import {
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/sheet";
-import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -77,6 +76,7 @@ import {
   Edit2,
   Copy,
   CalendarDays,
+  Edit3,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -111,6 +111,7 @@ import { cn } from "@/lib/utils";
 import SelectionToolbar from '../common/SelectionToolbar';
 import SetDueDateDialog from '../planning/SetDueDateDialog';
 import { exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF } from '@/lib/exportUtils';
+import TaskDetailDialog from '../planning/TaskDetailDialog';
 
 
 const flavorMap: Record<string, { name: string; gradient: string; soft: string; chartColor: string; icon: React.ReactNode }> = {
@@ -261,27 +262,36 @@ const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
   return ids;
 };
 
-const TaskRow: React.FC<{ task: ExtractedTaskSchema; onAssign: () => void; onDelete: () => void; onToggleSelection: (id: string, checked: boolean) => void; isSelected: boolean; level: number }> = ({ task, onAssign, onDelete, onToggleSelection, isSelected, level }) => {
+const TaskRow: React.FC<{ 
+    task: ExtractedTaskSchema; 
+    onAssign: () => void; 
+    onDelete: () => void; 
+    onToggleSelection: (id: string, checked: boolean) => void;
+    onViewDetails: (task: ExtractedTaskSchema) => void;
+    isSelected: boolean; 
+    isIndeterminate: boolean;
+    level: number;
+}> = ({ task, onAssign, onDelete, onToggleSelection, onViewDetails, isSelected, isIndeterminate, level }) => {
     const [isExpanded, setIsExpanded] = useState(true);
     const hasSubtasks = task.subtasks && task.subtasks.length > 0;
     const assigneeName = task.assignee?.name || task.assigneeName || 'Unassigned';
 
     return (
         <div className={cn("flex flex-col", level > 0 && "pl-5 mt-2 border-l-2 border-border/30")}>
-            <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2 group">
+            <div className="flex items-start justify-between gap-3 rounded-xl border bg-card px-3 py-2 group">
                 <div className="flex items-center gap-2 flex-1 min-w-0">
-                    <Checkbox id={`task-${task.id}`} checked={isSelected} onCheckedChange={(checked) => onToggleSelection(task.id, !!checked)} />
+                    <Checkbox id={`task-${task.id}`} checked={isIndeterminate ? 'indeterminate' : isSelected} onCheckedChange={(checked) => onToggleSelection(task.id, !!checked)} />
                     {hasSubtasks ? (
                         <button onClick={() => setIsExpanded(!isExpanded)} className="p-1">
                             <ChevronDown size={14} className={cn("transition-transform", !isExpanded && "-rotate-90")} />
                         </button>
                     ) : <div className="w-6"/>}
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-0 cursor-pointer" onClick={() => onViewDetails(task)}>
                         <p className="text-sm font-medium">{task.title}</p>
-                        <p className="text-xs text-muted-foreground mt-1">{task.description}</p>
+                        {task.description && <p className="text-xs text-muted-foreground mt-1">{task.description}</p>}
                         <div className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
-                            <span className="font-medium">Owner</span>
-                            <Button variant="link" size="xs" className="p-0 h-auto text-xs" onClick={onAssign}>
+                            <span className="font-medium">Owner:</span>
+                            <Button variant="link" size="xs" className="p-0 h-auto text-xs" onClick={(e) => { e.stopPropagation(); onAssign(); }}>
                                 {assigneeName}
                             </Button>
                             {task.dueAt && <span>·</span>}
@@ -296,6 +306,7 @@ const TaskRow: React.FC<{ task: ExtractedTaskSchema; onAssign: () => void; onDel
                         <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100"><MoreHorizontal className="h-4 w-4" /></Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent>
+                        <DropdownMenuItem onSelect={() => onViewDetails(task)}><Edit3 className="mr-2 h-4 w-4" />Edit Details</DropdownMenuItem>
                         <DropdownMenuItem onSelect={onAssign}><UserPlus className="mr-2 h-4 w-4" />Assign</DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onSelect={onDelete} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" />Delete</DropdownMenuItem>
@@ -306,13 +317,24 @@ const TaskRow: React.FC<{ task: ExtractedTaskSchema; onAssign: () => void; onDel
             {hasSubtasks && isExpanded && (
                 <div className="mt-2 space-y-2">
                     {task.subtasks?.map(subtask => (
-                        <TaskRow key={subtask.id} task={subtask} onAssign={onAssign} onDelete={onDelete} level={level + 1} onToggleSelection={onToggleSelection} isSelected={isSelected}/>
+                        <TaskRow 
+                            key={subtask.id} 
+                            task={subtask} 
+                            onAssign={onAssign} 
+                            onDelete={onDelete} 
+                            onViewDetails={onViewDetails}
+                            level={level + 1} 
+                            onToggleSelection={onToggleSelection} 
+                            isSelected={isSelected}
+                            isIndeterminate={isIndeterminate}
+                        />
                     ))}
                 </div>
             )}
         </div>
     );
 };
+
   
 function PersonRow({ p }: { p: { name: string; role?: string; email?: string; speakingPct?: number; sentiment?: number; avatar?: string } }) {
     const sentimentValue = p.sentiment ? Math.round(p.sentiment * 100) : null;
@@ -396,6 +418,8 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
     const [editableTitle, setEditableTitle] = useState("");
     const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
     const [isSetDueDateDialogOpen, setIsSetDueDateDialogOpen] = useState(false);
+    const [isTaskDetailDialogVisible, setIsTaskDetailDialogVisible] = useState(false);
+    const [taskForDetailView, setTaskForDetailView] = useState<ExtractedTaskSchema | null>(null);
 
 
     const meeting = useMemo(() => meetings.find((m) => m.id === id) || null, [id, meetings]);
@@ -407,6 +431,20 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
             setSelectedTaskIds(new Set()); // Clear selection when meeting changes
         }
     }, [meeting]);
+
+    const getCheckboxState = useCallback((task: ExtractedTaskSchema): 'checked' | 'unchecked' | 'indeterminate' => {
+      if (!task.subtasks || task.subtasks.length === 0) {
+        return selectedTaskIds.has(task.id) ? 'checked' : 'unchecked';
+      }
+      
+      const allDescendantIds = getTaskAndAllDescendantIds(task).slice(1);
+      const selectedDescendantsCount = allDescendantIds.filter(id => selectedTaskIds.has(id)).length;
+
+      if (selectedDescendantsCount === 0 && !selectedTaskIds.has(task.id)) return 'unchecked';
+      if (selectedDescendantsCount === allDescendantIds.length && selectedTaskIds.has(task.id)) return 'checked';
+      return 'indeterminate';
+    }, [selectedTaskIds]);
+
 
     const allMeetingTaskIds = useMemo(() => {
       if (!meeting?.extractedTasks) return new Set();
@@ -425,42 +463,20 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
         setSelectedTaskIds(prev => {
             const newSet = new Set(prev);
             if (!meeting?.extractedTasks) return newSet;
-            const taskIdsToUpdate = getTaskAndAllDescendantIds(taskId, meeting.extractedTasks);
-            taskIdsToUpdate.forEach(id => {
+            const task = meetings.flatMap(m => m.extractedTasks).find(t => t.id === taskId);
+            
+            const taskAndDescendants = getTaskAndAllDescendantIds(task!);
+
+            taskAndDescendants.forEach(id => {
                 if (isSelected) newSet.add(id);
                 else newSet.delete(id);
             });
             return newSet;
         });
-    }, [meeting?.extractedTasks]);
+    }, [meeting]);
 
     const handleSelectAll = (checked: boolean) => {
         setSelectedTaskIds(checked ? allMeetingTaskIds : new Set());
-    };
-
-    const getTaskAndAllDescendantIds = (taskId: string, tasks: ExtractedTaskSchema[]): string[] => {
-        const findTask = (id: string, taskArray: ExtractedTaskSchema[]): ExtractedTaskSchema | null => {
-            for (const t of taskArray) {
-                if (t.id === id) return t;
-                if (t.subtasks) {
-                    const found = findTask(id, t.subtasks);
-                    if (found) return found;
-                }
-            }
-            return null;
-        };
-        const task = findTask(taskId, tasks);
-        if (!task) return [];
-        
-        const ids = [task.id];
-        const collect = (subtasks: ExtractedTaskSchema[]) => {
-            subtasks.forEach(sub => {
-                ids.push(sub.id);
-                if (sub.subtasks) collect(sub.subtasks);
-            });
-        };
-        if(task.subtasks) collect(task.subtasks);
-        return ids;
     };
 
     useEffect(() => {
@@ -487,7 +503,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
     const handleAssignPerson = async (person: Person) => {
         if (!meeting || !user) return;
 
-        const idsToUpdate = taskToAssign ? getTaskAndAllDescendantIds(taskToAssign.id, meeting.extractedTasks) : Array.from(selectedTaskIds);
+        const idsToUpdate = taskToAssign ? getTaskAndAllDescendantIds(taskToAssign) : Array.from(selectedTaskIds);
         const idSetToUpdate = new Set(idsToUpdate);
 
         const updateTasks = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
@@ -524,6 +540,26 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
             toast({ title: "Error", description: "Could not create person.", variant: "destructive" });
         }
         return undefined;
+    };
+
+    const handleViewDetails = (task: ExtractedTaskSchema) => {
+      setTaskForDetailView(task);
+      setIsTaskDetailDialogVisible(true);
+    };
+
+    const handleSaveTaskDetails = (updatedTask: ExtractedTaskSchema) => {
+      if (!meeting) return;
+      const updateRecursively = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+        return tasks.map(t => {
+          if (t.id === updatedTask.id) return updatedTask;
+          if (t.subtasks) return { ...t, subtasks: updateRecursively(t.subtasks) };
+          return t;
+        });
+      };
+      const updatedTasks = updateRecursively(meeting.extractedTasks);
+      updateMeeting(meeting.id, { extractedTasks: updatedTasks });
+      setIsTaskDetailDialogVisible(false);
+      toast({ title: "Task Updated" });
     };
     
     const f = meeting ? flavorMap[meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'] : null;
@@ -617,7 +653,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                 if (selectedIds.has(task.id)) {
                     const newTask = { ...task };
                     if (task.subtasks) {
-                        newTask.subtasks = getSelectedTasksRecursive(task.subtasks, new Set(getTaskAndAllDescendantIds(task.id, tasks).filter(id => selectedIds.has(id))));
+                        newTask.subtasks = getSelectedTasksRecursive(task.subtasks, new Set(getTaskAndAllDescendantIds(task).filter(id => selectedIds.has(id))));
                     }
                     acc.push(newTask);
                 } else if (task.subtasks) {
@@ -762,7 +798,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                                 </DropdownMenuContent>
                             </DropdownMenu>
                          </div>
-                        {filteredTasks.map((t) => (<TaskRow key={t.id} task={t} onAssign={() => handleOpenAssignDialog(t)} onDelete={() => handleDeleteTask(t.id)} level={0} onToggleSelection={handleToggleSelection} isSelected={selectedTaskIds.has(t.id)} />))}
+                        {filteredTasks.map((t) => (<TaskRow key={t.id} task={t} onAssign={() => handleOpenAssignDialog(t)} onDelete={() => handleDeleteTask(t.id)} level={0} onToggleSelection={handleToggleSelection} onViewDetails={handleViewDetails} isSelected={selectedTaskIds.has(t.id)} isIndeterminate={getCheckboxState(t) === 'indeterminate'} />))}
                         <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
                     </TabsContent>
 
@@ -819,6 +855,12 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
+        <TaskDetailDialog 
+            isOpen={isTaskDetailDialogVisible}
+            onClose={() => setIsTaskDetailDialogVisible(false)}
+            task={taskForDetailView}
+            onSave={handleSaveTaskDetails}
+        />
       </>
     );
 }
