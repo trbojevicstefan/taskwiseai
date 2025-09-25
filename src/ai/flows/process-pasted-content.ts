@@ -1,4 +1,3 @@
-
 'use server';
 
 /**
@@ -22,11 +21,11 @@ import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import type { Meeting } from '@/types/meeting';
 
-// IMPORTANT: Use the current Google Genkit plugin package name.
+// Correctly import the configured googleAI plugin
 import { googleAI } from '@genkit-ai/googleai';
 
 // Centralize the model reference used for quick, cheap classification.
-const CLASSIFIER_MODEL = googleAI('gemini-1.5-flash-latest'); // or 'googleai/gemini-2.5-flash'
+const CLASSIFIER_MODEL = googleAI('gemini-1.5-flash-latest');
 
 /**
  * Lightweight classifier that calls ai.generate with an explicit model + schema.
