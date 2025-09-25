@@ -73,9 +73,11 @@ export const MeetingHistoryProvider = ({ children }: { children: ReactNode }) =>
       return undefined;
     }
     
+    // FIX: Ensure allTaskLevels is not undefined before sending to Firestore.
     const sanitizedData = {
         ...meetingData,
         extractedTasks: (meetingData.extractedTasks || []).map(task => sanitizeTaskForFirestore(task as ExtractedTaskSchema)),
+        allTaskLevels: meetingData.allTaskLevels || null,
     };
 
     try {
