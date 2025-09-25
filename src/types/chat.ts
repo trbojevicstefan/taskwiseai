@@ -1,7 +1,6 @@
-
 // src/types/chat.ts
 import type { AppUser } from '@/contexts/AuthContext';
-import type { PersonSchema as AIPersonSchema } from '@/ai/flows/extract-tasks';
+import type { PersonSchema as AIPersonSchema, TranscriptQAOutputSchema } from '@/ai/flows/extract-tasks';
 
 // Task schema used throughout the application, including AI flows and Firestore.
 export interface ExtractedTaskSchema {
@@ -37,6 +36,7 @@ export interface Message {
   timestamp: number;
   avatar?: string;
   name?: string;
+  sources?: z.infer<typeof TranscriptQAOutputSchema>['sources'];
 }
 
 export interface BaseSession {

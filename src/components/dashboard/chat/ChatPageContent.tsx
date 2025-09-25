@@ -1,4 +1,3 @@
-
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -9,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Paperclip, Send, Bot, User, Loader2, Sparkles, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, ListChecks, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2, ListFilter, Edit, Video } from 'lucide-react';
+import { Paperclip, Send, Bot, User, Loader2, Sparkles, PlusCircle, ChevronDown, ChevronRight, CheckSquare as CheckSquareIconLucide, CheckCircle2, RefreshCw, XCircle, MoreVertical, Brain, Zap as SimplifyIcon, Edit3, Share2, Copy, X, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, User as UserIcon, Briefcase, Code, Users, UserPlus, ListChecks, ChevronsRight, ChevronsLeft, Network, Flame, CalendarDays, ExternalLink, Trash2, ListFilter, Edit, Video, MessageSquareHeart } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -160,6 +159,22 @@ const useTypingEffect = (fullText: string, speed = 50, onFinished?: () => void) 
     return displayedText;
 };
 
+const MessageSources: React.FC<{ sources: ChatMessageType['sources'] }> = ({ sources }) => {
+  if (!sources || sources.length === 0) {
+    return null;
+  }
+  return (
+    <div className="mt-2 ml-12 border-l-2 border-primary/20 pl-4 space-y-2">
+      {sources.map((source, index) => (
+        <blockquote key={index} className="p-2 rounded-md bg-muted/50 border border-border/50 text-xs text-muted-foreground">
+          <span className="font-mono text-primary mr-2">[{source.timestamp}]</span>
+          "{source.snippet}"
+        </blockquote>
+      ))}
+    </div>
+  );
+};
+
 
 const MessageDisplay: React.FC<{ message: ChatMessageType; onShowFullText: (text: string) => void; onAnimationComplete: (id: string) => void; hasAnimated: boolean; }> = ({ message, onShowFullText, onAnimationComplete, hasAnimated }) => {
   const isTyping = message.id === 'ai-typing-indicator';
@@ -184,27 +199,30 @@ const MessageDisplay: React.FC<{ message: ChatMessageType; onShowFullText: (text
   const contentPreview = message.attachedContent ? message.attachedContent.substring(0, 300) + (message.attachedContent.length > 300 ? '...' : '') : null;
 
   return (
-    <div className={`max-w-[70%] ${message.sender === 'user' ? 'self-end' : 'self-start'}`}>
-      {contentPreview && (
-          <div
-            role="button"
-            tabIndex={0}
-            className="mb-2 p-3 rounded-xl shadow-md bg-muted text-muted-foreground border relative cursor-pointer hover:bg-muted/80"
-            onClick={() => onShowFullText(message.attachedContent ?? '')}
-            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onShowFullText(message.attachedContent ?? '')}
-          >
-            <pre className="text-xs font-mono whitespace-pre-wrap break-words">
-                <code>{contentPreview}</code>
-            </pre>
-            <Badge variant="secondary" className="absolute bottom-2 right-2 text-xs">PASTED</Badge>
+    <>
+      <div className={`max-w-[70%] ${message.sender === 'user' ? 'self-end' : 'self-start'}`}>
+        {contentPreview && (
+            <div
+              role="button"
+              tabIndex={0}
+              className="mb-2 p-3 rounded-xl shadow-md bg-muted text-muted-foreground border relative cursor-pointer hover:bg-muted/80"
+              onClick={() => onShowFullText(message.attachedContent ?? '')}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onShowFullText(message.attachedContent ?? '')}
+            >
+              <pre className="text-xs font-mono whitespace-pre-wrap break-words">
+                  <code>{contentPreview}</code>
+              </pre>
+              <Badge variant="secondary" className="absolute bottom-2 right-2 text-xs">PASTED</Badge>
+            </div>
+        )}
+        {message.text && (
+          <div className={`p-3 rounded-xl shadow-md ${message.sender === 'user' ? 'bg-primary text-primary-foreground' : 'bg-card text-card-foreground border'}`}>
+            <div className="text-sm font-body whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: displayedText.replace(/\n/g, '<br />') }} />
           </div>
-      )}
-      {message.text && (
-        <div className={`p-3 rounded-xl shadow-md ${message.sender === 'user' ? 'bg-primary text-primary-foreground' : 'bg-card text-card-foreground border'}`}>
-          <div className="text-sm font-body whitespace-pre-wrap" dangerouslySetInnerHTML={{ __html: displayedText.replace(/\n/g, '<br />') }} />
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+      {message.sender === 'ai' && <MessageSources sources={message.sources} />}
+    </>
   );
 };
 
@@ -300,12 +318,11 @@ export default function ChatPageContent() {
         newSet.add(messageId);
         return newSet;
     });
-  }, []);
+  }, [onAnimationComplete, message.id]);
 
   useEffect(() => {
     const activeSession = getActiveSession();
     if (activeSession) {
-      // Don't auto-open dialog if onboarding is not complete
       if (user?.onboardingCompleted && (activeSession.people || []).length > 0) {
         const hasSeenPopup = sessionStorage.getItem(`seen-people-popup-${activeSession.id}`);
         if (!hasSeenPopup) {
@@ -346,7 +363,6 @@ export default function ChatPageContent() {
     }
     setSelectedTaskIds(new Set());
     setIsEditingTitle(false);
-    // Logic to show/hide panel based on screen size and content
     const shouldShow = currentActiveSession?.suggestedTasks?.length > 0;
     if (shouldShow && !isTabletOrMobile) {
         setIsSuggestionsPanelOpen(true);
@@ -390,7 +406,6 @@ export default function ChatPageContent() {
   const getCheckboxState = (task: ExtractedTaskSchema, currentSelectedIds: Set<string>, allTasks: ExtractedTaskSchema[]): 'checked' | 'unchecked' | 'indeterminate' => {
     const allDescendantIds = Array.from(getTaskAndAllDescendantIds(task));
     
-    // Unadded descendants calculation can be complex, for now we simplify
     const selectedDescendants = allDescendantIds.filter(id => currentSelectedIds.has(id));
 
     if (selectedDescendants.length === 0) return 'unchecked';
@@ -474,7 +489,6 @@ export default function ChatPageContent() {
     });
 };
   
-    // Keyboard shortcut for copying selected tasks
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
             if ((event.ctrlKey || event.metaKey) && event.key === 'c') {
@@ -551,12 +565,10 @@ export default function ChatPageContent() {
         })
       );
 
-      // We need to refetch people to have the latest list for assignment
       const unsubscribe = onPeopleSnapshot(user.uid, (loadedPeople) => {
         setPeople(loadedPeople);
-        // Now assign tasks with the updated people list
         assignTasksToPeople(savedPeople, loadedPeople);
-        unsubscribe(); // Unsubscribe after one update
+        unsubscribe(); 
       });
 
     }
@@ -684,17 +696,18 @@ export default function ChatPageContent() {
         const result: OrchestratorOutput = await extractTasksFromChat(orchestratorInput);
         
         if (activeSessionId) {
-            // Handle Q&A response first, as it doesn't modify tasks
+            const messagePayload: Omit<ChatMessageType, 'sender' | 'timestamp' | 'name'> = { id: `ai-msg-${Date.now()}`, text: '' };
+
             if (result.qaAnswer) {
+                messagePayload.text = result.qaAnswer.answerText;
+                messagePayload.sources = result.qaAnswer.sources;
                 await addMessageToActiveSession({
-                    id: `ai-msg-${Date.now()}`,
-                    text: result.qaAnswer.answerText,
-                    sender: 'ai',
-                    timestamp: Date.now(),
-                    name: aiName
+                  ...messagePayload,
+                  sender: 'ai',
+                  timestamp: Date.now(),
+                  name: aiName
                 });
             } else {
-                // Handle task updates and other data
                 if (result.tasks) {
                     const newTasks = result.tasks.map(t => sanitizeTaskForFirestore(t));
                     setSuggestedTasks(newTasks);
@@ -716,12 +729,12 @@ export default function ChatPageContent() {
                     }
                 }
                  if(result.chatResponseText) {
+                    messagePayload.text = result.chatResponseText;
                     await addMessageToActiveSession({
-                        id: `ai-msg-${Date.now()}`,
-                        text: result.chatResponseText,
-                        sender: 'ai',
-                        timestamp: Date.now(),
-                        name: aiName
+                      ...messagePayload,
+                      sender: 'ai',
+                      timestamp: Date.now(),
+                      name: aiName
                     });
                 }
             }
@@ -948,7 +961,6 @@ export default function ChatPageContent() {
             };
             updatedTask.assigneeName = person.name;
         }
-        // Recursively update subtasks if the parent is selected
         if (updatedTask.subtasks) {
           updatedTask.subtasks = updateAssigneeRecursively(updatedTask.subtasks);
         }
@@ -1016,7 +1028,6 @@ export default function ChatPageContent() {
   
   const handleConfirmProjectSelection = async (project: Project) => {
     if (!user) return;
-    // This function will need to be re-implemented or adapted if Task board is re-introduced
     console.log("Adding tasks to project is currently disabled.", project.id, tasksForProject);
     toast({ title: "Feature Disabled", description: "Adding tasks to projects is temporarily disabled."});
 
@@ -1222,11 +1233,10 @@ export default function ChatPageContent() {
                         onDeleteTask={dismissSuggestion}
                         onSimplifyTask={() => setIsSimplifyConfirmOpen(true)}
                         onAssignPerson={() => {
-                            // This needs to be implemented or passed down
                         }}
                         getCheckboxState={getCheckboxState}
                         isProcessing={isProcessingAiAction}
-                        taskBeingProcessedId={null} // Simplified
+                        taskBeingProcessedId={null} 
                     />
                   ))
               ) : (
