@@ -1102,29 +1102,6 @@ export default function ChatPageContent() {
     toast({title: "Ready to Edit", description: "Type your instructions for the selected tasks and press send."});
   };
 
-  const RegenerateButton = () => (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant={"ghost"}
-            size="xs"
-            onClick={() => handleRegenerateSuggestions()}
-            disabled={isSendingMessage || isProcessingAiAction}
-            className="text-xs h-7 px-2 py-1"
-          >
-            <RefreshCw size={12} className="mr-1"/> Regenerate
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          <p>Regenerate AI suggestions based on the last message.</p>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  );
-
-  const Icon = sourceMeeting ? Video : ListChecks;
-
   const headerTitle = (
       <div className="flex items-center gap-2 flex-grow min-w-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -1141,22 +1118,23 @@ export default function ChatPageContent() {
                       className="text-xl font-semibold font-headline h-9 flex-grow"
                       autoFocus
                   />
-              ) : (
+              ) : !sourceMeeting ? (
                   <h2
                       className="text-xl font-semibold font-headline truncate cursor-pointer hover:text-primary/80 flex-grow"
                       onClick={activeSessionId ? handleEditTitleClick : undefined}
                       title={currentSessionTitle}
                   >
-                      {currentSession?.sourceMeetingId ? truncateTitle(currentSession.title.replace('Chat about "', '').slice(0,-1)) : truncateTitle(currentSessionTitle)}
+                      {truncateTitle(currentSessionTitle)}
                   </h2>
-              )}
+              ) : null}
+              
               {sourceMeeting && (
                 <TooltipProvider>
                     <Tooltip>
                         <TooltipTrigger asChild>
                             <Link href={`/meetings`}>
                                 <Button variant="outline" size="xs" className="h-7 gap-1.5 flex-shrink-0">
-                                    <Video size={12} /> <span className="hidden sm:inline">From: {truncateTitle(sourceMeeting.title, 15)}</span>
+                                    <span className="font-semibold">From:</span> {truncateTitle(sourceMeeting.title, 20)}
                                 </Button>
                             </Link>
                         </TooltipTrigger>
@@ -1164,6 +1142,7 @@ export default function ChatPageContent() {
                     </Tooltip>
                 </TooltipProvider>
               )}
+
               {!isEditingTitle && activeSessionId && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -1198,19 +1177,9 @@ export default function ChatPageContent() {
 
   const suggestionsPanelContent = (
     <div className="flex flex-col h-full bg-card/80 backdrop-blur-sm border-l border-border relative">
-        <div className="p-4 border-b flex-wrap flex sm:flex-nowrap items-center justify-between gap-2 sticky top-0 bg-background/80 z-10">
-             <div className="flex items-center gap-2">
-                {currentSessionPeople.length > 0 && (
-                    <Button onClick={() => setIsDiscoveryDialogOpen(true)} variant="outline" size="sm" className="h-8 relative">
-                       <Users className="mr-2 h-4 w-4"/> People
-                       <span className="absolute -top-1 -right-1 flex h-3 w-3 items-center justify-center rounded-full bg-primary text-primary-foreground text-[8px] font-bold">
-                          {currentSessionPeople.length}
-                       </span>
-                    </Button>
-                )}
-             </div>
+        <div className="p-4 border-b flex-wrap flex sm:flex-nowrap items-center justify-end gap-2 sticky top-0 bg-background/80 z-10">
             <div className="flex items-center gap-1">
-                <RegenerateButton />
+                {/* Regenerate button removed as per request */}
             </div>
         </div>
         
@@ -1299,12 +1268,20 @@ export default function ChatPageContent() {
               }
             }}
         >
-          <DashboardHeader pageIcon={Icon} pageTitle={headerTitle}>
+          <DashboardHeader pageIcon={MessageSquareHeart} pageTitle={headerTitle}>
               <div className="flex items-center gap-2">
+                {currentSessionPeople.length > 0 && (
+                    <Button onClick={() => setIsDiscoveryDialogOpen(true)} variant="outline" size="sm" className="gem-button bg-background h-9 px-3 relative">
+                       <Users className="mr-2 h-4 w-4"/> People
+                       <span className="absolute -top-1 -right-1 flex h-3 w-3 items-center justify-center rounded-full bg-primary text-primary-foreground text-[8px] font-bold">
+                          {currentSessionPeople.length}
+                       </span>
+                    </Button>
+                )}
                 <Button onClick={handleNewChat} variant="outline" size="sm" disabled={isSendingMessage || isProcessingAiAction} className="gem-button bg-background h-9 px-3">
                     <PlusCircle className="mr-2 h-4 w-4"/> New Chat
                 </Button>
-                {(suggestedTasks.length > 0 || currentSessionPeople.length > 0) && (
+                {(suggestedTasks.length > 0) && (
                     <Button onClick={() => setIsSuggestionsPanelOpen(prev => !prev)} variant="outline" size="sm" className="gem-button bg-background h-9 px-3 relative">
                       <ListChecks className="mr-2 h-4 w-4"/>
                        Tasks
