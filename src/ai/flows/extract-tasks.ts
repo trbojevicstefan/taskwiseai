@@ -26,43 +26,6 @@ import {
   type ExtractTasksFromMessageOutput,
 } from './schemas';
 
-// --- INTENT CLASSIFICATION ---
-const IntentSchema = z.enum([
-    'answer_question',
-    'analyze_meeting',
-    'refine_tasks',
-    'general_task_extraction',
-]);
-
-const intentClassifierPrompt = ai.definePrompt({
-    name: 'intentClassifierPrompt',
-    models: [{ model: 'googleai/gemini-1.5-flash-latest' }],
-    input: { schema: OrchestratorInputSchema },
-    output: { schema: z.object({ intent: IntentSchema }) },
-    prompt: `You are an AI request router. Your job is to classify the user's intent based on their message and the current context.
-
-**Context:**
-- Is there a meeting transcript attached? {{#if sourceMeetingTranscript}}Yes{{else}}No{{/if}}
-- Are there existing tasks? {{#if existingTasks}}Yes{{else}}No{{/if}}
-- Has the user selected specific tasks? {{#if selectedTasks}}Yes{{else}}No{{/if}}
-- Is the user pointing to a specific task? {{#if contextTaskTitle}}Yes{{else}}No{{/if}}
-
-**User's Message:** "{{message}}"
-
-**Classification Rules:**
-
-1.  If a \`sourceMeetingTranscript\` is present AND the message is clearly a question seeking information from the transcript (e.g., "who decided on the deadline?", "summarize what Mark said", "give me a word count for each speaker"), classify the intent as **'answer_question'**.
-
-2.  If a \`sourceMeetingTranscript\` is present but the message is a command to process the entire document (e.g., "summarize this", "find the action items", "create a plan from this meeting"), classify the intent as **'analyze_meeting'**.
-
-3.  If \`selectedTasks\` or \`contextTaskTitle\` are present, the user is trying to modify existing tasks. Classify the intent as **'refine_tasks'**.
-
-4.  In all other cases (e.g., creating tasks from scratch, adding to a list without specific selections), classify the intent as **'general_task_extraction'**.
-
-Based on these rules, what is the user's intent?`,
-});
-
-
 // --- TASK ID AND PATCHING LOGIC ---
 
 /**
@@ -134,25 +97,24 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
   } = input;
 
   // --- ROUTING LOGIC ---
-  const { output: classification } = await intentClassifierPrompt(input);
-  const intent = classification?.intent || 'general_task_extraction'; // Default to general extraction if classification fails
-
-  // 1. Q&A SCENARIO: User is asking a question about a meeting.
-  if (intent === 'answer_question' && sourceMeetingTranscript) {
+  
+  // 1. CHAT ABOUT A MEETING: If a transcript is present, ALWAYS treat it as a Q&A session.
+  // This prevents the AI from accidentally re-analyzing the meeting and deleting tasks.
+  if (sourceMeetingTranscript) {
       const qaResult: TranscriptQAOutput = await answerFromTranscript({
           transcript: sourceMeetingTranscript,
           question: message,
           tasks: existingTasks, // Provide tasks for context
       });
       return {
-          tasks: existingTasks, // Return tasks unchanged
+          tasks: existingTasks, // CRITICAL: Return tasks unchanged
           chatResponseText: qaResult.answerText, // The primary output is the answer
           qaAnswer: qaResult,
       };
   }
   
   // 2. REFINEMENT SCENARIO: User wants to modify specific tasks (break down, merge, edit).
-  if (intent === 'refine_tasks' && (selectedTasks || contextTaskTitle)) {
+  if ((selectedTasks && selectedTasks.length > 0) || contextTaskTitle) {
       const contextTask = contextTaskTitle ? await findTaskByTitle(existingTasks, contextTaskTitle) : undefined;
       const refineResult: RefineTasksOutput = await refineTasks({
           tasksToRefine: selectedTasks || [],
@@ -169,43 +131,13 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
           chatResponseText: refineResult.chatResponseText || "I've updated the tasks as you requested.",
       };
   }
-
-  // 3. MEETING ANALYSIS SCENARIO: A transcript is provided for a full analysis.
-  if (intent === 'analyze_meeting' && sourceMeetingTranscript) {
-      const analysisResult: AnalyzeMeetingOutput = await analyzeMeeting({
-          transcript: sourceMeetingTranscript,
-          requestedDetailLevel: input.requestedDetailLevel,
-      });
-
-      // Assign stable IDs to all newly generated tasks
-      const tasksWithIds = analysisResult.allTaskLevels 
-        ? {
-            light: await assignStableIds(analysisResult.allTaskLevels.light),
-            medium: await assignStableIds(analysisResult.allTaskLevels.medium),
-            detailed: await assignStableIds(analysisResult.allTaskLevels.detailed),
-        } : { light: [], medium: [], detailed: [] };
-      
-      const primaryTasksWithIds = tasksWithIds[input.requestedDetailLevel] || [];
-
-      return {
-          tasks: primaryTasksWithIds,
-          allTaskLevels: tasksWithIds,
-          chatResponseText: analysisResult.meetingSummary || analysisResult.chatResponseText,
-          sessionTitle: analysisResult.sessionTitle,
-          people: analysisResult.people,
-          meetingSummary: analysisResult.meetingSummary,
-          keyMoments: analysisResult.keyMoments,
-          overallSentiment: analysisResult.overallSentiment,
-          speakerActivity: analysisResult.speakerActivity,
-      };
-  }
   
-  // 4. GENERAL TASK EXTRACTION SCENARIO: Default case for creating tasks from a message.
+  // 3. GENERAL TASK EXTRACTION SCENARIO: Default case for creating/modifying tasks from a message without a meeting context.
   const generalResult: ExtractTasksFromMessageOutput = await extractTasksFromMessage({
       message: message,
       isFirstMessage: input.isFirstMessage,
       requestedDetailLevel: input.requestedDetailLevel,
-      existingTasks: existingTasks, // Pass existing tasks for context
+      existingTasks: existingTasks, // Pass existing tasks for modification context
   });
 
   // Decide whether to append or replace. If existing tasks were provided, the AI was asked to modify.
