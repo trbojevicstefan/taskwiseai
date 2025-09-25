@@ -1,4 +1,3 @@
-
 // src/ai/flows/extract-tasks.ts
 'use server';
 
@@ -22,8 +21,6 @@ import { extractTasksFromMessage } from './extract-tasks-flow';
 import { v4 as uuidv4 } from 'uuid';
 import { 
   TaskSchema, 
-  PersonSchema, 
-  type TaskType,
   OrchestratorInputSchema,
   type OrchestratorInput,
   OrchestratorOutputSchema,
@@ -154,9 +151,9 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
             light: await assignStableIds(analysisResult.allTaskLevels.light),
             medium: await assignStableIds(analysisResult.allTaskLevels.medium),
             detailed: await assignStableIds(analysisResult.allTaskLevels.detailed),
-        } : undefined;
+        } : { light: [], medium: [], detailed: [] };
       
-      const primaryTasksWithIds = tasksWithIds ? tasksWithIds[input.requestedDetailLevel] : [];
+      const primaryTasksWithIds = tasksWithIds[input.requestedDetailLevel] || [];
 
       return {
           tasks: primaryTasksWithIds,
@@ -209,3 +206,6 @@ const extractTasksFromChatFlow = ai.defineFlow(
   },
   async (input) => extractTasksFromChat(input)
 );
+
+// Define a type for the recursive task structure
+type TaskType = z.infer<typeof TaskSchema>;

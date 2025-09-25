@@ -21,6 +21,23 @@ import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import type { Meeting } from '@/types/meeting';
 
+const contentClassifierPrompt = ai.definePrompt({
+    name: 'contentClassifierPrompt',
+    input: { schema: z.object({ pastedText: z.string() }) },
+    output: { schema: z.object({ contentType: z.enum(['meeting_transcript', 'general_text']) }) },
+    prompt: `
+    Analyze the following text and classify it as either a 'meeting_transcript' or 'general_text'.
+
+    - A 'meeting_transcript' typically contains dialogue, speaker labels (like "Name:", "Speaker 1:"), action items, or mentions of syncing up.
+    - 'general_text' is anything else, like a list of ideas, a project brief, an article, or a single topic.
+
+    Text to classify:
+    """
+    {{{pastedText}}}
+    """
+    `,
+});
+
 // The exported function will now return a more complex object
 export async function processPastedContent(
   input: ProcessPastedContentInput
@@ -69,24 +86,6 @@ export async function processPastedContent(
     allTaskLevels: result.allTaskLevels,
   };
 }
-
-
-const contentClassifierPrompt = ai.definePrompt({
-    name: 'contentClassifierPrompt',
-    input: { schema: z.object({ pastedText: z.string() }) },
-    output: { schema: z.object({ contentType: z.enum(['meeting_transcript', 'general_text']) }) },
-    prompt: `
-    Analyze the following text and classify it as either a 'meeting_transcript' or 'general_text'.
-
-    - A 'meeting_transcript' typically contains dialogue, speaker labels (like "Name:", "Speaker 1:"), action items, or mentions of syncing up.
-    - 'general_text' is anything else, like a list of ideas, a project brief, an article, or a single topic.
-
-    Text to classify:
-    """
-    {{{pastedText}}}
-    """
-    `,
-});
 
 const processPastedContentFlow = ai.defineFlow(
     {

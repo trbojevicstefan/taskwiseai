@@ -58,7 +58,7 @@ The user provides a general request, a topic, or raw text.
         *   \`allTaskLevels.light\`: Generate only top-level, high-level macro tasks. If you only generate a few (1-3) tasks, make their descriptions more detailed to provide a useful summary.
         *   \`allTaskLevels.medium\`: Generate the main tasks and one level of important sub-tasks.
         *   \`allTaskLevels.detailed\`: Generate a deep, hierarchical breakdown with multiple levels of granular sub-tasks.
-    2.  **Set Primary Task List:** Based on the user's \`requestedDetailLevel\` ('light', 'medium', or 'detailed'), copy the corresponding task list from \`allTaskLevels\` into the main \`tasks\` output field.
+    2.  **Set Primary Task List:** Based on the user's \`requestedDetailLevel\` ('light', 'medium', 'detailed'), copy the corresponding task list from \`allTaskLevels\` into the main \`tasks\` output field.
     3.  **Chat Response:** Formulate a concise \`chatResponseText\`.
     4.  {{#if isFirstMessage}}**Session Title:** Generate a short, descriptive \`sessionTitle\` for this new session.{{/if}}
 {{/if}}

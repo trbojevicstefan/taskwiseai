@@ -1,4 +1,3 @@
-
 // src/ai/flows/schemas.ts
 import { z } from 'zod';
 
@@ -166,3 +165,35 @@ export const TranscriptQAOutputSchema = z.object({
   })).optional().describe("A list of transcript excerpts that ground the answer."),
 });
 export type TranscriptQAOutput = z.infer<typeof TranscriptQAOutputSchema>;
+
+// --- ProcessPastedContentFlow Schemas ---
+export const ProcessPastedContentInputSchema = z.object({
+    pastedText: z.string().describe('The text content pasted by the user.'),
+    requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).default('medium').describe("The user's desired level of task breakdown detail."),
+});
+export type ProcessPastedContentInput = z.infer<typeof ProcessPastedContentInputSchema>;
+
+export const ProcessPastedContentOutputSchema = z.object({
+  isMeeting: z.boolean().describe('Indicates if the content was processed as a meeting transcript.'),
+  tasks: z.array(TaskSchema).optional().describe('The tasks extracted from general text.'),
+  people: z.array(PersonSchema).optional().describe("An array of unique people identified from the content."),
+  titleSuggestion: z.string().describe('A suggested title for the new session/plan based on the content.'),
+  meeting: z.object({
+      originalTranscript: z.string(),
+      summary: z.string().describe("A concise summary of the meeting's key points, decisions, and outcomes."),
+      attendees: z.array(PersonSchema),
+      extractedTasks: z.array(TaskSchema),
+      title: z.string(),
+      allTaskLevels: z.object({
+        light: z.array(TaskSchema),
+        medium: z.array(TaskSchema),
+        detailed: z.array(TaskSchema),
+      }).optional(),
+  }).optional().describe('A structured meeting object, returned ONLY if the content is identified as a meeting transcript.'),
+  allTaskLevels: z.object({
+    light: z.array(TaskSchema),
+    medium: z.array(TaskSchema),
+    detailed: z.array(TaskSchema),
+  }).optional(),
+});
+export type ProcessPastedContentOutput = z.infer<typeof ProcessPastedContentOutputSchema>;
