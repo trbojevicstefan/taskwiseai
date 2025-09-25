@@ -6,7 +6,8 @@ export const ai = genkit({
     googleAI({
       // Pin the model version for stability.
       // Add temperature and maxOutputTokens to reduce randomness and ensure complete responses.
-      model: 'gemini-1.5-flash-latest',
+      // Use a more powerful default model for complex analysis.
+      model: 'gemini-1.5-pro-latest',
       temperature: 0.2,
       maxOutputTokens: 8192,
     }),

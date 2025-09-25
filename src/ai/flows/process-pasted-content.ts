@@ -21,10 +21,11 @@ import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import type { Meeting } from '@/types/meeting';
 
-// Correctly import the configured googleAI plugin
+// Correctly import the configured googleAI plugin from the right package
 import { googleAI } from '@genkit-ai/googleai';
 
 // Centralize the model reference used for quick, cheap classification.
+// This now correctly uses the configured plugin.
 const CLASSIFIER_MODEL = googleAI('gemini-1.5-flash-latest');
 
 /**
@@ -118,7 +119,6 @@ const processPastedContentFlow = ai.defineFlow(
     outputSchema: ProcessPastedContentOutputSchema,
   },
   async (input): Promise<ProcessPastedContentOutput> => {
-    // --- FIX: classify with an explicit model so generate() always has one ---
     const classification = await classifyPastedText(input.pastedText);
     const isMeeting = classification?.contentType === 'meeting_transcript';
 
