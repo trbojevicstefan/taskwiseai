@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -23,7 +24,7 @@ import type { Meeting } from '@/types/meeting';
 
 const contentClassifierPrompt = ai.definePrompt({
     name: 'contentClassifierPrompt',
-    models: [{ model: 'gemini-1.5-flash-latest' }],
+    models: [{ model: 'googleai/gemini-1.5-flash-latest' }],
     input: { schema: z.object({ pastedText: z.string() }) },
     output: { schema: z.object({ contentType: z.enum(['meeting_transcript', 'general_text']) }) },
     prompt: `

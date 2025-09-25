@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -42,7 +43,7 @@ export async function generateMindMap(input: GenerateMindMapInput): Promise<Gene
 
 const generateMindMapPrompt = ai.definePrompt({
   name: 'generateMindMapPrompt',
-  models: [{ model: 'gemini-1.5-flash-latest' }],
+  models: [{ model: 'googleai/gemini-1.5-flash-latest' }],
   input: {schema: GenerateMindMapInputSchema},
   output: {schema: GenerateMindMapOutputSchema},
   prompt: `

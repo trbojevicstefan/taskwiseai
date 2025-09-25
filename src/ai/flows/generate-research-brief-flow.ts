@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview AI flow for generating a research brief for a given task.
@@ -27,7 +28,7 @@ export async function generateResearchBrief(input: GenerateResearchBriefInput): 
 
 const researchBriefPrompt = ai.definePrompt({
   name: 'researchBriefPrompt',
-  models: [{ model: 'gemini-1.5-flash-latest' }],
+  models: [{ model: 'googleai/gemini-1.5-flash-latest' }],
   input: {schema: GenerateResearchBriefInputSchema},
   output: {schema: GenerateResearchBriefOutputSchema},
   prompt: `You are an expert research assistant. Your goal is to generate a concise research brief based on a given task.
