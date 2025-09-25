@@ -33,12 +33,18 @@ import {
  * This is crucial for tracking tasks across AI operations.
  */
 async function assignStableIds(tasks: any[]): Promise<TaskType[]> {
+  // Ensure tasks is an array before mapping
+  if (!Array.isArray(tasks)) {
+    console.error("assignStableIds received non-array input:", tasks);
+    return [];
+  }
   return Promise.all(tasks.map(async (task) => ({
     ...task,
     id: task.id || uuidv4(),
     subtasks: task.subtasks ? await assignStableIds(task.subtasks) : undefined,
   })));
 }
+
 
 /**
  * Applies AI-generated changes to an existing task list.
@@ -98,8 +104,33 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
 
   // --- ROUTING LOGIC ---
   
-  // 1. CHAT ABOUT A MEETING: If a transcript is present, ALWAYS treat it as a Q&A session.
-  // This prevents the AI from accidentally re-analyzing the meeting and deleting tasks.
+  // 1. INITIAL MEETING ANALYSIS: If the message is the full transcript, this is the first-pass analysis.
+  if (sourceMeetingTranscript && message === sourceMeetingTranscript) {
+      const analysisResult: AnalyzeMeetingOutput = await analyzeMeeting({
+          transcript: sourceMeetingTranscript,
+          requestedDetailLevel: input.requestedDetailLevel,
+      });
+
+      const primaryTasks = analysisResult.allTaskLevels[analysisResult.allTaskLevels ? input.requestedDetailLevel : 'medium'] || [];
+
+      return {
+          tasks: await assignStableIds(primaryTasks),
+          allTaskLevels: {
+              light: await assignStableIds(analysisResult.allTaskLevels.light),
+              medium: await assignStableIds(analysisResult.allTaskLevels.medium),
+              detailed: await assignStableIds(analysisResult.allTaskLevels.detailed),
+          },
+          people: analysisResult.people,
+          meetingSummary: analysisResult.meetingSummary,
+          keyMoments: analysisResult.keyMoments,
+          overallSentiment: analysisResult.overallSentiment,
+          speakerActivity: analysisResult.speakerActivity,
+          sessionTitle: analysisResult.sessionTitle,
+          chatResponseText: analysisResult.chatResponseText,
+      };
+  }
+  
+  // 2. CHAT ABOUT A MEETING (Q&A): If a transcript is present but the message is different, it's a follow-up question.
   if (sourceMeetingTranscript) {
       const qaResult: TranscriptQAOutput = await answerFromTranscript({
           transcript: sourceMeetingTranscript,
@@ -113,7 +144,7 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
       };
   }
   
-  // 2. REFINEMENT SCENARIO: User wants to modify specific tasks (break down, merge, edit).
+  // 3. REFINEMENT SCENARIO: User wants to modify specific tasks (break down, merge, edit).
   if ((selectedTasks && selectedTasks.length > 0) || contextTaskTitle) {
       const contextTask = contextTaskTitle ? await findTaskByTitle(existingTasks, contextTaskTitle) : undefined;
       const refineResult: RefineTasksOutput = await refineTasks({
@@ -132,7 +163,7 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
       };
   }
   
-  // 3. GENERAL TASK EXTRACTION SCENARIO: Default case for creating/modifying tasks from a message without a meeting context.
+  // 4. GENERAL TASK EXTRACTION SCENARIO: Default case for creating/modifying tasks from a message without a meeting context.
   const generalResult: ExtractTasksFromMessageOutput = await extractTasksFromMessage({
       message: message,
       isFirstMessage: input.isFirstMessage,
