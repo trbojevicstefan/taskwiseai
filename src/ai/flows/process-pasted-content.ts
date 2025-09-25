@@ -7,7 +7,6 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { googleAI } from '@genkit-ai/googleai'; // Use the same configured plugin
 import { z } from 'zod';
 import {
   type OrchestratorInput,
@@ -21,28 +20,6 @@ import { extractTasksFromChat } from './extract-tasks';
 import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import type { Meeting } from '@/types/meeting';
-
-const CLASSIFIER_MODEL = 'gemini-1.5-flash-latest'; // Use the cheaper, faster model for classification.
-
-const contentClassifierPrompt = ai.definePrompt({
-  name: 'contentClassifierPrompt',
-  models: [googleAI(CLASSIFIER_MODEL)],
-  input: { schema: z.object({ pastedText: z.string() }) },
-  output: { schema: z.object({ contentType: z.enum(['meeting_transcript', 'general_text']) }) },
-  prompt: `
-    Analyze the following text and classify it as either a 'meeting_transcript' or 'general_text'.
-
-    - A 'meeting_transcript' typically contains dialogue, speaker labels (like "Name:", "Speaker 1:"), action items, or mentions of syncing up.
-    - 'general_text' is anything else, like a list of ideas, a project brief, an article, or a single topic.
-
-    Text to classify:
-    """
-    {{{pastedText}}}
-    """
-    Return JSON only.
-    `,
-});
-
 
 // The exported function will now return a more complex object
 export async function processPastedContent(
@@ -93,59 +70,78 @@ export async function processPastedContent(
   };
 }
 
+
+const contentClassifierPrompt = ai.definePrompt({
+    name: 'contentClassifierPrompt',
+    input: { schema: z.object({ pastedText: z.string() }) },
+    output: { schema: z.object({ contentType: z.enum(['meeting_transcript', 'general_text']) }) },
+    prompt: `
+    Analyze the following text and classify it as either a 'meeting_transcript' or 'general_text'.
+
+    - A 'meeting_transcript' typically contains dialogue, speaker labels (like "Name:", "Speaker 1:"), action items, or mentions of syncing up.
+    - 'general_text' is anything else, like a list of ideas, a project brief, an article, or a single topic.
+
+    Text to classify:
+    """
+    {{{pastedText}}}
+    """
+    Return JSON only.
+    `,
+});
+
 const processPastedContentFlow = ai.defineFlow(
-  {
-    name: 'processPastedContentFlow',
-    inputSchema: ProcessPastedContentInputSchema,
-    outputSchema: ProcessPastedContentOutputSchema,
-  },
-  async (input): Promise<ProcessPastedContentOutput> => {
-    
-    const { output: classification } = await contentClassifierPrompt({ pastedText: input.pastedText });
-    
-    const isMeeting = classification?.contentType === 'meeting_transcript';
+    {
+        name: 'processPastedContentFlow',
+        inputSchema: ProcessPastedContentInputSchema,
+        outputSchema: ProcessPastedContentOutputSchema,
+    },
+    async (input): Promise<ProcessPastedContentOutput> => {
+        
+        const { output: classification } = await contentClassifierPrompt({ pastedText: input.pastedText });
+        
+        const isMeeting = classification?.contentType === 'meeting_transcript';
 
-    // ALWAYS use the powerful extractTasksFromChat flow.
-    // This is the unified entry point.
-    const taskResult: OrchestratorOutput = await extractTasksFromChat({
-      message: input.pastedText,
-      isFirstMessage: true, // Assume pasted content starts a new "session"
-      sourceMeetingTranscript: isMeeting ? input.pastedText : undefined, // Provide transcript if it is a meeting
-      requestedDetailLevel: input.requestedDetailLevel, // Pass through the requested granularity
-    });
-    
-    if (!taskResult) {
-      throw new Error("AI failed to process the pasted content.");
-    }
-
-    if (isMeeting) {
-      const meetingTitle =
-        taskResult.sessionTitle ||
-        `Meeting: ${input.pastedText.substring(0, 50)}...`;
-      return {
-        isMeeting: true,
-        titleSuggestion: meetingTitle,
-        people: taskResult.people || [],
-        tasks: taskResult.tasks || [], // This list is now correctly based on granularity
-        allTaskLevels: taskResult.allTaskLevels,
-        meeting: {
-          originalTranscript: input.pastedText,
-          summary: taskResult.meetingSummary || taskResult.chatResponseText, // Prioritize the real summary
-          attendees: taskResult.people || [],
-          extractedTasks: taskResult.tasks || [], // This list is also based on granularity
-          title: meetingTitle,
-          allTaskLevels: taskResult.allTaskLevels, // Store all levels
+        // ALWAYS use the powerful extractTasksFromChat flow.
+        // This is the unified entry point.
+        const taskResult: OrchestratorOutput = await extractTasksFromChat({
+            message: input.pastedText,
+            isFirstMessage: true, // Assume pasted content starts a new "session"
+            sourceMeetingTranscript: isMeeting ? input.pastedText : undefined, // Provide transcript if it is a meeting
+            requestedDetailLevel: input.requestedDetailLevel, // Pass through the requested granularity
+        });
+        
+        if (!taskResult) {
+            throw new Error("AI failed to process the pasted content.");
         }
-      };
-    }
 
-    // For general text
-    return {
-      isMeeting: false,
-      tasks: taskResult.tasks,
-      people: taskResult.people,
-      titleSuggestion: taskResult.sessionTitle || 'New Plan from Paste',
-      allTaskLevels: taskResult.allTaskLevels,
-    };
-  }
+        if (isMeeting) {
+            const meetingTitle =
+                taskResult.sessionTitle ||
+                `Meeting: ${input.pastedText.substring(0, 50)}...`;
+            return {
+                isMeeting: true,
+                titleSuggestion: meetingTitle,
+                people: taskResult.people || [],
+                tasks: taskResult.tasks || [], // This list is now correctly based on granularity
+                allTaskLevels: taskResult.allTaskLevels,
+                meeting: {
+                    originalTranscript: input.pastedText,
+                    summary: taskResult.meetingSummary || taskResult.chatResponseText, // Prioritize the real summary
+                    attendees: taskResult.people || [],
+                    extractedTasks: taskResult.tasks || [], // This list is also based on granularity
+                    title: meetingTitle,
+                    allTaskLevels: taskResult.allTaskLevels, // Store all levels
+                }
+            };
+        }
+
+        // For general text
+        return {
+            isMeeting: false,
+            tasks: taskResult.tasks,
+            people: taskResult.people,
+            titleSuggestion: taskResult.sessionTitle || 'New Plan from Paste',
+            allTaskLevels: taskResult.allTaskLevels,
+        };
+    }
 );
