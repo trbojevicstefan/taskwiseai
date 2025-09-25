@@ -287,7 +287,7 @@ const TaskRow: React.FC<{
                         </button>
                     ) : <div className="w-6"/>}
                     <div className="flex-1 min-w-0 cursor-pointer" onClick={() => onViewDetails(task)}>
-                        <p className="text-sm font-medium">{task.title}</p>
+                        <p className="text-sm font-medium hover:underline">{task.title}</p>
                         {task.description && <p className="text-xs text-muted-foreground mt-1">{task.description}</p>}
                         <div className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
                             <span className="font-medium">Owner:</span>
@@ -325,8 +325,8 @@ const TaskRow: React.FC<{
                             onViewDetails={onViewDetails}
                             level={level + 1} 
                             onToggleSelection={onToggleSelection} 
-                            isSelected={isSelected}
-                            isIndeterminate={isIndeterminate}
+                            isSelected={selectedTaskIds.has(subtask.id)}
+                            isIndeterminate={getCheckboxState(subtask, selectedTaskIds) === 'indeterminate'}
                         />
                     ))}
                 </div>
@@ -432,18 +432,21 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
         }
     }, [meeting]);
 
-    const getCheckboxState = useCallback((task: ExtractedTaskSchema): 'checked' | 'unchecked' | 'indeterminate' => {
+    const getCheckboxState = useCallback((task: ExtractedTaskSchema, currentSelectedIds: Set<string>): 'checked' | 'unchecked' | 'indeterminate' => {
       if (!task.subtasks || task.subtasks.length === 0) {
-        return selectedTaskIds.has(task.id) ? 'checked' : 'unchecked';
+        return currentSelectedIds.has(task.id) ? 'checked' : 'unchecked';
       }
-      
       const allDescendantIds = getTaskAndAllDescendantIds(task).slice(1);
-      const selectedDescendantsCount = allDescendantIds.filter(id => selectedTaskIds.has(id)).length;
-
-      if (selectedDescendantsCount === 0 && !selectedTaskIds.has(task.id)) return 'unchecked';
-      if (selectedDescendantsCount === allDescendantIds.length && selectedTaskIds.has(task.id)) return 'checked';
+      const selectedDescendantsCount = allDescendantIds.filter(id => currentSelectedIds.has(id)).length;
+  
+      if (selectedDescendantsCount === 0 && !currentSelectedIds.has(task.id)) {
+        return 'unchecked';
+      }
+      if (selectedDescendantsCount === allDescendantIds.length && currentSelectedIds.has(task.id)) {
+        return 'checked';
+      }
       return 'indeterminate';
-    }, [selectedTaskIds]);
+    }, []);
 
 
     const allMeetingTaskIds = useMemo(() => {
@@ -463,9 +466,23 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
         setSelectedTaskIds(prev => {
             const newSet = new Set(prev);
             if (!meeting?.extractedTasks) return newSet;
-            const task = meetings.flatMap(m => m.extractedTasks).find(t => t.id === taskId);
+
+            const findTaskRecursive = (tasks: ExtractedTaskSchema[], idToFind: string): ExtractedTaskSchema | null => {
+                for (const task of tasks) {
+                    if (task.id === idToFind) return task;
+                    if (task.subtasks) {
+                        const found = findTaskRecursive(task.subtasks, idToFind);
+                        if (found) return found;
+                    }
+                }
+                return null;
+            };
+
+            const task = findTaskRecursive(meeting.extractedTasks, taskId);
             
-            const taskAndDescendants = getTaskAndAllDescendantIds(task!);
+            if (!task) return newSet; // Safe guard
+
+            const taskAndDescendants = getTaskAndAllDescendantIds(task);
 
             taskAndDescendants.forEach(id => {
                 if (isSelected) newSet.add(id);
@@ -798,7 +815,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                                 </DropdownMenuContent>
                             </DropdownMenu>
                          </div>
-                        {filteredTasks.map((t) => (<TaskRow key={t.id} task={t} onAssign={() => handleOpenAssignDialog(t)} onDelete={() => handleDeleteTask(t.id)} level={0} onToggleSelection={handleToggleSelection} onViewDetails={handleViewDetails} isSelected={selectedTaskIds.has(t.id)} isIndeterminate={getCheckboxState(t) === 'indeterminate'} />))}
+                        {filteredTasks.map((t) => (<TaskRow key={t.id} task={t} onAssign={() => handleOpenAssignDialog(t)} onDelete={() => handleDeleteTask(t.id)} level={0} onToggleSelection={handleToggleSelection} onViewDetails={handleViewDetails} isSelected={selectedTaskIds.has(t.id)} isIndeterminate={getCheckboxState(t, selectedTaskIds) === 'indeterminate'} />))}
                         <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
                     </TabsContent>
 
@@ -851,7 +868,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleDeleteMeeting} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+                    <AlertDialogAction onClick={handleDeleteMeeting} className="bg-destructive hover:bg-destructive/90 text-destructive-foreground">Delete</AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
