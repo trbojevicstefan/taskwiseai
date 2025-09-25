@@ -761,15 +761,6 @@ export default function ChatPageContent() {
       setIsSendingMessage(false);
   };
   
-  const handleRegenerateSuggestions = async () => {
-    const lastUserMessage = [...(getActiveSession()?.messages || [])].reverse().find(m => m.sender === 'user')?.text;
-    if (!lastUserMessage) {
-      toast({ title: "Cannot Regenerate", description: "No previous message found to regenerate from.", variant: "destructive"});
-      return;
-    }
-    await processAIResponse(lastUserMessage, true);
-  };
-
 
   const dismissSuggestion = (taskId: string) => {
     removeSuggestionFromActiveSession(taskId);
@@ -1104,85 +1095,78 @@ export default function ChatPageContent() {
 
   const headerTitle = (
       <div className="flex items-center gap-2 flex-grow min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-              {isEditingTitle && activeSessionId ? (
-                  <Input
-                      type="text"
-                      value={editableTitle}
-                      onChange={(e) => setEditableTitle(e.target.value)}
-                      onBlur={handleSaveSessionTitle}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') { e.preventDefault(); handleSaveSessionTitle(); }
-                        if (e.key === 'Escape') handleCancelEditTitle();
-                      }}
-                      className="text-xl font-semibold font-headline h-9 flex-grow"
-                      autoFocus
-                  />
-              ) : !sourceMeeting ? (
-                  <h2
-                      className="text-xl font-semibold font-headline truncate cursor-pointer hover:text-primary/80 flex-grow"
-                      onClick={activeSessionId ? handleEditTitleClick : undefined}
-                      title={currentSessionTitle}
-                  >
-                      {truncateTitle(currentSessionTitle)}
-                  </h2>
-              ) : null}
-              
-              {sourceMeeting && (
-                <TooltipProvider>
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <Link href={`/meetings`}>
-                                <Button variant="outline" size="xs" className="h-7 gap-1.5 flex-shrink-0">
-                                    <span className="font-semibold">From:</span> {truncateTitle(sourceMeeting.title, 20)}
-                                </Button>
-                            </Link>
-                        </TooltipTrigger>
-                        <TooltipContent>Go to source meeting</TooltipContent>
-                    </Tooltip>
-                </TooltipProvider>
-              )}
-
-              {!isEditingTitle && activeSessionId && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
-                          <MoreVertical size={16} />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                      <DropdownMenuItem onSelect={handleEditTitleClick}>
-                          <Edit3 size={14} className="mr-2"/> Rename
-                      </DropdownMenuItem>
-                      <DropdownMenuSub>
-                          <DropdownMenuSubTrigger>
-                              <FolderIcon size={14} className="mr-2"/> Move to...
-                          </DropdownMenuSubTrigger>
-                          <DropdownMenuPortal>
-                              <DropdownMenuSubContent>
-                                  {renderFolderMenuItems(folderStructure)}
-                                  {folders.length > 0 && <DropdownMenuSeparator />}
-                                  <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}>
-                                      <FolderOpen className="mr-2 h-4 w-4" /> Move to Root
-                                  </DropdownMenuItem>
-                              </DropdownMenuSubContent>
-                          </DropdownMenuPortal>
-                      </DropdownMenuSub>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-              )}
-          </div>
+          {sourceMeeting ? (
+              <TooltipProvider>
+                  <Tooltip>
+                      <TooltipTrigger asChild>
+                          <Link href={`/meetings`}>
+                              <Button variant="outline" size="xs" className="h-7 gap-1.5 flex-shrink-0">
+                                  <span className="font-semibold">From:</span> {truncateTitle(sourceMeeting.title, 20)}
+                              </Button>
+                          </Link>
+                      </TooltipTrigger>
+                      <TooltipContent>Go to source meeting</TooltipContent>
+                  </Tooltip>
+              </TooltipProvider>
+          ) : (
+             <div className="flex items-center gap-2 min-w-0">
+                 {isEditingTitle && activeSessionId ? (
+                     <Input
+                         type="text"
+                         value={editableTitle}
+                         onChange={(e) => setEditableTitle(e.target.value)}
+                         onBlur={handleSaveSessionTitle}
+                         onKeyDown={(e) => {
+                           if (e.key === 'Enter') { e.preventDefault(); handleSaveSessionTitle(); }
+                           if (e.key === 'Escape') handleCancelEditTitle();
+                         }}
+                         className="text-xl font-semibold font-headline h-9 flex-grow"
+                         autoFocus
+                     />
+                 ) : (
+                     <h2
+                         className="text-xl font-semibold font-headline truncate cursor-pointer hover:text-primary/80 flex-grow"
+                         onClick={activeSessionId ? handleEditTitleClick : undefined}
+                         title={currentSessionTitle}
+                     >
+                         {truncateTitle(currentSessionTitle)}
+                     </h2>
+                 )}
+                  {!isEditingTitle && activeSessionId && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0">
+                              <MoreVertical size={16} />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                          <DropdownMenuItem onSelect={handleEditTitleClick}>
+                              <Edit size={14} className="mr-2"/> Rename
+                          </DropdownMenuItem>
+                          <DropdownMenuSub>
+                              <DropdownMenuSubTrigger>
+                                  <FolderIcon size={14} className="mr-2"/> Move to...
+                              </DropdownMenuSubTrigger>
+                              <DropdownMenuPortal>
+                                  <DropdownMenuSubContent>
+                                      {renderFolderMenuItems(folderStructure)}
+                                      {folders.length > 0 && <DropdownMenuSeparator />}
+                                      <DropdownMenuItem onClick={() => handleMoveToFolder(null)} disabled={!currentFolderId}>
+                                          <FolderOpen className="mr-2 h-4 w-4" /> Move to Root
+                                      </DropdownMenuItem>
+                                  </DropdownMenuSubContent>
+                              </DropdownMenuPortal>
+                          </DropdownMenuSub>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                  )}
+             </div>
+          )}
       </div>
   );
 
   const suggestionsPanelContent = (
     <div className="flex flex-col h-full bg-card/80 backdrop-blur-sm border-l border-border relative">
-        <div className="p-4 border-b flex-wrap flex sm:flex-nowrap items-center justify-end gap-2 sticky top-0 bg-background/80 z-10">
-            <div className="flex items-center gap-1">
-                {/* Regenerate button removed as per request */}
-            </div>
-        </div>
-        
         <div className="flex-1 flex min-h-0">
           <ScrollArea className="flex-1" id="suggestion-scroll-area">
              <div className={cn("p-2 space-y-1 rounded-lg", isSelectionDragging && 'select-none')}>
@@ -1278,9 +1262,6 @@ export default function ChatPageContent() {
                        </span>
                     </Button>
                 )}
-                <Button onClick={handleNewChat} variant="outline" size="sm" disabled={isSendingMessage || isProcessingAiAction} className="gem-button bg-background h-9 px-3">
-                    <PlusCircle className="mr-2 h-4 w-4"/> New Chat
-                </Button>
                 {(suggestedTasks.length > 0) && (
                     <Button onClick={() => setIsSuggestionsPanelOpen(prev => !prev)} variant="outline" size="sm" className="gem-button bg-background h-9 px-3 relative">
                       <ListChecks className="mr-2 h-4 w-4"/>
@@ -1292,6 +1273,9 @@ export default function ChatPageContent() {
                        }
                     </Button>
                 )}
+                <Button onClick={handleNewChat} variant="outline" size="sm" disabled={isSendingMessage || isProcessingAiAction} className="gem-button bg-background h-9 px-3">
+                    <PlusCircle className="mr-2 h-4 w-4"/> New Chat
+                </Button>
               </div>
           </DashboardHeader>
 
