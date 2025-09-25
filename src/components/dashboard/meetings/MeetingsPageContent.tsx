@@ -1,4 +1,3 @@
-
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
@@ -255,6 +254,7 @@ function SummaryHeader({ meetings }: { meetings: any[] }) {
 }
 
 const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
+  if (!task) return [];
   const ids = [task.id];
   if (task.subtasks) {
     task.subtasks.forEach(sub => ids.push(...getTaskAndAllDescendantIds(sub)));
@@ -271,7 +271,9 @@ const TaskRow: React.FC<{
     isSelected: boolean; 
     isIndeterminate: boolean;
     level: number;
-}> = ({ task, onAssign, onDelete, onToggleSelection, onViewDetails, isSelected, isIndeterminate, level }) => {
+    selectedTaskIds: Set<string>;
+    getCheckboxState: (task: ExtractedTaskSchema, selectedIds: Set<string>) => 'checked' | 'unchecked' | 'indeterminate';
+}> = ({ task, onAssign, onDelete, onToggleSelection, onViewDetails, isSelected, isIndeterminate, level, selectedTaskIds, getCheckboxState }) => {
     const [isExpanded, setIsExpanded] = useState(true);
     const hasSubtasks = task.subtasks && task.subtasks.length > 0;
     const assigneeName = task.assignee?.name || task.assigneeName || 'Unassigned';
@@ -327,6 +329,8 @@ const TaskRow: React.FC<{
                             onToggleSelection={onToggleSelection} 
                             isSelected={selectedTaskIds.has(subtask.id)}
                             isIndeterminate={getCheckboxState(subtask, selectedTaskIds) === 'indeterminate'}
+                            selectedTaskIds={selectedTaskIds}
+                            getCheckboxState={getCheckboxState}
                         />
                     ))}
                 </div>
@@ -815,7 +819,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                                 </DropdownMenuContent>
                             </DropdownMenu>
                          </div>
-                        {filteredTasks.map((t) => (<TaskRow key={t.id} task={t} onAssign={() => handleOpenAssignDialog(t)} onDelete={() => handleDeleteTask(t.id)} level={0} onToggleSelection={handleToggleSelection} onViewDetails={handleViewDetails} isSelected={selectedTaskIds.has(t.id)} isIndeterminate={getCheckboxState(t, selectedTaskIds) === 'indeterminate'} />))}
+                        {filteredTasks.map((t) => (<TaskRow key={t.id} task={t} onAssign={() => handleOpenAssignDialog(t)} onDelete={() => handleDeleteTask(t.id)} level={0} onToggleSelection={handleToggleSelection} onViewDetails={handleViewDetails} isSelected={selectedTaskIds.has(t.id)} isIndeterminate={getCheckboxState(t, selectedTaskIds) === 'indeterminate'} selectedTaskIds={selectedTaskIds} getCheckboxState={getCheckboxState} />))}
                         <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
                     </TabsContent>
 
