@@ -10,6 +10,7 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import {
+  type OrchestratorInput, // Correctly import the specific type
   type OrchestratorOutput,
   ProcessPastedContentInputSchema,
   type ProcessPastedContentInput,
@@ -132,7 +133,7 @@ const processPastedContentFlow = ai.defineFlow(
                     attendees: taskResult.people || [],
                     extractedTasks: taskResult.tasks || [],
                     title: meetingTitle,
-                    allTaskLevels: taskResult.allTaskLevels || null, // Ensure not undefined
+                    allTaskLevels: taskResult.allTaskLevels || { light: [], medium: [], detailed: [] }, // Ensure this is always an object
                 }
             };
         }
