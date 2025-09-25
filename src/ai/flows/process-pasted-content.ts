@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -21,47 +22,23 @@ import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import type { Meeting } from '@/types/meeting';
 
-// Correctly import the configured googleAI plugin from the right package
-import { googleAI } from '@genkit-ai/googleai';
-
-// Centralize the model reference used for quick, cheap classification.
-// This now correctly uses the configured plugin.
-const CLASSIFIER_MODEL = googleAI('gemini-1.5-flash-latest');
-
-/**
- * Lightweight classifier that calls ai.generate with an explicit model + schema.
- * This avoids "Must supply a model" errors if no default is configured on `ai`.
- */
-async function classifyPastedText(pastedText: string): Promise<{
-  contentType: 'meeting_transcript' | 'general_text';
-}> {
-  const ClassificationSchema = z.object({
-    contentType: z.enum(['meeting_transcript', 'general_text']),
-  });
-
-  const { output } = await ai.generate({
-    model: CLASSIFIER_MODEL,
-    // System-style instruction to keep the model focused and deterministic.
-    system:
-      "You are a classifier. Respond ONLY with valid JSON matching the provided schema.",
+const contentClassifierPrompt = ai.definePrompt({
+    name: 'contentClassifierPrompt',
+    input: { schema: z.object({ pastedText: z.string() }) },
+    output: { schema: z.object({ contentType: z.enum(['meeting_transcript', 'general_text']) }) },
     prompt: `
-Analyze the following text and classify it as either a 'meeting_transcript' or 'general_text'.
+    Analyze the following text and classify it as either a 'meeting_transcript' or 'general_text'.
 
-- A 'meeting_transcript' typically contains dialogue, speaker labels (like "Name:", "Speaker 1:"), action items, or mentions of syncing up.
-- 'general_text' is anything else, like a list of ideas, a project brief, an article, or a single topic.
+    - A 'meeting_transcript' typically contains dialogue, speaker labels (like "Name:", "Speaker 1:"), action items, or mentions of syncing up.
+    - 'general_text' is anything else, like a list of ideas, a project brief, an article, or a single topic.
 
-Text to classify:
-"""
-${pastedText}
-"""
-Return JSON only.
+    Text to classify:
+    """
+    {{{pastedText}}}
+    """
+    Return JSON only.
     `,
-    output: { schema: ClassificationSchema },
-  });
-
-  // If schema parsing fails, default to general_text (safe fallback).
-  return output ?? { contentType: 'general_text' };
-}
+});
 
 // The exported function will now return a more complex object
 export async function processPastedContent(
@@ -119,7 +96,8 @@ const processPastedContentFlow = ai.defineFlow(
     outputSchema: ProcessPastedContentOutputSchema,
   },
   async (input): Promise<ProcessPastedContentOutput> => {
-    const classification = await classifyPastedText(input.pastedText);
+    const { output: classification } = await contentClassifierPrompt({ pastedText: input.pastedText });
+    
     const isMeeting = classification?.contentType === 'meeting_transcript';
 
     // ALWAYS use the powerful extractTasksFromChat flow.
