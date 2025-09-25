@@ -1,4 +1,3 @@
-
 'use server';
 
 /**
@@ -8,6 +7,7 @@
  */
 
 import { ai } from '@/ai/genkit';
+import { googleAI } from '@genkit-ai/googleai'; // Use the same configured plugin
 import { z } from 'zod';
 import {
   type OrchestratorInput,
@@ -22,11 +22,14 @@ import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import type { Meeting } from '@/types/meeting';
 
+const CLASSIFIER_MODEL = 'gemini-1.5-flash-latest'; // Use the cheaper, faster model for classification.
+
 const contentClassifierPrompt = ai.definePrompt({
-    name: 'contentClassifierPrompt',
-    input: { schema: z.object({ pastedText: z.string() }) },
-    output: { schema: z.object({ contentType: z.enum(['meeting_transcript', 'general_text']) }) },
-    prompt: `
+  name: 'contentClassifierPrompt',
+  models: [googleAI(CLASSIFIER_MODEL)],
+  input: { schema: z.object({ pastedText: z.string() }) },
+  output: { schema: z.object({ contentType: z.enum(['meeting_transcript', 'general_text']) }) },
+  prompt: `
     Analyze the following text and classify it as either a 'meeting_transcript' or 'general_text'.
 
     - A 'meeting_transcript' typically contains dialogue, speaker labels (like "Name:", "Speaker 1:"), action items, or mentions of syncing up.
@@ -39,6 +42,7 @@ const contentClassifierPrompt = ai.definePrompt({
     Return JSON only.
     `,
 });
+
 
 // The exported function will now return a more complex object
 export async function processPastedContent(
@@ -96,6 +100,7 @@ const processPastedContentFlow = ai.defineFlow(
     outputSchema: ProcessPastedContentOutputSchema,
   },
   async (input): Promise<ProcessPastedContentOutput> => {
+    
     const { output: classification } = await contentClassifierPrompt({ pastedText: input.pastedText });
     
     const isMeeting = classification?.contentType === 'meeting_transcript';
@@ -108,9 +113,9 @@ const processPastedContentFlow = ai.defineFlow(
       sourceMeetingTranscript: isMeeting ? input.pastedText : undefined, // Provide transcript if it is a meeting
       requestedDetailLevel: input.requestedDetailLevel, // Pass through the requested granularity
     });
-
+    
     if (!taskResult) {
-      throw new Error('AI failed to process the pasted content.');
+      throw new Error("AI failed to process the pasted content.");
     }
 
     if (isMeeting) {
@@ -121,16 +126,16 @@ const processPastedContentFlow = ai.defineFlow(
         isMeeting: true,
         titleSuggestion: meetingTitle,
         people: taskResult.people || [],
-        tasks: taskResult.tasks || [], // Based on granularity
+        tasks: taskResult.tasks || [], // This list is now correctly based on granularity
         allTaskLevels: taskResult.allTaskLevels,
         meeting: {
           originalTranscript: input.pastedText,
           summary: taskResult.meetingSummary || taskResult.chatResponseText, // Prioritize the real summary
           attendees: taskResult.people || [],
-          extractedTasks: taskResult.tasks || [], // Based on granularity
+          extractedTasks: taskResult.tasks || [], // This list is also based on granularity
           title: meetingTitle,
           allTaskLevels: taskResult.allTaskLevels, // Store all levels
-        },
+        }
       };
     }
 
