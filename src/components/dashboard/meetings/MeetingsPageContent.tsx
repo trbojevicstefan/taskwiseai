@@ -269,18 +269,16 @@ const TaskRow: React.FC<{ task: ExtractedTaskSchema; onAssign: () => void; onDel
     return (
         <div className={cn("flex flex-col", level > 0 && "pl-5 mt-2 border-l-2 border-border/30")}>
             <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2 group">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
                     <Checkbox id={`task-${task.id}`} checked={isSelected} onCheckedChange={(checked) => onToggleSelection(task.id, !!checked)} />
                     {hasSubtasks ? (
                         <button onClick={() => setIsExpanded(!isExpanded)} className="p-1">
                             <ChevronDown size={14} className={cn("transition-transform", !isExpanded && "-rotate-90")} />
                         </button>
                     ) : <div className="w-6"/>}
-                    <div className="flex-1">
-                        <p className="text-sm">{task.title}</p>
-                        {task.description && (
-                            <p className="text-xs text-muted-foreground mt-1">{task.description}</p>
-                        )}
+                    <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium">{task.title}</p>
+                        <p className="text-xs text-muted-foreground mt-1">{task.description}</p>
                         <div className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
                             <span className="font-medium">Owner</span>
                             <Button variant="link" size="xs" className="p-0 h-auto text-xs" onClick={onAssign}>
@@ -427,8 +425,8 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
         setSelectedTaskIds(prev => {
             const newSet = new Set(prev);
             if (!meeting?.extractedTasks) return newSet;
-            const task = getTaskAndAllDescendantIds(taskId, meeting.extractedTasks);
-            task.forEach(id => {
+            const taskIdsToUpdate = getTaskAndAllDescendantIds(taskId, meeting.extractedTasks);
+            taskIdsToUpdate.forEach(id => {
                 if (isSelected) newSet.add(id);
                 else newSet.delete(id);
             });
@@ -813,7 +811,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                     <AlertDialogTitle>Are you sure?</AlertDialogTitle>
                     <AlertDialogDescription>
                         This will permanently delete the meeting "{meeting?.title}" and its linked Chat and Plan sessions. This action cannot be undone.
-                    </AdAlertDialogDescription>
+                    </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -926,4 +924,3 @@ export default function MeetingsGallery() {
     </div>
   );
 }
-
