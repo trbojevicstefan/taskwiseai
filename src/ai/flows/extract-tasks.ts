@@ -33,12 +33,14 @@ import {
  * This is crucial for tracking tasks across AI operations.
  */
 async function assignStableIds(tasks: any[]): Promise<TaskType[]> {
-  // Ensure tasks is an array before mapping
+  // Ensure tasks is an array and filter out any null/undefined entries
   if (!Array.isArray(tasks)) {
     console.error("assignStableIds received non-array input:", tasks);
     return [];
   }
-  return Promise.all(tasks.map(async (task) => ({
+  const validTasks = tasks.filter(task => task); // Filter out null/undefined
+  
+  return Promise.all(validTasks.map(async (task) => ({
     ...task,
     id: task.id || uuidv4(),
     subtasks: task.subtasks ? await assignStableIds(task.subtasks) : undefined,
@@ -104,7 +106,7 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
 
   // --- ROUTING LOGIC ---
   
-  // 1. INITIAL MEETING ANALYSIS: If the message is the full transcript, this is the first-pass analysis.
+  // 1. INITIAL MEETING ANALYSIS: If the message is the same as the transcript, it's the first pass.
   if (sourceMeetingTranscript && message === sourceMeetingTranscript) {
       const analysisResult: AnalyzeMeetingOutput = await analyzeMeeting({
           transcript: sourceMeetingTranscript,
