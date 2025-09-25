@@ -10,7 +10,7 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import {
-  type OrchestratorInput, // Correctly import the specific type
+  type OrchestratorInput,
   type OrchestratorOutput,
   ProcessPastedContentInputSchema,
   type ProcessPastedContentInput,
@@ -126,7 +126,7 @@ const processPastedContentFlow = ai.defineFlow(
                 titleSuggestion: meetingTitle,
                 people: taskResult.people || [],
                 tasks: taskResult.tasks || [],
-                allTaskLevels: taskResult.allTaskLevels || null, // Ensure not undefined
+                allTaskLevels: taskResult.allTaskLevels || { light: [], medium: [], detailed: [] }, // Ensure this is always an object
                 meeting: {
                     originalTranscript: input.pastedText,
                     summary: taskResult.meetingSummary || taskResult.chatResponseText || '',
@@ -144,7 +144,7 @@ const processPastedContentFlow = ai.defineFlow(
             tasks: taskResult.tasks,
             people: taskResult.people || [],
             titleSuggestion: taskResult.sessionTitle || 'New Plan from Paste',
-            allTaskLevels: taskResult.allTaskLevels || null, // Ensure not undefined
+            allTaskLevels: taskResult.allTaskLevels || { light: [], medium: [], detailed: [] }, // Ensure this is always an object
         };
     }
 );
