@@ -8,7 +8,7 @@ import { z } from 'zod';
 // The `id` is made optional here because the AI is not expected to generate UUIDs.
 // The client application will assign stable UUIDs after receiving the data.
 export const BaseTaskSchema = z.object({
-  id: z.string().describe('The unique client-side identifier for the task.').optional(),
+  id: z.string().optional().describe('The unique client-side identifier for the task.'),
   title: z.string().describe('The meaningful and descriptive title of the task.'),
   description: z.string().optional().describe('A more detailed description of the item.'),
   priority: z.enum(['high', 'medium', 'low']).default('medium').describe('The priority of the item.'),
@@ -41,7 +41,7 @@ export type AnalyzeMeetingInput = z.infer<typeof AnalyzeMeetingInputSchema>;
 
 export const AnalyzeMeetingOutputSchema = z.object({
   chatResponseText: z.string().describe('A concise textual response summarizing the action taken.'),
-  sessionTitle: zstring().optional().describe('A short, descriptive title for the session based on the meeting content.'),
+  sessionTitle: z.string().optional().describe('A short, descriptive title for the session based on the meeting content.'),
   
   allTaskLevels: z.object({
     light: z.array(TaskSchema).describe("A 'light' version with only high-level macro tasks. Task descriptions should be more detailed if only a few tasks are generated."),
