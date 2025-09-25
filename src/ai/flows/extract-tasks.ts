@@ -1,4 +1,3 @@
-
 // src/ai/flows/extract-tasks.ts
 'use server';
 
@@ -20,33 +19,7 @@ import { refineTasks, type RefineTasksInput, type RefineTasksOutput } from './re
 import { answerFromTranscript, type TranscriptQAOutput } from './transcript-qa-flow';
 import { extractTasksFromMessage, type ExtractTasksFromMessageOutput } from './extract-tasks-flow';
 import { v4 as uuidv4 } from 'uuid';
-
-// --- SHARED SCHEMAS ACROSS FLOWS ---
-
-// Base schema for a task, now with a client-side UUID.
-export const BaseTaskSchema = z.object({
-  id: z.string().uuid().describe('The unique client-side identifier for the task.'),
-  title: z.string().describe('The meaningful and descriptive title of the task.'),
-  description: z.string().optional().describe('A more detailed description of the item.'),
-  priority: z.enum(['high', 'medium', 'low']).default('medium').describe('The priority of the item.'),
-  dueAt: z.string().optional().describe('The due date and time in ISO 8601 format.'),
-  assigneeName: z.string().optional().describe("The name of the person this task is assigned to.")
-});
-
-export type TaskType = z.infer<typeof BaseTaskSchema> & {
-  subtasks?: TaskType[];
-};
-
-export const TaskSchema: z.ZodType<TaskType> = BaseTaskSchema.extend({
-  subtasks: z.array(z.lazy(() => TaskSchema)).optional(),
-});
-
-export const PersonSchema = z.object({
-    name: z.string().describe("The full name of the person identified."),
-    email: z.string().optional().describe("The person's email address, if mentioned."),
-    title: z.string().optional().describe("The person's job title or role, if mentioned."),
-});
-
+import { TaskSchema, PersonSchema, type TaskType } from './schemas';
 
 // --- ORCHESTRATOR INPUT/OUTPUT SCHEMAS ---
 
@@ -173,15 +146,16 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
   
   // 2. REFINEMENT SCENARIO: User wants to modify specific tasks (break down, merge, edit).
   if (selectedTasks || contextTaskTitle) {
+      const contextTask = contextTaskTitle ? await findTaskByTitle(existingTasks, contextTaskTitle) : undefined;
       const refineResult: RefineTasksOutput = await refineTasks({
           tasksToRefine: selectedTasks || [],
-          contextTask: contextTaskTitle ? findTaskByTitle(existingTasks, contextTaskTitle) : undefined,
+          contextTask: contextTask,
           instruction: message,
           fullTaskList: existingTasks,
       });
 
       // Apply the patch. `refineResult.updatedTasks` contains the *entire* new task list.
-      const finalTasks = applyTaskPatch(existingTasks, refineResult.updatedTasks.map(t => sanitizeAndAssignIds(t)));
+      const finalTasks = applyTaskPatch(existingTasks, await Promise.all(refineResult.updatedTasks.map(t => sanitizeAndAssignIds(t))));
 
       return {
           tasks: finalTasks,
@@ -229,7 +203,7 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
 
   // Decide whether to append or replace. If existing tasks were provided, the AI was asked to modify.
   const finalGeneralTasks = (existingTasks.length > 0)
-    ? applyTaskPatch(existingTasks, generalResult.tasks.map(t => sanitizeAndAssignIds(t)))
+    ? applyTaskPatch(existingTasks, await Promise.all(generalResult.tasks.map(t => sanitizeAndAssignIds(t))))
     : assignStableIds(generalResult.tasks);
   
   const finalAllLevels = generalResult.allTaskLevels
@@ -248,11 +222,11 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
 }
 
 // Helper to find a task by title for the refinement context
-function findTaskByTitle(tasks: TaskType[], title: string): TaskType | undefined {
+async function findTaskByTitle(tasks: TaskType[], title: string): Promise<TaskType | undefined> {
     for (const task of tasks) {
         if (task.title === title) return task;
         if (task.subtasks) {
-            const found = findTaskByTitle(task.subtasks, title);
+            const found = await findTaskByTitle(task.subtasks, title);
             if (found) return found;
         }
     }
@@ -260,11 +234,12 @@ function findTaskByTitle(tasks: TaskType[], title: string): TaskType | undefined
 }
 
 // Helper to ensure tasks from AI have IDs and are sanitized
-function sanitizeAndAssignIds(task: any): TaskType {
+async function sanitizeAndAssignIds(task: any): Promise<TaskType> {
+    const subtasks = task.subtasks ? await Promise.all(task.subtasks.map(sanitizeAndAssignIds)) : undefined;
     return {
       ...task,
       id: task.id || uuidv4(),
-      subtasks: task.subtasks ? task.subtasks.map(sanitizeAndAssignIds) : undefined,
+      subtasks: subtasks,
     };
 }
 

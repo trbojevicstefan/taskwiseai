@@ -1,4 +1,3 @@
-
 // src/ai/flows/refine-tasks-flow.ts
 'use server';
 /**
@@ -9,7 +8,7 @@
 
 import { z } from 'zod';
 import { ai } from '@/ai/genkit';
-import { TaskSchema } from './extract-tasks'; // Import shared schemas
+import { TaskSchema } from './schemas'; // Import shared schemas
 
 // --- INPUT/OUTPUT SCHEMAS ---
 

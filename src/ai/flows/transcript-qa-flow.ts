@@ -1,4 +1,3 @@
-
 // src/ai/flows/transcript-qa-flow.ts
 'use server';
 /**
@@ -9,7 +8,7 @@
 
 import { z } from 'zod';
 import { ai } from '@/ai/genkit';
-import { TaskSchema } from './extract-tasks'; // Import for context
+import { TaskSchema } from './schemas'; // Import for context
 
 // --- INPUT/OUTPUT SCHEMAS ---
 
