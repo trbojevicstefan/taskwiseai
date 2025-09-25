@@ -85,12 +85,12 @@ export type OrchestratorOutput = z.infer<typeof OrchestratorOutputSchema>;
  * Recursively assigns stable UUIDs to tasks and their subtasks if they don't already have one.
  * This is crucial for tracking tasks across AI operations.
  */
-function assignStableIds(tasks: any[]): TaskType[] {
-  return tasks.map(task => ({
+async function assignStableIds(tasks: any[]): Promise<TaskType[]> {
+  return Promise.all(tasks.map(async (task) => ({
     ...task,
     id: task.id || uuidv4(),
-    subtasks: task.subtasks ? assignStableIds(task.subtasks) : undefined,
-  }));
+    subtasks: task.subtasks ? await assignStableIds(task.subtasks) : undefined,
+  })));
 }
 
 /**
@@ -173,9 +173,9 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
       // Assign stable IDs to all newly generated tasks
       const tasksWithIds = analysisResult.allTaskLevels 
         ? {
-            light: assignStableIds(analysisResult.allTaskLevels.light),
-            medium: assignStableIds(analysisResult.allTaskLevels.medium),
-            detailed: assignStableIds(analysisResult.allTaskLevels.detailed),
+            light: await assignStableIds(analysisResult.allTaskLevels.light),
+            medium: await assignStableIds(analysisResult.allTaskLevels.medium),
+            detailed: await assignStableIds(analysisResult.allTaskLevels.detailed),
         } : undefined;
       
       const primaryTasksWithIds = tasksWithIds ? tasksWithIds[input.requestedDetailLevel] : [];
@@ -204,13 +204,13 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
   // Decide whether to append or replace. If existing tasks were provided, the AI was asked to modify.
   const finalGeneralTasks = (existingTasks.length > 0)
     ? applyTaskPatch(existingTasks, await Promise.all(generalResult.tasks.map(t => sanitizeAndAssignIds(t))))
-    : assignStableIds(generalResult.tasks);
+    : await assignStableIds(generalResult.tasks);
   
   const finalAllLevels = generalResult.allTaskLevels
     ? {
-        light: assignStableIds(generalResult.allTaskLevels.light),
-        medium: assignStableIds(generalResult.allTaskLevels.medium),
-        detailed: assignStableIds(generalResult.allTaskLevels.detailed),
+        light: await assignStableIds(generalResult.allTaskLevels.light),
+        medium: await assignStableIds(generalResult.allTaskLevels.medium),
+        detailed: await assignStableIds(generalResult.allTaskLevels.detailed),
     } : undefined;
 
   return {

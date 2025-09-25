@@ -74,7 +74,7 @@ You are a Principal Analyst & Strategist. Your sole purpose is to perform a deep
 
 // --- GENKIT FLOW ---
 
-export const analyzeMeetingFlow = ai.defineFlow(
+const analyzeMeetingFlow = ai.defineFlow(
   {
     name: 'analyzeMeetingFlow',
     inputSchema: AnalyzeMeetingInputSchema,
