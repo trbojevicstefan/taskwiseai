@@ -28,7 +28,7 @@ import { TaskSchema, PersonSchema, type TaskType } from './schemas';
 export const OrchestratorInputSchema = z.object({
   message: z.string().describe('The user\'s chat message or command.'),
   isFirstMessage: z.boolean().optional().describe('Set to true for the first message of a new session.'),
-  requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).default('medium').describe("The desired level of task detail."),
+  requestedDetailLevel: z.enum(['light', 'medium', 'detailed']).default('medium').describe("The desired level of task breakdown detail."),
   
   // Context for refining/editing existing tasks
   contextTaskTitle: z.string().optional().describe('The title of an existing task to break down further.'),
