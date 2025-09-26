@@ -11,8 +11,8 @@ import { Loader2, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import { shareToSlack } from '@/ai/flows/shareToSlackFlow';
-import { getSlackChannels } from '@/ai/flows/getSlackChannelsFlow';
-import { runFlow } from '@genkit-ai/next/client'; // Import runFlow
+import { getSlackChannelsFlow } from '@/ai/flows/getSlackChannelsFlow';
+import { runFlow } from '@genkit-ai/next/client'; 
 
 interface SlackChannel {
   id: string;
@@ -39,7 +39,7 @@ export default function ShareToSlackDialog({ isOpen, onClose, tasks, sessionTitl
       const fetchChannels = async () => {
         setIsFetchingChannels(true);
         try {
-          const result = await runFlow(getSlackChannels);
+          const result = await runFlow(getSlackChannelsFlow);
           setChannels(result.channels);
           if (result.channels.length > 0) {
             setSelectedChannel(result.channels[0].id);

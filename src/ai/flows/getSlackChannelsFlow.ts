@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview AI flow for fetching a user's Slack channels.
@@ -21,10 +20,11 @@ const GetSlackChannelsOutputSchema = z.object({
 });
 export type GetSlackChannelsOutput = z.infer<typeof GetSlackChannelsOutputSchema>;
 
-const getSlackChannelsFlow = ai.defineFlow(
+// This is the actual flow object that will be exported and used by runFlow.
+export const getSlackChannelsFlow = ai.defineFlow(
   {
     name: 'getSlackChannelsFlow',
-    inputSchema: z.void(), // No input needed
+    inputSchema: z.void(), // No input needed from the client
     outputSchema: GetSlackChannelsOutputSchema,
     auth: {
       required: true,
@@ -80,7 +80,3 @@ const getSlackChannelsFlow = ai.defineFlow(
     }
   }
 );
-
-export async function getSlackChannels(): Promise<GetSlackChannelsOutput> {
-  return getSlackChannelsFlow();
-}
