@@ -1,4 +1,5 @@
 "use strict";
+// src/functions/slack.ts
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.shareTasksToSlack = exports.fetchSlackChannels = exports.slackRevokeTokens = exports.slackOauthCallback = exports.getSlackAuthUrl = void 0;
 const https_1 = require("firebase-functions/v2/https");
@@ -115,7 +116,6 @@ exports.slackOauthCallback = (0, https_1.onRequest)({ secrets: ["SLACK_CLIENT_ID
 });
 // 3. Function to revoke Slack tokens
 exports.slackRevokeTokens = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_SECRET"] }, async (req) => {
-    // ... function content remains the same
     const { teamId } = req.data;
     if (!req.auth) {
         throw new https_1.HttpsError("unauthenticated", "User must be authenticated to revoke tokens.");
@@ -139,7 +139,6 @@ exports.slackRevokeTokens = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_SECRET
 });
 // 4. Function to fetch Slack channels
 exports.fetchSlackChannels = (0, https_1.onCall)(async (request) => {
-    // ... function content remains the same
     if (!request.auth) {
         throw new https_1.HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
@@ -190,6 +189,10 @@ exports.fetchSlackChannels = (0, https_1.onCall)(async (request) => {
         throw new https_1.HttpsError("internal", "An unexpected error occurred while fetching Slack channels.");
     }
 });
+// Helper to format a block of text for Slack's mrkdwn, indenting it.
+const formatIndentedText = (text, indent) => {
+    return text.split('\n').map(line => `${indent}${line}`).join('\n');
+};
 // Helper function to format tasks into Slack's Block Kit format
 const formatTasksToSlackBlocks = (tasks, sourceTitle, customMessage) => {
     const blocks = [];
@@ -201,7 +204,7 @@ const formatTasksToSlackBlocks = (tasks, sourceTitle, customMessage) => {
     const generateTaskBlocks = (taskList, level = 0) => {
         taskList.forEach(task => {
             var _a;
-            const indent = '    '.repeat(level);
+            const indent = ' '.repeat(level * 4);
             let taskText = `${indent}• *${task.title}*`;
             const details = [];
             if (task.priority && task.priority !== 'medium') {
@@ -220,6 +223,20 @@ const formatTasksToSlackBlocks = (tasks, sourceTitle, customMessage) => {
                 taskText += `\n>${details.join(' | ')}`;
             }
             blocks.push({ type: 'section', text: { type: 'mrkdwn', text: taskText } });
+            // Add description and AI content in a context block for better readability
+            const contextElements = [];
+            if (task.description) {
+                contextElements.push({ type: 'mrkdwn', text: `*Description:*\n${task.description}` });
+            }
+            if (task.researchBrief) {
+                contextElements.push({ type: 'mrkdwn', text: `*✨ AI Research Brief:*\n${task.researchBrief}` });
+            }
+            if (task.aiAssistanceText) {
+                contextElements.push({ type: 'mrkdwn', text: `*✨ AI Assistance:*\n${task.aiAssistanceText}` });
+            }
+            if (contextElements.length > 0) {
+                blocks.push({ type: 'context', elements: contextElements });
+            }
             if (task.subtasks) {
                 generateTaskBlocks(task.subtasks, level + 1);
             }
@@ -228,9 +245,10 @@ const formatTasksToSlackBlocks = (tasks, sourceTitle, customMessage) => {
     generateTaskBlocks(tasks);
     blocks.push({ type: 'divider' });
     blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `Shared from *TaskWiseAI*` }] });
+    // Slack has a limit of 50 blocks per message
     return blocks.slice(0, 50);
 };
-// 5. NEW: Function to share tasks to Slack
+// 5. Function to share tasks to Slack
 exports.shareTasksToSlack = (0, https_1.onCall)(async (request) => {
     var _a, _b;
     if (!request.auth) {
@@ -266,7 +284,7 @@ exports.shareTasksToSlack = (0, https_1.onCall)(async (request) => {
         });
         const result = await response.json();
         if (!result.ok) {
-            firebase_functions_1.logger.error('Slack API Error posting message:', result.error);
+            firebase_functions_1.logger.error('Slack API Error posting message:', result.error, 'Blocks sent:', JSON.stringify(blocks, null, 2));
             throw new https_1.HttpsError("internal", `Failed to post to Slack: ${result.error}`);
         }
         return { success: true, message: "Tasks successfully posted to Slack." };

@@ -223,11 +223,6 @@ export const fetchSlackChannels = onCall(async (request) => {
 });
 
 
-// Helper to format a block of text for Slack's mrkdwn, indenting it.
-const formatIndentedText = (text: string, indent: string): string => {
-  return text.split('\n').map(line => `${indent}${line}`).join('\n');
-};
-
 // Helper function to format tasks into Slack's Block Kit format
 const formatTasksToSlackBlocks = (tasks: any[], sourceTitle: string, customMessage?: string): any[] => {
     const blocks: any[] = [];
