@@ -43,7 +43,7 @@ export const getSlackAuthUrl = onRequest({ secrets: ["SLACK_CLIENT_ID"], cors: t
 
 
 // 2. Handle the OAuth callback from Slack
-export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"] }, async (req, res) => {
+export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"], invoker: "public" }, async (req, res) => {
   const { code } = req.query;
 
   // TODO: Validate the 'state' parameter against the one you stored.
