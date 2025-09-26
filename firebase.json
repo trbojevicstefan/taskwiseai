@@ -14,12 +14,8 @@
     "i18n": {},
     "rewrites": [
       {
-        "source": "/api/slack/oauth/callback",
+        "source": "/slack-oauth-callback",
         "function": "slackOauthCallback"
-      },
-      {
-        "source": "**",
-        "destination": "/index.html"
       }
     ]
   },

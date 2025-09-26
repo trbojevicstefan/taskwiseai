@@ -14,40 +14,32 @@ const db = admin.firestore();
 // Set the region for all functions in this file
 setGlobalOptions({ region: "us-central1" });
 
-// 1. Function to get the Slack authorization URL (Changed to onCall)
-// Client-side calls this with httpsCallable, so we must use onCall.
-export const slackGetAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req) => {
-  // Check for authentication (important for callable functions)
-  if (!req.auth) {
-    throw new HttpsError('unauthenticated', 'User must be authenticated to generate Slack auth URL.');
-  }
-
+// 1. Function to get the Slack authorization URL
+export const slackGetAuthUrl = onRequest({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req, res) => {
   const state = uuidv4();
   // In a real production app, you should store this `state` in Firestore with a short TTL
   // and verify it in the callback to prevent CSRF attacks.
 
   if (!process.env.SLACK_CLIENT_ID) {
     logger.error("SLACK_CLIENT_ID environment variable not set.");
-    // Callable functions throw HttpsError instead of sending JSON response codes
-    throw new HttpsError("internal", "Server configuration error (missing client ID).");
+    res.status(500).json({ error: "Server configuration error (missing client ID)."});
+    return;
   }
 
   const params = new URLSearchParams({
     client_id: process.env.SLACK_CLIENT_ID,
     scope: ['chat:write', 'im:write', 'users:read', 'users:read.email', 'chat:write.public'].join(','),
-    user_scope: '', // We are not requesting user-specific scopes here
-    redirect_uri: `https://taskwise.ai/api/slack/oauth/callback`,
+    user_scope: '',
+    redirect_uri: `https://taskwiseai-v0.web.app/slack-oauth-callback`,
     state: state,
   });
 
   const authUrl = `https://slack.com/oauth/v2/authorize?${params.toString()}`;
-
-  // Callable functions return the data directly, which the client SDK wraps in { data: ... }
-  return { authUrl };
+  res.json({ authUrl });
 });
 
 
-// 2. Handle the OAuth callback from Slack (Kept as onRequest as it's an external redirect target)
+// 2. Handle the OAuth callback from Slack
 export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"] }, async (req, res) => {
   const { code } = req.query;
 
@@ -67,7 +59,7 @@ export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLAC
     client_id: process.env.SLACK_CLIENT_ID,
     client_secret: process.env.SLACK_CLIENT_SECRET,
     code: code,
-    redirect_uri: `https://taskwise.ai/api/slack/oauth/callback`,
+    redirect_uri: `https://taskwiseai-v0.web.app/slack-oauth-callback`,
   });
 
   try {
@@ -118,10 +110,6 @@ export const slackRevokeTokens = onCall({ secrets: ["SLACK_CLIENT_SECRET"] }, as
   }
 
   try {
-    // Note: The original JS you provided used 'https.HttpsError', which means you
-    // must have fixed the import in your source TS file previously.
-    // I am using the standard HttpsError (which is correct for v2/onCall).
-    
     await db.collection('slackInstallations').doc(teamId).delete();
     logger.info(`Successfully deleted Slack installation for team: ${teamId}`);
     return { success: true };
