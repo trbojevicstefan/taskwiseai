@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.slackRevokeTokens = exports.slackOauthCallback = exports.slackGetAuthUrl = void 0;
+exports.slackRevokeTokens = exports.slackOauthCallback = exports.getSlackAuthUrl = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const options_1 = require("firebase-functions/v2/options");
 const firebase_functions_1 = require("firebase-functions");
@@ -15,7 +15,7 @@ const db = admin.firestore();
 // Set the region for all functions in this file
 (0, options_1.setGlobalOptions)({ region: "us-central1" });
 // 1. Function to get the Slack authorization URL
-exports.slackGetAuthUrl = (0, https_1.onRequest)({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req, res) => {
+exports.getSlackAuthUrl = (0, https_1.onRequest)({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req, res) => {
     const state = (0, uuid_1.v4)();
     // In a real production app, you should store this `state` in Firestore with a short TTL
     // and verify it in the callback to prevent CSRF attacks.

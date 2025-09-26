@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.slackRevokeTokens = exports.slackOauthCallback = exports.slackGetAuthUrl = exports.generateWebhookToken = exports.generalWebhook = void 0;
+exports.slackRevokeTokens = exports.slackOauthCallback = exports.getSlackAuthUrl = exports.generateWebhookToken = exports.generalWebhook = void 0;
 // src/functions/index.ts
 const admin = require("firebase-admin");
 // Initialize Firebase Admin SDK if not already initialized
@@ -13,7 +13,7 @@ Object.defineProperty(exports, "generalWebhook", { enumerable: true, get: functi
 var generateWebhookToken_1 = require("./generateWebhookToken");
 Object.defineProperty(exports, "generateWebhookToken", { enumerable: true, get: function () { return generateWebhookToken_1.generateWebhookToken; } });
 var slack_1 = require("./slack");
-Object.defineProperty(exports, "slackGetAuthUrl", { enumerable: true, get: function () { return slack_1.slackGetAuthUrl; } });
+Object.defineProperty(exports, "getSlackAuthUrl", { enumerable: true, get: function () { return slack_1.getSlackAuthUrl; } });
 Object.defineProperty(exports, "slackOauthCallback", { enumerable: true, get: function () { return slack_1.slackOauthCallback; } });
 Object.defineProperty(exports, "slackRevokeTokens", { enumerable: true, get: function () { return slack_1.slackRevokeTokens; } });
 //# sourceMappingURL=index.js.map

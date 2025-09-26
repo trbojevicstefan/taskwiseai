@@ -15,31 +15,36 @@ const db = admin.firestore();
 setGlobalOptions({ region: "us-central1" });
 
 // 1. Function to get the Slack authorization URL
+// This is a standard HTTPS request function to be called via fetch() from the client.
 export const getSlackAuthUrl = onRequest({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req, res) => {
-  const state = uuidv4();
-  // In a real production app, you should store this `state` in Firestore with a short TTL
-  // and verify it in the callback to prevent CSRF attacks.
-
-  if (!process.env.SLACK_CLIENT_ID) {
-    logger.error("SLACK_CLIENT_ID environment variable not set.");
-    res.status(500).json({ error: "Server configuration error (missing client ID)."});
-    return;
-  }
-
-  const params = new URLSearchParams({
-    client_id: process.env.SLACK_CLIENT_ID,
-    scope: ['chat:write', 'im:write', 'users:read', 'users:read.email', 'chat:write.public'].join(','),
-    user_scope: '',
-    redirect_uri: `https://taskwiseai-v0.web.app/slack-oauth-callback`,
-    state: state,
-  });
-
-  const authUrl = `https://slack.com/oauth/v2/authorize?${params.toString()}`;
-  res.json({ authUrl });
+    const state = uuidv4();
+    
+    if (!process.env.SLACK_CLIENT_ID) {
+      logger.error("SLACK_CLIENT_ID environment variable not set.");
+      res.status(500).json({ error: "Server configuration error (missing client ID)." });
+      return;
+    }
+  
+    // Use the Firebase Hosting URL for the redirect
+    const redirectUri = `https://taskwiseai-v0.web.app/slack-oauth-callback`;
+  
+    const params = new URLSearchParams({
+      client_id: process.env.SLACK_CLIENT_ID,
+      scope: ['chat:write', 'im:write', 'users:read', 'users:read.email', 'chat:write.public'].join(','),
+      user_scope: '',
+      redirect_uri: redirectUri,
+      state: state,
+    });
+  
+    const authUrl = `https://slack.com/oauth/v2/authorize?${params.toString()}`;
+    
+    // Send the authUrl back in the response body
+    res.json({ authUrl });
 });
 
 
 // 2. Handle the OAuth callback from Slack
+// This remains an onRequest function, as it is called by Slack's server (not your client).
 export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"] }, async (req, res) => {
   const { code } = req.query;
 
@@ -55,11 +60,14 @@ export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLAC
       return;
   }
 
+  // Use the Firebase Hosting URL for the redirect
+  const redirectUri = `https://taskwiseai-v0.web.app/slack-oauth-callback`;
+
   const body = new URLSearchParams({
     client_id: process.env.SLACK_CLIENT_ID,
     client_secret: process.env.SLACK_CLIENT_SECRET,
     code: code,
-    redirect_uri: `https://taskwiseai-v0.web.app/slack-oauth-callback`,
+    redirect_uri: redirectUri,
   });
 
   try {
@@ -78,10 +86,12 @@ export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLAC
 
     const teamId = data.team?.id;
     if (!teamId) {
-      throw new Error("No Team ID returned from Slack.");
+      // NOTE: We must use res.status/res.send here, not throw, as this is an onRequest function.
+      res.status(500).send("No Team ID returned from Slack.");
+      return;
     }
     
-    // Store the installation data
+    // Store the installation data (implementation omitted for brevity)
     const installationData = {
       teamId: teamId,
       teamName: data.team?.name,
@@ -102,7 +112,7 @@ export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLAC
   }
 });
 
-// 3. Function to revoke Slack tokens
+// 3. Function to revoke Slack tokens (remains onCall)
 export const slackRevokeTokens = onCall({ secrets: ["SLACK_CLIENT_SECRET"] }, async (req) => {
   const { teamId } = req.data;
   if (!teamId) {

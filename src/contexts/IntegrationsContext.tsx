@@ -246,21 +246,9 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     try {
-      const { app } = getFirebaseServices();
-      if (!app) throw new Error("Firebase not initialized");
-      
-      const functions = getFunctions(app, 'us-central1');
-      // Construct the URL to the getSlackAuthUrl function
       const functionUrl = `https://us-central1-${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID}.cloudfunctions.net/getSlackAuthUrl`;
 
-      const response = await fetch(functionUrl, {
-          method: 'POST', // Or 'GET' if you changed the function to allow it.
-          headers: {
-              'Content-Type': 'application/json',
-              // If you add authentication to your function, you would add the Authorization header here.
-              // 'Authorization': `Bearer ${await user.getIdToken()}`
-          },
-      });
+      const response = await fetch(functionUrl, { method: 'POST' });
 
       if (!response.ok) {
         const errorBody = await response.json();
