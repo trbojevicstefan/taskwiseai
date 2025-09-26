@@ -1,4 +1,3 @@
-
 // src/ai/flows/schemas.ts
 import { z } from 'zod';
 
@@ -201,3 +200,36 @@ export const ProcessPastedContentOutputSchema = z.object({
   }).optional(),
 });
 export type ProcessPastedContentOutput = z.infer<typeof ProcessPastedContentOutputSchema>;
+
+
+// --- ShareToSlackFlow Schemas ---
+
+const SlackTaskSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string().optional().nullable(),
+  priority: z.enum(['high', 'medium', 'low']),
+  dueAt: z.union([z.string(), z.date()]).optional().nullable(),
+  assignee: z.object({
+    uid: z.string().nullable(),
+    name: z.string().nullable(),
+    email: z.string().optional().nullable(),
+    photoURL: z.string().optional().nullable(),
+  }).optional().nullable(),
+  subtasks: z.lazy(() => z.array(SlackTaskSchema)).optional().nullable(),
+});
+
+export const ShareToSlackInputSchema = z.object({
+  tasks: z.array(SlackTaskSchema).describe('The list of tasks to be shared.'),
+  channelId: z.string().describe('The ID of the Slack channel to post the message to.'),
+  customMessage: z.string().optional().describe('An optional introductory message from the user.'),
+  sourceTitle: z.string().describe('The title of the session or plan the tasks are from.'),
+});
+export type ShareToSlackInput = z.infer<typeof ShareToSlackInputSchema>;
+
+export const ShareToSlackOutputSchema = z.object({
+  success: z.boolean(),
+  message: z.string().describe('A summary of the result, e.g., "Message posted successfully."'),
+  error: z.string().optional().describe('An error message if the operation failed.'),
+});
+export type ShareToSlackOutput = z.infer<typeof ShareToSlackOutputSchema>;

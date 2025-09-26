@@ -1,52 +1,21 @@
-
+// src/ai/flows/shareToSlackFlow.ts
 'use server';
 /**
  * @fileOverview AI flow for sharing a formatted list of tasks to a Slack channel.
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'zod';
 import { getSlackInstallation } from '@/lib/firebase/firestore';
 import { getUserProfile } from '@/lib/firebase/auth';
-import type { ExtractedTaskSchema } from '@/types/chat';
-
-const TaskSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  description: z.string().optional().nullable(),
-  priority: z.enum(['high', 'medium', 'low']),
-  dueAt: z.union([z.string(), z.date()]).optional().nullable(),
-  assignee: z.object({
-    uid: z.string().nullable(),
-    name: z.string().nullable(),
-    email: z.string().optional().nullable(),
-    photoURL: z.string().optional().nullable(),
-  }).optional().nullable(),
-  subtasks: z.lazy(() => z.array(TaskSchema)).optional().nullable(),
-});
-
-
-// Define the input schema for the flow
-export const ShareToSlackInputSchema = z.object({
-  tasks: z.array(TaskSchema).describe('The list of tasks to be shared.'),
-  channelId: z.string().describe('The ID of the Slack channel to post the message to.'),
-  customMessage: z.string().optional().describe('An optional introductory message from the user.'),
-  sourceTitle: z.string().describe('The title of the session or plan the tasks are from.'),
-});
-
-export type ShareToSlackInput = z.infer<typeof ShareToSlackInputSchema>;
-
-// Define the output schema for the flow
-export const ShareToSlackOutputSchema = z.object({
-  success: z.boolean(),
-  message: z.string().describe('A summary of the result, e.g., "Message posted successfully."'),
-  error: z.string().optional().describe('An error message if the operation failed.'),
-});
-
-export type ShareToSlackOutput = z.infer<typeof ShareToSlackOutputSchema>;
+import { 
+  ShareToSlackInputSchema,
+  type ShareToSlackInput,
+  ShareToSlackOutputSchema,
+  type ShareToSlackOutput
+} from './schemas';
 
 // Helper function to format tasks into Slack's Block Kit format
-const formatTasksToSlackBlocks = (tasks: z.infer<typeof TaskSchema>[], sourceTitle: string, customMessage?: string): any[] => {
+const formatTasksToSlackBlocks = (tasks: ShareToSlackInput['tasks'], sourceTitle: string, customMessage?: string): any[] => {
     const blocks: any[] = [];
 
     // Add the user's custom message first, if it exists
@@ -71,7 +40,7 @@ const formatTasksToSlackBlocks = (tasks: z.infer<typeof TaskSchema>[], sourceTit
 
     blocks.push({ type: 'divider' });
 
-    const generateTaskBlocks = (taskList: z.infer<typeof TaskSchema>[], level = 0) => {
+    const generateTaskBlocks = (taskList: ShareToSlackInput['tasks'], level = 0) => {
         taskList.forEach(task => {
             const indent = '    '.repeat(level);
             let taskText = `${indent}• *${task.title}*`;

@@ -1,4 +1,3 @@
-
 // src/components/dashboard/common/ShareToSlackDialog.tsx
 "use client";
 
@@ -63,7 +62,7 @@ export default function ShareToSlackDialog({ isOpen, onClose, tasks, sessionTitl
 
     try {
       const result = await shareToSlack({
-        tasks: tasks,
+        tasks: tasks as any, // Cast as any to satisfy the schema temporarily
         channelId: selectedChannel,
         customMessage: customMessage,
         sourceTitle: sessionTitle
