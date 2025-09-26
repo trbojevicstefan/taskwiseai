@@ -1,4 +1,3 @@
-
 /**
  * @fileOverview A general-purpose webhook to receive text data and create a new Meeting record.
  * This is an HTTP-triggered Cloud Function, updated to V2.
@@ -7,10 +6,6 @@
 import { onRequest } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
-import { processPastedContent } from "../ai/flows/process-pasted-content"; // This import path will not work in Cloud Functions runtime.
-// The logic from processPastedContent must be deployed with the function, or called via an HTTP request.
-// For this project's structure, we'll assume the logic can be directly imported,
-// but acknowledge this is a simplification for a non-monorepo setup.
 
 // Initialize Firebase Admin SDK if not already initialized
 if (admin.apps.length === 0) {
@@ -18,7 +13,6 @@ if (admin.apps.length === 0) {
 }
 
 const db = admin.firestore();
-
 
 export const generalWebhook = onRequest({ cors: true }, async (req, res) => {
   if (req.method !== "POST") {
@@ -54,37 +48,24 @@ export const generalWebhook = onRequest({ cors: true }, async (req, res) => {
     const userId = user.id;
     logger.info(`Request authenticated for user ID: ${userId}`);
 
-    // UNIFIED LOGIC: Call the same AI flow as the main app.
-    const result = await processPastedContent({ pastedText: text });
+    // This function's sole responsibility is to ingest the raw data.
+    // The AI processing will happen on the client-side when the meeting is opened.
+    const meetingTitle = req.body.title || `New Meeting from Webhook - ${new Date().toLocaleDateString()}`;
+    const newMeetingData = {
+        userId: userId,
+        title: meetingTitle,
+        originalTranscript: text,
+        summary: "This meeting has not been processed by AI yet. Open it to generate a summary and tasks.",
+        attendees: [],
+        extractedTasks: [],
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        lastActivityAt: admin.firestore.FieldValue.serverTimestamp(),
+    };
 
-    if (result.isMeeting && result.meeting) {
-        // Create the meeting object in Firestore. This would be encapsulated in a context/service function in a real app.
-        const meetingRef = await db.collection(`users/${userId}/meetings`).add({
-            ...result.meeting,
-            userId: userId,
-            createdAt: admin.firestore.FieldValue.serverTimestamp(),
-            lastActivityAt: admin.firestore.FieldValue.serverTimestamp(),
-        });
-        logger.info(`Webhook created meeting with ID: ${meetingRef.id}`);
+    const meetingRef = await db.collection(`users/${userId}/meetings`).add(newMeetingData);
+    logger.info(`Webhook created meeting with ID: ${meetingRef.id} for user ${userId}`);
 
-        // Ideally, we'd also create the chat/plan sessions here, but that logic is in the client contexts.
-        // For now, the main goal of unifying the *initial processing* is achieved.
-        res.status(200).json({ success: true, message: "Meeting processed successfully.", meetingId: meetingRef.id });
-
-    } else {
-        // Handle as a general text paste, e.g., create a chat session.
-        const chatRef = await db.collection(`users/${userId}/chatSessions`).add({
-            userId: userId,
-            title: result.titleSuggestion,
-            messages: [{ id: `msg-${Date.now()}`, text, sender: 'user', timestamp: Date.now(), name: 'Webhook' }],
-            suggestedTasks: result.tasks,
-            people: result.people,
-            createdAt: admin.firestore.FieldValue.serverTimestamp(),
-            lastActivityAt: admin.firestore.FieldValue.serverTimestamp(),
-        });
-        logger.info(`Webhook created chat session with ID: ${chatRef.id}`);
-        res.status(200).json({ success: true, message: "General text processed into a new chat session.", sessionId: chatRef.id });
-    }
+    res.status(200).json({ success: true, message: "Meeting ingested successfully and is ready for processing.", meetingId: meetingRef.id });
 
   } catch (error) {
     logger.error("Error processing webhook:", error);

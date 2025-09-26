@@ -12,7 +12,6 @@ if (admin.apps.length === 0) {
   admin.initializeApp();
 }
 const db = admin.firestore();
-const appDomain = "https://taskwise.ai";
 
 // Set the region for all functions in this file
 setGlobalOptions({ region: "us-central1" });
@@ -43,7 +42,7 @@ export const slackOauthRedirect = onCall({ secrets: ["SLACK_CLIENT_ID"] }, async
 
 // 2. Handle the OAuth callback from Slack
 export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"] }, async (req, res) => {
-  const { code, state } = req.query;
+  const { code } = req.query;
 
   // TODO: Validate the 'state' parameter against the one you stored.
 
@@ -89,9 +88,8 @@ export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLAC
       teamName: data.team?.name,
       botUserId: data.bot_user_id,
       accessToken: data.access_token,
-      // Note: Slack's token rotation for V2 is more about refreshing long-lived tokens
-      // than short-lived ones. The bot token is long-lived by default without rotation enabled.
-      // We store it directly.
+      refreshToken: data.refresh_token,
+      expiresAt: Date.now() + (data.expires_in * 1000),
       scope: data.scope,
     };
 
@@ -113,8 +111,6 @@ export const slackRevokeTokens = onCall({ secrets: ["SLACK_CLIENT_SECRET"] }, as
   }
 
   try {
-    // Note: Slack doesn't have a simple "revoke by team" API. 
-    // The proper way is to delete the stored token. When the user reinstalls, a new token is generated.
     await db.collection('slackInstallations').doc(teamId).delete();
     logger.info(`Successfully deleted Slack installation for team: ${teamId}`);
     return { success: true };
