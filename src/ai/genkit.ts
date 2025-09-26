@@ -7,7 +7,9 @@ export const ai = genkit({
     googleAI(),
   ],
   logLevel: 'debug',
-  model: 'googleai/gemini-1.0-pro', 
+  // Set a default model for any direct `ai.generate()` calls.
+  // Note: `definePrompt` does not inherit this automatically.
+  model: 'gemini-1.5-flash-latest', 
   temperature: 0.2,
   maxOutputTokens: 8192,
 });
