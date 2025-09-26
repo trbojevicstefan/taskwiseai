@@ -1,4 +1,3 @@
-
 import {genkit} from 'genkit';
 import {googleAI} from '@genkit-ai/googleai';
 
@@ -8,8 +7,8 @@ export const ai = genkit({
   ],
   logLevel: 'debug',
   // Set a default model for any direct `ai.generate()` calls.
-  // Note: `definePrompt` does not inherit this automatically.
-  model: 'gemini-1.5-flash-latest', 
+  // Using the generally cheapest model, but this may cause a 404 error if not provisioned.
+  model: 'gemini-2.5-nano-latest', // <-- Updated to the cheapest model
   temperature: 0.2,
   maxOutputTokens: 8192,
 });
