@@ -1,5 +1,5 @@
 // src/functions/slack.ts
-import { onCall, onRequest } from "firebase-functions/v2/https";
+import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2/options";
 import { logger } from "firebase-functions";
 import * as admin from "firebase-admin";
@@ -16,7 +16,6 @@ const db = admin.firestore();
 setGlobalOptions({ region: "us-central1" });
 
 // 1. Redirect to Slack for installation
-// This is now an HTTPS Request function to handle CORS correctly.
 export const slackGetAuthUrl = onRequest({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req, res) => {
   const state = uuidv4();
   // In a real production app, you should store this `state` in Firestore with a short TTL
@@ -38,7 +37,6 @@ export const slackGetAuthUrl = onRequest({ secrets: ["SLACK_CLIENT_ID"], cors: t
 
   const authUrl = `https://slack.com/oauth/v2/authorize?${params.toString()}`;
   
-  // Instead of returning JSON (like onCall), we send it in the response body.
   res.status(200).json({ authUrl });
 });
 
@@ -110,7 +108,7 @@ export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLAC
 export const slackRevokeTokens = onCall({ secrets: ["SLACK_CLIENT_SECRET"] }, async (req) => {
   const { teamId } = req.data;
   if (!teamId) {
-    throw new https.HttpsError("invalid-argument", "The function must be called with a 'teamId'.");
+    throw new HttpsError("invalid-argument", "The function must be called with a 'teamId'.");
   }
 
   try {
@@ -119,6 +117,6 @@ export const slackRevokeTokens = onCall({ secrets: ["SLACK_CLIENT_SECRET"] }, as
     return { success: true };
   } catch (error) {
     logger.error(`Error revoking tokens for team ${teamId}:`, error);
-    throw new https.HttpsError("internal", "Could not revoke Slack tokens.");
+    throw new HttpsError("internal", "Could not revoke Slack tokens.");
   }
 });

@@ -1,8 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.slackRevokeTokens = exports.slackOauthCallback = exports.slackOauthRedirect = void 0;
+exports.slackRevokeTokens = exports.slackOauthCallback = exports.slackGetAuthUrl = void 0;
 // src/functions/slack.ts
-const functions = require("firebase-functions");
 const https_1 = require("firebase-functions/v2/https");
 const options_1 = require("firebase-functions/v2/options");
 const firebase_functions_1 = require("firebase-functions");
@@ -18,7 +17,7 @@ const db = admin.firestore();
 (0, options_1.setGlobalOptions)({ region: "us-central1" });
 // 1. Redirect to Slack for installation
 // This is now an HTTPS Request function to handle CORS correctly.
-exports.slackOauthRedirect = (0, https_1.onRequest)({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req, res) => {
+exports.slackGetAuthUrl = (0, https_1.onRequest)({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req, res) => {
     const state = (0, uuid_1.v4)();
     // In a real production app, you should store this `state` in Firestore with a short TTL
     // and verify it in the callback to prevent CSRF attacks.
@@ -97,7 +96,7 @@ exports.slackOauthCallback = (0, https_1.onRequest)({ secrets: ["SLACK_CLIENT_ID
 exports.slackRevokeTokens = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_SECRET"] }, async (req) => {
     const { teamId } = req.data;
     if (!teamId) {
-        throw new functions.https.HttpsError("invalid-argument", "The function must be called with a 'teamId'.");
+        throw new https.HttpsError("invalid-argument", "The function must be called with a 'teamId'.");
     }
     try {
         await db.collection('slackInstallations').doc(teamId).delete();
@@ -106,7 +105,7 @@ exports.slackRevokeTokens = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_SECRET
     }
     catch (error) {
         firebase_functions_1.logger.error(`Error revoking tokens for team ${teamId}:`, error);
-        throw new functions.https.HttpsError("internal", "Could not revoke Slack tokens.");
+        throw new https.HttpsError("internal", "Could not revoke Slack tokens.");
     }
 });
 //# sourceMappingURL=slack.js.map
