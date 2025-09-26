@@ -13,6 +13,10 @@ env:
     secret: GOOGLEOAUTH_CLIENT_ID
   - variable: GOOGLEOAUTH_CLIENT_SECRET
     secret: GOOGLEOAUTH_CLIENT_SECRET
+  - variable: SLACK_CLIENT_ID
+    secret: SLACK_CLIENT_ID
+  - variable: SLACK_CLIENT_SECRET
+    secret: SLACK_CLIENT_SECRET
   - variable: NEXT_PUBLIC_GOOGLE_REDIRECT_URI
     value: https://app.taskwise.ai/auth/google/callback
   - variable: NEXT_PUBLIC_FIREBASE_API_KEY
