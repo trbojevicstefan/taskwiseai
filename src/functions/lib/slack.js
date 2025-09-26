@@ -189,10 +189,6 @@ exports.fetchSlackChannels = (0, https_1.onCall)(async (request) => {
         throw new https_1.HttpsError("internal", "An unexpected error occurred while fetching Slack channels.");
     }
 });
-// Helper to format a block of text for Slack's mrkdwn, indenting it.
-const formatIndentedText = (text, indent) => {
-    return text.split('\n').map(line => `${indent}${line}`).join('\n');
-};
 // Helper function to format tasks into Slack's Block Kit format
 const formatTasksToSlackBlocks = (tasks, sourceTitle, customMessage) => {
     const blocks = [];
