@@ -11,8 +11,10 @@ import { Loader2, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import { shareToSlack } from '@/ai/flows/shareToSlackFlow';
-import { getSlackChannelsFlow } from '@/ai/flows/getSlackChannelsFlow';
-import { runFlow } from '@genkit-ai/next/client'; 
+import { getFirebaseServices } from '@/lib/firebase/config';
+import { getFunctions, httpsCallable, type HttpsCallableResult } from 'firebase/functions';
+import { runFlow } from '@genkit-ai/next/client';
+
 
 interface SlackChannel {
   id: string;
@@ -39,16 +41,27 @@ export default function ShareToSlackDialog({ isOpen, onClose, tasks, sessionTitl
       const fetchChannels = async () => {
         setIsFetchingChannels(true);
         try {
-          const result = await runFlow(getSlackChannelsFlow);
-          setChannels(result.channels);
-          if (result.channels.length > 0) {
-            setSelectedChannel(result.channels[0].id);
+          const { app } = getFirebaseServices();
+          if (!app) {
+              throw new Error("Firebase not initialized");
+          }
+          const functions = getFunctions(app, 'us-central1');
+          const fetchSlackChannelsFn = httpsCallable(functions, 'fetchSlackChannels');
+          
+          const result = (await fetchSlackChannelsFn()) as HttpsCallableResult<{ channels: SlackChannel[] }>;
+          
+          const fetchedChannels = result.data.channels || [];
+
+          setChannels(fetchedChannels);
+          if (fetchedChannels.length > 0) {
+            setSelectedChannel(fetchedChannels[0].id);
           }
         } catch (error: any) {
           console.error("Failed to fetch Slack channels:", error);
+          const errorMessage = error.details?.message || error.message || "Could not load your Slack channels.";
           toast({
             title: "Error Fetching Channels",
-            description: error.message || "Could not load your Slack channels.",
+            description: errorMessage,
             variant: "destructive",
           });
         } finally {
