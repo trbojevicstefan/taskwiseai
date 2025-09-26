@@ -1,4 +1,3 @@
-// src/functions/slack.ts
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
 import { setGlobalOptions } from "firebase-functions/v2/options";
 import { logger } from "firebase-functions";
@@ -15,16 +14,22 @@ const db = admin.firestore();
 // Set the region for all functions in this file
 setGlobalOptions({ region: "us-central1" });
 
-// 1. Function to get the Slack authorization URL
-export const slackGetAuthUrl = onRequest({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req, res) => {
+// 1. Function to get the Slack authorization URL (Changed to onCall)
+// Client-side calls this with httpsCallable, so we must use onCall.
+export const slackGetAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req) => {
+  // Check for authentication (important for callable functions)
+  if (!req.auth) {
+    throw new HttpsError('unauthenticated', 'User must be authenticated to generate Slack auth URL.');
+  }
+
   const state = uuidv4();
   // In a real production app, you should store this `state` in Firestore with a short TTL
   // and verify it in the callback to prevent CSRF attacks.
-  
+
   if (!process.env.SLACK_CLIENT_ID) {
     logger.error("SLACK_CLIENT_ID environment variable not set.");
-    res.status(500).json({ error: "Server configuration error." });
-    return;
+    // Callable functions throw HttpsError instead of sending JSON response codes
+    throw new HttpsError("internal", "Server configuration error (missing client ID).");
   }
 
   const params = new URLSearchParams({
@@ -36,12 +41,13 @@ export const slackGetAuthUrl = onRequest({ secrets: ["SLACK_CLIENT_ID"], cors: t
   });
 
   const authUrl = `https://slack.com/oauth/v2/authorize?${params.toString()}`;
-  
-  res.status(200).json({ authUrl });
+
+  // Callable functions return the data directly, which the client SDK wraps in { data: ... }
+  return { authUrl };
 });
 
 
-// 2. Handle the OAuth callback from Slack
+// 2. Handle the OAuth callback from Slack (Kept as onRequest as it's an external redirect target)
 export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"] }, async (req, res) => {
   const { code } = req.query;
 
@@ -112,6 +118,10 @@ export const slackRevokeTokens = onCall({ secrets: ["SLACK_CLIENT_SECRET"] }, as
   }
 
   try {
+    // Note: The original JS you provided used 'https.HttpsError', which means you
+    // must have fixed the import in your source TS file previously.
+    // I am using the standard HttpsError (which is correct for v2/onCall).
+    
     await db.collection('slackInstallations').doc(teamId).delete();
     logger.info(`Successfully deleted Slack installation for team: ${teamId}`);
     return { success: true };
