@@ -1,0 +1,137 @@
+
+// src/components/dashboard/common/ShareToSlackDialog.tsx
+"use client";
+
+import React, { useState, useEffect } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Loader2, Send } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import type { ExtractedTaskSchema } from '@/types/chat';
+import { shareToSlack } from '@/ai/flows/shareToSlackFlow';
+
+interface ShareToSlackDialogProps {
+  isOpen: boolean;
+  onClose: () => void;
+  tasks: ExtractedTaskSchema[];
+  sessionTitle: string;
+}
+
+interface SlackChannel {
+  id: string;
+  name: string;
+}
+
+export default function ShareToSlackDialog({ isOpen, onClose, tasks, sessionTitle }: ShareToSlackDialogProps) {
+  const [channels, setChannels] = useState<SlackChannel[]>([]);
+  const [selectedChannel, setSelectedChannel] = useState<string | null>(null);
+  const [customMessage, setCustomMessage] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    if (isOpen) {
+      // In a real app, you would fetch the list of channels from the Slack API here.
+      // For now, we'll use mock data.
+      const mockChannels: SlackChannel[] = [
+        { id: 'C12345', name: 'general' },
+        { id: 'C67890', name: 'project-phoenix' },
+        { id: 'CABCDE', name: 'design-team' },
+      ];
+      setChannels(mockChannels);
+      if (mockChannels.length > 0) {
+        setSelectedChannel(mockChannels[0].id);
+      }
+    }
+  }, [isOpen]);
+
+  const handleShare = async () => {
+    if (!selectedChannel) {
+      toast({ title: "No channel selected", variant: "destructive" });
+      return;
+    }
+    if (tasks.length === 0) {
+      toast({ title: "No tasks to share", variant: "destructive" });
+      return;
+    }
+
+    setIsLoading(true);
+    toast({ title: "Sharing to Slack..." });
+
+    try {
+      const result = await shareToSlack({
+        tasks: tasks,
+        channelId: selectedChannel,
+        customMessage: customMessage,
+        sourceTitle: sessionTitle
+      });
+
+      if (result.success) {
+        toast({ title: "Shared to Slack!", description: `Tasks were posted to #${channels.find(c => c.id === selectedChannel)?.name}.` });
+        onClose();
+      } else {
+        throw new Error(result.error || "Unknown error occurred.");
+      }
+    } catch (error: any) {
+      console.error("Failed to share to Slack:", error);
+      toast({
+        title: "Error Sharing to Slack",
+        description: error.message || "An unexpected error occurred. Please check the console.",
+        variant: "destructive"
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Share Tasks to Slack</DialogTitle>
+          <DialogDescription>
+            Select a channel and add an optional message to share {tasks.length} task(s).
+          </DialogDescription>
+        </DialogHeader>
+        <div className="py-4 space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="slack-channel">Channel</Label>
+            <Select value={selectedChannel || ''} onValueChange={setSelectedChannel}>
+              <SelectTrigger id="slack-channel">
+                <SelectValue placeholder="Select a channel..." />
+              </SelectTrigger>
+              <SelectContent>
+                {channels.map((channel) => (
+                  <SelectItem key={channel.id} value={channel.id}>
+                    # {channel.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="custom-message">Optional Message</Label>
+            <Textarea
+              id="custom-message"
+              placeholder="Add some context for your team..."
+              value={customMessage}
+              onChange={(e) => setCustomMessage(e.target.value)}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={isLoading}>
+            Cancel
+          </Button>
+          <Button onClick={handleShare} disabled={isLoading || !selectedChannel}>
+            {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
+            Share
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

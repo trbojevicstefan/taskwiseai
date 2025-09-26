@@ -76,7 +76,7 @@ import type { StyleOption } from '@/types/paste-options';
 import DashboardHeader from '../DashboardHeader';
 import SelectionToolbar from '../common/SelectionToolbar';
 import { v4 as uuidv4 } from 'uuid';
-import ShareToSlackDialog from './ShareToSlackDialog';
+import ShareToSlackDialog from '../common/ShareToSlackDialog';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
 
 type DetailLevel = 'light' | 'medium' | 'detailed';
