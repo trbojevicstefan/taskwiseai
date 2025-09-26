@@ -246,15 +246,31 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     try {
-      const { app } = getFirebaseServices();
-      const functions = getFunctions(app, 'us-central1');
-      // The function name is now slackGetAuthUrl
-      const getSlackAuthUrl = httpsCallable(functions, 'slackGetAuthUrl');
-      const result = await getSlackAuthUrl({
-        returnUrl: window.location.href,
+      // The function URL - replace with your actual deployed function URL structure
+      const functionUrl = `https://us-central1-${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID}.cloudfunctions.net/slackGetAuthUrl`;
+      
+      const response = await fetch(functionUrl, {
+        method: 'POST', // or 'GET' depending on your function trigger
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        // If you need to send data to your onRequest function, add a body:
+        // body: JSON.stringify({ returnUrl: window.location.href }),
       });
-      const { authUrl } = result.data as { authUrl: string };
+
+      if (!response.ok) {
+        throw new Error(`Server responded with status: ${response.status}`);
+      }
+
+      const result = await response.json();
+      const { authUrl } = result;
+      
+      if (!authUrl) {
+          throw new Error("Auth URL not found in server response.");
+      }
+
       window.location.href = authUrl;
+
     } catch (error) {
       console.error("Error getting Slack auth URL", error);
       toast({ title: "Slack Connection Error", description: "Could not initiate connection with Slack.", variant: "destructive" });
