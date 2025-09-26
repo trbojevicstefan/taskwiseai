@@ -7,7 +7,7 @@ export const ai = genkit({
     googleAI(),
   ],
   logLevel: 'debug',
-  model: 'googleai/gemini-pro', 
+  model: 'googleai/gemini-1.0-pro', 
   temperature: 0.2,
   maxOutputTokens: 8192,
 });
