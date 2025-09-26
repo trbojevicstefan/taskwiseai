@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.fetchSlackChannels = exports.slackRevokeTokens = exports.slackOauthCallback = exports.getSlackAuthUrl = exports.generateWebhookToken = exports.generalWebhook = void 0;
+exports.shareTasksToSlack = exports.fetchSlackChannels = exports.slackRevokeTokens = exports.slackOauthCallback = exports.getSlackAuthUrl = exports.generateWebhookToken = exports.generalWebhook = void 0;
 // src/functions/index.ts
 const admin = require("firebase-admin");
 // Initialize Firebase Admin SDK if not already initialized
@@ -17,4 +17,5 @@ Object.defineProperty(exports, "getSlackAuthUrl", { enumerable: true, get: funct
 Object.defineProperty(exports, "slackOauthCallback", { enumerable: true, get: function () { return slack_1.slackOauthCallback; } });
 Object.defineProperty(exports, "slackRevokeTokens", { enumerable: true, get: function () { return slack_1.slackRevokeTokens; } });
 Object.defineProperty(exports, "fetchSlackChannels", { enumerable: true, get: function () { return slack_1.fetchSlackChannels; } });
+Object.defineProperty(exports, "shareTasksToSlack", { enumerable: true, get: function () { return slack_1.shareTasksToSlack; } });
 //# sourceMappingURL=index.js.map

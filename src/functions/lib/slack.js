@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.fetchSlackChannels = exports.slackRevokeTokens = exports.slackOauthCallback = exports.getSlackAuthUrl = void 0;
+exports.shareTasksToSlack = exports.fetchSlackChannels = exports.slackRevokeTokens = exports.slackOauthCallback = exports.getSlackAuthUrl = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const options_1 = require("firebase-functions/v2/options");
 const firebase_functions_1 = require("firebase-functions");
@@ -21,7 +21,6 @@ exports.getSlackAuthUrl = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_ID"], co
     }
     const userId = req.auth.uid;
     const clientOrigin = req.data.origin || 'https://taskwiseai-v0.web.app';
-    // Encode user ID and origin in the state parameter
     const state = Buffer.from(JSON.stringify({ userId, origin: clientOrigin })).toString('base64');
     if (!process.env.SLACK_CLIENT_ID) {
         firebase_functions_1.logger.error("SLACK_CLIENT_ID environment variable not set.");
@@ -40,6 +39,7 @@ exports.getSlackAuthUrl = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_ID"], co
 // 2. Handle the OAuth callback from Slack (Public HTTPS Request)
 exports.slackOauthCallback = (0, https_1.onRequest)({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"], invoker: "public" }, async (req, res) => {
     var _a, _b;
+    // ... function content remains the same
     const { code, state } = req.query;
     let clientOrigin = 'https://taskwiseai-v0.web.app';
     let userId = null;
@@ -99,9 +99,6 @@ exports.slackOauthCallback = (0, https_1.onRequest)({ secrets: ["SLACK_CLIENT_ID
             expiresAt: Date.now() + (data.expires_in * 1000),
             scope: data.scope,
         };
-        // --- CRITICAL FIX ---
-        // 1. Save the installation
-        // 2. Associate the Team ID with the User's profile
         const installationRef = db.collection('slackInstallations').doc(teamId);
         const userRef = db.collection('users').doc(userId);
         const batch = db.batch();
@@ -118,6 +115,7 @@ exports.slackOauthCallback = (0, https_1.onRequest)({ secrets: ["SLACK_CLIENT_ID
 });
 // 3. Function to revoke Slack tokens
 exports.slackRevokeTokens = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_SECRET"] }, async (req) => {
+    // ... function content remains the same
     const { teamId } = req.data;
     if (!req.auth) {
         throw new https_1.HttpsError("unauthenticated", "User must be authenticated to revoke tokens.");
@@ -139,14 +137,14 @@ exports.slackRevokeTokens = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_SECRET
         throw new https_1.HttpsError("internal", "Could not revoke Slack tokens.");
     }
 });
-// 4. NEW: Function to fetch Slack channels
+// 4. Function to fetch Slack channels
 exports.fetchSlackChannels = (0, https_1.onCall)(async (request) => {
+    // ... function content remains the same
     if (!request.auth) {
         throw new https_1.HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
     const userId = request.auth.uid;
     try {
-        // Get user's profile to find their slackTeamId
         const userDoc = await db.collection('users').doc(userId).get();
         if (!userDoc.exists) {
             throw new https_1.HttpsError("not-found", "User profile not found.");
@@ -156,7 +154,6 @@ exports.fetchSlackChannels = (0, https_1.onCall)(async (request) => {
         if (!teamId) {
             throw new https_1.HttpsError("failed-precondition", "User is not connected to a Slack team.");
         }
-        // Get the installation object for that team
         const installationDoc = await db.collection('slackInstallations').doc(teamId).get();
         if (!installationDoc.exists) {
             throw new https_1.HttpsError("not-found", "Slack installation data not found for this team.");
@@ -166,7 +163,6 @@ exports.fetchSlackChannels = (0, https_1.onCall)(async (request) => {
         if (!accessToken) {
             throw new https_1.HttpsError("failed-precondition", "Missing Slack access token for this team.");
         }
-        // Call Slack API to list channels
         const response = await (0, node_fetch_1.default)('https://slack.com/api/conversations.list?types=public_channel', {
             method: 'GET',
             headers: {
@@ -183,8 +179,6 @@ exports.fetchSlackChannels = (0, https_1.onCall)(async (request) => {
             .map((c) => ({
             id: c.id,
             name: c.name,
-            is_private: c.is_private,
-            is_member: c.is_member,
         }));
         return { channels };
     }
@@ -194,6 +188,95 @@ exports.fetchSlackChannels = (0, https_1.onCall)(async (request) => {
             throw error;
         }
         throw new https_1.HttpsError("internal", "An unexpected error occurred while fetching Slack channels.");
+    }
+});
+// Helper function to format tasks into Slack's Block Kit format
+const formatTasksToSlackBlocks = (tasks, sourceTitle, customMessage) => {
+    const blocks = [];
+    if (customMessage) {
+        blocks.push({ type: 'section', text: { type: 'mrkdwn', text: customMessage } });
+    }
+    blocks.push({ type: 'header', text: { type: 'plain_text', text: `Action Items from: ${sourceTitle}`, emoji: true } });
+    blocks.push({ type: 'divider' });
+    const generateTaskBlocks = (taskList, level = 0) => {
+        taskList.forEach(task => {
+            var _a;
+            const indent = '    '.repeat(level);
+            let taskText = `${indent}• *${task.title}*`;
+            const details = [];
+            if (task.priority && task.priority !== 'medium') {
+                details.push(`_Priority: ${task.priority}_`);
+            }
+            if ((_a = task.assignee) === null || _a === void 0 ? void 0 : _a.name) {
+                details.push(`_Assignee: ${task.assignee.name}_`);
+            }
+            if (task.dueAt) {
+                const date = new Date(task.dueAt);
+                if (!isNaN(date.getTime())) {
+                    details.push(`_Due: ${date.toLocaleDateString()}_`);
+                }
+            }
+            if (details.length > 0) {
+                taskText += `\n>${details.join(' | ')}`;
+            }
+            blocks.push({ type: 'section', text: { type: 'mrkdwn', text: taskText } });
+            if (task.subtasks) {
+                generateTaskBlocks(task.subtasks, level + 1);
+            }
+        });
+    };
+    generateTaskBlocks(tasks);
+    blocks.push({ type: 'divider' });
+    blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `Shared from *TaskWiseAI*` }] });
+    return blocks.slice(0, 50);
+};
+// 5. NEW: Function to share tasks to Slack
+exports.shareTasksToSlack = (0, https_1.onCall)(async (request) => {
+    var _a, _b;
+    if (!request.auth) {
+        throw new https_1.HttpsError("unauthenticated", "User must be authenticated to share tasks.");
+    }
+    const userId = request.auth.uid;
+    const { tasks, channelId, customMessage, sourceTitle } = request.data;
+    if (!tasks || !channelId || !sourceTitle) {
+        throw new https_1.HttpsError("invalid-argument", "Missing required data: tasks, channelId, sourceTitle.");
+    }
+    try {
+        const userDoc = await db.collection('users').doc(userId).get();
+        if (!userDoc.exists) {
+            throw new https_1.HttpsError("not-found", "User profile not found.");
+        }
+        const teamId = (_a = userDoc.data()) === null || _a === void 0 ? void 0 : _a.slackTeamId;
+        if (!teamId) {
+            throw new https_1.HttpsError("failed-precondition", "User is not connected to a Slack team.");
+        }
+        const installationDoc = await db.collection('slackInstallations').doc(teamId).get();
+        if (!installationDoc.exists) {
+            throw new https_1.HttpsError("not-found", "Slack installation data not found.");
+        }
+        const accessToken = (_b = installationDoc.data()) === null || _b === void 0 ? void 0 : _b.accessToken;
+        if (!accessToken) {
+            throw new https_1.HttpsError("failed-precondition", "Missing Slack access token.");
+        }
+        const blocks = formatTasksToSlackBlocks(tasks, sourceTitle, customMessage);
+        const response = await (0, node_fetch_1.default)('https://slack.com/api/chat.postMessage', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json; charset=utf-8', 'Authorization': `Bearer ${accessToken}` },
+            body: JSON.stringify({ channel: channelId, blocks, text: `Action Items from: ${sourceTitle}` }),
+        });
+        const result = await response.json();
+        if (!result.ok) {
+            firebase_functions_1.logger.error('Slack API Error posting message:', result.error);
+            throw new https_1.HttpsError("internal", `Failed to post to Slack: ${result.error}`);
+        }
+        return { success: true, message: "Tasks successfully posted to Slack." };
+    }
+    catch (error) {
+        firebase_functions_1.logger.error('Error in shareTasksToSlack function:', error);
+        if (error instanceof https_1.HttpsError) {
+            throw error;
+        }
+        throw new https_1.HttpsError("internal", "An unexpected error occurred while sharing to Slack.");
     }
 });
 //# sourceMappingURL=slack.js.map
