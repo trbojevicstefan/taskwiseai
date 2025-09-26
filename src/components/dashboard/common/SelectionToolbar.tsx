@@ -15,6 +15,8 @@ interface SelectionToolbarProps {
   onClear: () => void;
   onView?: () => void;
   onGenerateBriefs?: () => void; // New prop for AI Briefs
+  onShareToSlack?: () => void;
+  isSlackConnected?: boolean;
 }
 
 const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
@@ -27,6 +29,8 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
   onClear,
   onView,
   onGenerateBriefs,
+  onShareToSlack,
+  isSlackConnected,
 }) => {
   const isOpen = selectedCount > 0;
 
@@ -80,7 +84,15 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="center">
                         {onCopy && <DropdownMenuItem onSelect={onCopy}><Copy size={14} className="mr-2"/> Copy as Text</DropdownMenuItem>}
-                        <DropdownMenuSeparator />
+                        {isSlackConnected && onShareToSlack && (
+                            <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onSelect={onShareToSlack}>
+                                    <Slack size={14} className="mr-2" /> Share to Slack
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                            </>
+                        )}
                         <DropdownMenuItem onSelect={() => onSend?.('pdf')}><FileDown size={14} className="mr-2"/> Export as PDF</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => onSend?.('csv')}><FileDown size={14} className="mr-2"/> Export as CSV</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => onSend?.('md')}><FileDown size={14} className="mr-2"/> Export as Markdown</DropdownMenuItem>

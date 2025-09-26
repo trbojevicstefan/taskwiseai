@@ -5,9 +5,9 @@ import React, { useState, useCallback, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input'; // Added for title editing
-import { Loader2, Sparkles, Brain, ListTree, Share2, PlusCircle, Settings, Edit2, AlertTriangle, X, CalendarDays, Zap as SimplifyIcon, Copy, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, Users, Code, Bot, UserPlus, ListFilter } from 'lucide-react';
+import { Loader2, Sparkles, Brain, ListTree, Share2, PlusCircle, Settings, Edit2, AlertTriangle, X, CalendarDays, Zap as SimplifyIcon, Copy, Info, Folder as FolderIcon, FolderOpen, Eye, ClipboardPaste, Trash2 as ClearIcon, FileDown, Users, Code, Bot, UserPlus, ListFilter, Slack } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
-import { extractTasksFromChat, type ExtractTasksFromChatInput, type ExtractTasksFromChatOutput } from '@/ai/flows/extract-tasks';
+import { extractTasksFromChat, type OrchestratorInput, type OrchestratorOutput } from '@/ai/flows/extract-tasks';
 import { generateResearchBrief, type GenerateResearchBriefInput, type GenerateResearchBriefOutput } from '@/ai/flows/generate-research-brief-flow';
 import { simplifyTaskBranch, type SimplifyTaskBranchInput, type SimplifyTaskBranchOutput } from '@/ai/flows/simplify-task-branch-flow';
 import type { ExtractedTaskSchema as DisplayTask } from '@/types/chat';
@@ -76,6 +76,8 @@ import type { StyleOption } from '@/types/paste-options';
 import DashboardHeader from '../DashboardHeader';
 import SelectionToolbar from '../common/SelectionToolbar';
 import { v4 as uuidv4 } from 'uuid';
+import ShareToSlackDialog from './ShareToSlackDialog';
+import { useIntegrations } from '@/contexts/IntegrationsContext';
 
 type DetailLevel = 'light' | 'medium' | 'detailed';
 
@@ -186,6 +188,7 @@ const styleOptions: { id: StyleOption, label: string, icon: React.ElementType }[
 
 export default function PlanningPageContent() {
   const { user } = useAuth();
+  const { isSlackConnected } = useIntegrations();
   const [pastedContent, setPastedContent] = useState('');
   const [typedInput, setTypedInput] = useState('');
   const [isGeneratingInitialPlan, setIsGeneratingInitialPlan] = useState(false);
@@ -232,6 +235,7 @@ export default function PlanningPageContent() {
   const [people, setPeople] = useState<Person[]>([]);
   const [isLoadingPeople, setIsLoadingPeople] = useState(true);
   const [currentDetailLevel, setCurrentDetailLevel] = useState<DetailLevel>('medium');
+  const [isShareToSlackOpen, setIsShareToSlackOpen] = useState(false);
 
 
   const stableGetActivePlanningSession = useCallback(getActivePlanningSession, [getActivePlanningSession]);
@@ -351,11 +355,11 @@ export default function PlanningPageContent() {
         : typedInput;
 
     try {
-      const extractInput: ExtractTasksFromChatInput = { 
+      const extractInput: OrchestratorInput = { 
           message: fullPrompt,
           requestedDetailLevel: currentDetailLevel,
       }; 
-      const result: ExtractTasksFromChatOutput = await extractTasksFromChat(extractInput);
+      const result: OrchestratorOutput = await extractTasksFromChat(extractInput);
       
       let newDisplayTasks: DisplayTask[] = [];
 
@@ -501,57 +505,26 @@ export default function PlanningPageContent() {
     setTaskForSubtaskGenerationId(taskToBreakDown.id);
     toast({ title: "AI Breaking Down Task...", description: `Generating sub-tasks for "${taskToBreakDown.title}".` });
     try {
-      const input: ExtractTasksFromChatInput = {
+      const input: OrchestratorInput = {
         message: `Break down the task: ${taskToBreakDown.title}. Description: ${taskToBreakDown.description || ''}`,
         requestedDetailLevel: 'detailed',
         contextTaskTitle: taskToBreakDown.title,
         contextTaskDescription: taskToBreakDown.description || undefined,
+        existingTasks: extractedTasks,
       };
       const result = await extractTasksFromChat(input);
       
       let finalUpdatedTasks: DisplayTask[] = extractedTasks;
 
-      if (result.tasks && result.tasks.length > 0) {
-        const assignUniqueIdsToBranch = (tasks: any[]): DisplayTask[] => 
-            tasks.map((task) => sanitizeTaskForInternalState({ 
-                ...task, 
-                id: uuidv4(),
-                subtasks: task.subtasks ? assignUniqueIdsToBranch(task.subtasks) : null 
-            }));
-        const newSubTasks = assignUniqueIdsToBranch(result.tasks);
-
-        const updateTasksRecursivelyImmutable = (
-            nodes: DisplayTask[],
-            targetParentId: string,
-            newSubTasksToAdd: DisplayTask[]
-        ): DisplayTask[] => {
-            return nodes.map(node => {
-                if (node.id === targetParentId) {
-                    const existingSubtasks = node.subtasks ? [...node.subtasks] : [];
-                    return sanitizeTaskForInternalState({
-                        ...node,
-                        subtasks: [...existingSubtasks, ...newSubTasksToAdd]
-                    });
-                }
-                if (node.subtasks && node.subtasks.length > 0) {
-                    const updatedSubtasks = updateTasksRecursivelyImmutable(node.subtasks, targetParentId, newSubTasksToAdd);
-                    if (updatedSubtasks !== node.subtasks) { 
-                        return sanitizeTaskForInternalState({ ...node, subtasks: updatedSubtasks });
-                    }
-                }
-                return node; 
-            });
-        };
-        
-        finalUpdatedTasks = updateTasksRecursivelyImmutable(extractedTasks, taskToBreakDown.id, newSubTasks);
-        toast({ title: "Sub-tasks Added", description: `${newSubTasks.length} sub-tasks added under "${taskToBreakDown.title}".` });
+      if (result.tasks) {
+          const newTasks = result.tasks.map(t => sanitizeTaskForInternalState(t as DisplayTask));
+          setExtractedTasks(newTasks);
+          if (activePlanningSessionId) {
+              updateActivePlanningSession({ inputText: pastedContent, extractedTasks: newTasks.map(sanitizeTaskForFirestoreUtil) });
+          }
+          toast({ title: "Sub-tasks Added", description: `Sub-tasks added under "${taskToBreakDown.title}".` });
       } else {
         toast({ title: "No Sub-tasks Generated", description: `AI didn't find specific sub-tasks for "${taskToBreakDown.title}".` });
-      }
-      
-      setExtractedTasks(finalUpdatedTasks);
-      if(activePlanningSessionId){
-          updateActivePlanningSession({ inputText: pastedContent, extractedTasks: finalUpdatedTasks.map(sanitizeTaskForFirestoreUtil) });
       }
 
     } catch (error) {
@@ -1051,6 +1024,34 @@ export default function PlanningPageContent() {
       }
   };
 
+  const getSelectedTasksForSlack = (): DisplayTask[] => {
+    const getSelected = (tasks: DisplayTask[]): DisplayTask[] => {
+        return tasks.reduce((acc, task) => {
+            if (selectedTaskIds.has(task.id)) {
+                // If the parent is selected, we include it and all its children
+                acc.push(task);
+            } else if (task.subtasks) {
+                // If parent not selected, check children
+                const selectedChildren = getSelected(task.subtasks);
+                if (selectedChildren.length > 0) {
+                    // Re-create the parent but only with selected children
+                    acc.push({ ...task, subtasks: selectedChildren });
+                }
+            }
+            return acc;
+        }, [] as DisplayTask[]);
+    };
+    return getSelected(extractedTasks);
+};
+
+  const handleShareToSlack = () => {
+      if (selectedTaskIds.size === 0) {
+        toast({ title: "No tasks selected", description: "Please select one or more tasks to share.", variant: "destructive" });
+        return;
+      }
+      setIsShareToSlackOpen(true);
+  }
+
   const anyProcessing = isGeneratingInitialPlan || isProcessingSubtasks || isProcessingBatchBriefs || isProcessingSimplify;
   
   const headerTitle = (
@@ -1252,6 +1253,8 @@ export default function PlanningPageContent() {
         onCopy={handleCopySelected}
         onSend={handleExport}
         onGenerateBriefs={handleGenerateBriefsForSelectedTasks}
+        onShareToSlack={handleShareToSlack}
+        isSlackConnected={isSlackConnected}
       />
 
       <TaskDetailDialog
@@ -1343,6 +1346,12 @@ export default function PlanningPageContent() {
         task={taskToAssign}
         selectedTaskIds={selectedTaskIds}
     />
+     <ShareToSlackDialog
+        isOpen={isShareToSlackOpen}
+        onClose={() => setIsShareToSlackOpen(false)}
+        tasks={getSelectedTasksForSlack()}
+        sessionTitle={currentSessionTitle}
+      />
     </>
   );
 }
