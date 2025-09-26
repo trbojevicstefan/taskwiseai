@@ -10,11 +10,8 @@ import { Label } from '@/components/ui/label';
 import { Loader2, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { ExtractedTaskSchema } from '@/types/chat';
-import { shareToSlack } from '@/ai/flows/shareToSlackFlow';
 import { getFirebaseServices } from '@/lib/firebase/config';
-import { getFunctions, httpsCallable, type HttpsCallableResult } from 'firebase/functions';
-import { runFlow } from '@genkit-ai/next/client';
-
+import { getFunctions, httpsCallable } from 'firebase/functions';
 
 interface SlackChannel {
   id: string;
@@ -42,15 +39,13 @@ export default function ShareToSlackDialog({ isOpen, onClose, tasks, sessionTitl
         setIsFetchingChannels(true);
         try {
           const { app } = getFirebaseServices();
-          if (!app) {
-              throw new Error("Firebase not initialized");
-          }
+          if (!app) throw new Error("Firebase not initialized");
+          
           const functions = getFunctions(app, 'us-central1');
           const fetchSlackChannelsFn = httpsCallable(functions, 'fetchSlackChannels');
           
-          const result = (await fetchSlackChannelsFn()) as HttpsCallableResult<{ channels: SlackChannel[] }>;
-          
-          const fetchedChannels = result.data.channels || [];
+          const result = await fetchSlackChannelsFn();
+          const fetchedChannels = (result.data as any).channels || [];
 
           setChannels(fetchedChannels);
           if (fetchedChannels.length > 0) {
@@ -86,24 +81,30 @@ export default function ShareToSlackDialog({ isOpen, onClose, tasks, sessionTitl
     toast({ title: "Sharing to Slack..." });
 
     try {
-      const result = await runFlow(shareToSlack, {
-        tasks: tasks as any,
-        channelId: selectedChannel,
-        customMessage: customMessage,
-        sourceTitle: sessionTitle
-      });
+        const { app } = getFirebaseServices();
+        if (!app) throw new Error("Firebase not initialized");
+        const functions = getFunctions(app, 'us-central1');
+        const shareTasksToSlackFn = httpsCallable(functions, 'shareTasksToSlack');
+        
+        const result = await shareTasksToSlackFn({
+            tasks: tasks as any,
+            channelId: selectedChannel,
+            customMessage: customMessage,
+            sourceTitle: sessionTitle
+        });
 
-      if (result.success) {
-        toast({ title: "Shared to Slack!", description: `Tasks were posted to #${channels.find(c => c.id === selectedChannel)?.name}.` });
-        onClose();
-      } else {
-        throw new Error(result.error || "Unknown error occurred.");
-      }
+        const data = result.data as any;
+        if (data.success) {
+            toast({ title: "Shared to Slack!", description: `Tasks were posted to #${channels.find(c => c.id === selectedChannel)?.name}.` });
+            onClose();
+        } else {
+            throw new Error(data.error || "Unknown error occurred.");
+        }
     } catch (error: any) {
       console.error("Failed to share to Slack:", error);
       toast({
         title: "Error Sharing to Slack",
-        description: error.message || "An unexpected error occurred. Please check the console.",
+        description: error.details?.message || error.message || "An unexpected error occurred.",
         variant: "destructive"
       });
     } finally {

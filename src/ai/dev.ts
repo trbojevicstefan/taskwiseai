@@ -19,4 +19,6 @@ import '@/ai/flows/simplify-task-branch-flow.ts';
 import '@/ai/flows/generate-task-assistance-flow.ts';
 import '@/ai/flows/process-pasted-content.ts';
 import '@/ai/flows/generate-mind-map-flow.ts';
-import '@/ai/flows/shareToSlackFlow.ts';
+// This file is being removed as its logic is converted to a standard Firebase Function
+// import '@/ai/flows/shareToSlackFlow.ts';
+import '@/ai/flows/getSlackChannelsFlow.ts';

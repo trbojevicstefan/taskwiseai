@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.slackRevokeTokens = exports.slackOauthCallback = exports.getSlackAuthUrl = void 0;
+exports.fetchSlackChannels = exports.slackRevokeTokens = exports.slackOauthCallback = exports.getSlackAuthUrl = void 0;
 const https_1 = require("firebase-functions/v2/https");
 const options_1 = require("firebase-functions/v2/options");
 const firebase_functions_1 = require("firebase-functions");
@@ -116,7 +116,7 @@ exports.slackOauthCallback = (0, https_1.onRequest)({ secrets: ["SLACK_CLIENT_ID
         res.redirect(`${clientOrigin}/settings?error=slack_callback_failed`);
     }
 });
-// 3. Function to revoke Slack tokens (remains onCall)
+// 3. Function to revoke Slack tokens
 exports.slackRevokeTokens = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_SECRET"] }, async (req) => {
     const { teamId } = req.data;
     if (!req.auth) {
@@ -129,12 +129,7 @@ exports.slackRevokeTokens = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_SECRET
     const userRef = db.collection('users').doc(userId);
     try {
         const batch = db.batch();
-        // We can choose to delete the installation doc or just unlink the user.
-        // Unlinking is safer in a multi-user-per-team scenario.
         batch.update(userRef, { slackTeamId: admin.firestore.FieldValue.delete() });
-        // Optional: If you want the last user disconnecting to remove the app credentials:
-        // const installationRef = db.collection('slackInstallations').doc(teamId);
-        // batch.delete(installationRef);
         await batch.commit();
         firebase_functions_1.logger.info(`Successfully disassociated Slack for user: ${userId}`);
         return { success: true };
@@ -142,6 +137,63 @@ exports.slackRevokeTokens = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_SECRET
     catch (error) {
         firebase_functions_1.logger.error(`Error revoking tokens for user ${userId}:`, error);
         throw new https_1.HttpsError("internal", "Could not revoke Slack tokens.");
+    }
+});
+// 4. NEW: Function to fetch Slack channels
+exports.fetchSlackChannels = (0, https_1.onCall)(async (request) => {
+    if (!request.auth) {
+        throw new https_1.HttpsError("unauthenticated", "The function must be called while authenticated.");
+    }
+    const userId = request.auth.uid;
+    try {
+        // Get user's profile to find their slackTeamId
+        const userDoc = await db.collection('users').doc(userId).get();
+        if (!userDoc.exists) {
+            throw new https_1.HttpsError("not-found", "User profile not found.");
+        }
+        const userData = userDoc.data();
+        const teamId = userData === null || userData === void 0 ? void 0 : userData.slackTeamId;
+        if (!teamId) {
+            throw new https_1.HttpsError("failed-precondition", "User is not connected to a Slack team.");
+        }
+        // Get the installation object for that team
+        const installationDoc = await db.collection('slackInstallations').doc(teamId).get();
+        if (!installationDoc.exists) {
+            throw new https_1.HttpsError("not-found", "Slack installation data not found for this team.");
+        }
+        const installationData = installationDoc.data();
+        const accessToken = installationData === null || installationData === void 0 ? void 0 : installationData.accessToken;
+        if (!accessToken) {
+            throw new https_1.HttpsError("failed-precondition", "Missing Slack access token for this team.");
+        }
+        // Call Slack API to list channels
+        const response = await (0, node_fetch_1.default)('https://slack.com/api/conversations.list?types=public_channel', {
+            method: 'GET',
+            headers: {
+                'Authorization': `Bearer ${accessToken}`,
+            },
+        });
+        const result = await response.json();
+        if (!result.ok) {
+            firebase_functions_1.logger.error("Slack API error fetching channels:", result.error);
+            throw new https_1.HttpsError("internal", `Slack API error: ${result.error}`);
+        }
+        const channels = result.channels
+            .filter((c) => c.is_channel && !c.is_archived)
+            .map((c) => ({
+            id: c.id,
+            name: c.name,
+            is_private: c.is_private,
+            is_member: c.is_member,
+        }));
+        return { channels };
+    }
+    catch (error) {
+        firebase_functions_1.logger.error('Error fetching Slack channels callable function:', error);
+        if (error instanceof https_1.HttpsError) {
+            throw error;
+        }
+        throw new https_1.HttpsError("internal", "An unexpected error occurred while fetching Slack channels.");
     }
 });
 //# sourceMappingURL=slack.js.map
