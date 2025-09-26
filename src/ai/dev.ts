@@ -20,4 +20,5 @@ import '@/ai/flows/generate-task-assistance-flow.ts';
 import '@/ai/flows/process-pasted-content.ts';
 import '@/ai/flows/generate-mind-map-flow.ts';
 import '@/ai/flows/shareToSlackFlow.ts';
+import '@/ai/flows/getSlackChannelsFlow.ts';
 

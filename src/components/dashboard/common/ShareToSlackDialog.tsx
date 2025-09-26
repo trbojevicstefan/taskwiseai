@@ -11,6 +11,12 @@ import { Loader2, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import { shareToSlack } from '@/ai/flows/shareToSlackFlow';
+import { getSlackChannels } from '@/ai/flows/getSlackChannelsFlow'; // Import the new flow
+
+interface SlackChannel {
+  id: string;
+  name: string;
+}
 
 interface ShareToSlackDialogProps {
   isOpen: boolean;
@@ -19,33 +25,38 @@ interface ShareToSlackDialogProps {
   sessionTitle: string;
 }
 
-interface SlackChannel {
-  id: string;
-  name: string;
-}
-
 export default function ShareToSlackDialog({ isOpen, onClose, tasks, sessionTitle }: ShareToSlackDialogProps) {
   const [channels, setChannels] = useState<SlackChannel[]>([]);
   const [selectedChannel, setSelectedChannel] = useState<string | null>(null);
   const [customMessage, setCustomMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isFetchingChannels, setIsFetchingChannels] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
     if (isOpen) {
-      // In a real app, you would fetch the list of channels from the Slack API here.
-      // For now, we'll use mock data.
-      const mockChannels: SlackChannel[] = [
-        { id: 'C09GVP9D42S', name: 'general' },
-        { id: 'C67890', name: 'project-phoenix' },
-        { id: 'CABCDE', name: 'design-team' },
-      ];
-      setChannels(mockChannels);
-      if (mockChannels.length > 0) {
-        setSelectedChannel(mockChannels[0].id);
-      }
+      const fetchChannels = async () => {
+        setIsFetchingChannels(true);
+        try {
+          const result = await getSlackChannels();
+          setChannels(result.channels);
+          if (result.channels.length > 0) {
+            setSelectedChannel(result.channels[0].id);
+          }
+        } catch (error: any) {
+          console.error("Failed to fetch Slack channels:", error);
+          toast({
+            title: "Error Fetching Channels",
+            description: error.message || "Could not load your Slack channels.",
+            variant: "destructive",
+          });
+        } finally {
+          setIsFetchingChannels(false);
+        }
+      };
+      fetchChannels();
     }
-  }, [isOpen]);
+  }, [isOpen, toast]);
 
   const handleShare = async () => {
     if (!selectedChannel) {
@@ -98,16 +109,22 @@ export default function ShareToSlackDialog({ isOpen, onClose, tasks, sessionTitl
         <div className="py-4 space-y-4">
           <div className="space-y-2">
             <Label htmlFor="slack-channel">Channel</Label>
-            <Select value={selectedChannel || ''} onValueChange={setSelectedChannel}>
+            <Select value={selectedChannel || ''} onValueChange={setSelectedChannel} disabled={isFetchingChannels}>
               <SelectTrigger id="slack-channel">
-                <SelectValue placeholder="Select a channel..." />
+                <SelectValue placeholder={isFetchingChannels ? "Loading channels..." : "Select a channel..."} />
               </SelectTrigger>
               <SelectContent>
-                {channels.map((channel) => (
-                  <SelectItem key={channel.id} value={channel.id}>
-                    # {channel.name}
-                  </SelectItem>
-                ))}
+                {isFetchingChannels ? (
+                    <div className="flex items-center justify-center p-4">
+                        <Loader2 className="h-4 w-4 animate-spin mr-2" /> Loading...
+                    </div>
+                ) : (
+                    channels.map((channel) => (
+                      <SelectItem key={channel.id} value={channel.id}>
+                        # {channel.name}
+                      </SelectItem>
+                    ))
+                )}
               </SelectContent>
             </Select>
           </div>
@@ -125,7 +142,7 @@ export default function ShareToSlackDialog({ isOpen, onClose, tasks, sessionTitl
           <Button variant="outline" onClick={onClose} disabled={isLoading}>
             Cancel
           </Button>
-          <Button onClick={handleShare} disabled={isLoading || !selectedChannel}>
+          <Button onClick={handleShare} disabled={isLoading || isFetchingChannels || !selectedChannel}>
             {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
             Share
           </Button>

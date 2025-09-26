@@ -33,7 +33,7 @@ export const getSlackAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true
 
   const params = new URLSearchParams({
     client_id: process.env.SLACK_CLIENT_ID,
-    scope: ['chat:write', 'im:write', 'users:read', 'users:read.email', 'chat:write.public'].join(','),
+    scope: ['chat:write', 'im:write', 'users:read', 'users:read.email', 'chat:write.public', 'channels:read'].join(','),
     user_scope: '',
     redirect_uri: SLACK_CALLBACK_FUNCTION_URL,
     state: state,
