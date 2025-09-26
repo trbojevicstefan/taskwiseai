@@ -1,3 +1,4 @@
+
 // src/contexts/AuthContext.tsx
 "use client";
 
@@ -44,6 +45,7 @@ interface AuthContextType {
   loginWithGoogle: () => Promise<void>;
   updateUserProfile: (data: Partial<Omit<AppUser, 'id' | 'uid' | 'email' | 'createdAt' | 'plan' | 'orgId' | 'tz' | 'firefliesWebhookToken'>>, avoidGlobalLoading?: boolean) => Promise<void>;
   completeOnboarding: () => Promise<void>;
+  refreshUserProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -54,6 +56,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true); // Start with loading true
   const router = useRouter();
   const pathname = usePathname();
+
+  const refreshUserProfile = async () => {
+    if (firebaseUser) {
+        const updatedProfile = await getUserProfile(firebaseUser.uid);
+        setUser(updatedProfile as AppUser);
+    }
+  };
 
   useEffect(() => {
     const unsubscribe = FonAuthStateChanged(async (fbUser) => {
@@ -178,8 +187,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
       
       // 3. Fetch the latest profile from Firestore to update local state
-      const updatedProfile = await getUserProfile(firebaseUser.uid);
-      setUser(updatedProfile as AppUser);
+      await refreshUserProfile();
     } catch (error) {
       console.error("Error updating user profile:", error);
       throw error;
@@ -206,7 +214,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
 
   return (
-    <AuthContext.Provider value={{ user, firebaseUser, loading, login, signup, logout, loginWithGoogle, updateUserProfile, completeOnboarding }}>
+    <AuthContext.Provider value={{ user, firebaseUser, loading, login, signup, logout, loginWithGoogle, updateUserProfile, completeOnboarding, refreshUserProfile }}>
       {children}
     </AuthContext.Provider>
   );

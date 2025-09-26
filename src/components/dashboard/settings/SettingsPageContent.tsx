@@ -1,3 +1,4 @@
+
 // src/components/dashboard/settings/SettingsPageContent.tsx
 "use client";
 
@@ -79,7 +80,7 @@ const IntegrationCard: React.FC<{
 
 
 export default function SettingsPageContent() {
-  const { user, firebaseUser, loading: authLoading, updateUserProfile } = useAuth();
+  const { user, firebaseUser, loading: authLoading, updateUserProfile, refreshUserProfile } = useAuth();
   const { uiScale, setUiScale } = useUIState();
   const {
     isGoogleTasksConnected,
@@ -94,7 +95,7 @@ export default function SettingsPageContent() {
     isLoadingSlackConnection,
     connectSlack,
     disconnectSlack,
-    triggerTokenFetch, // Import the trigger
+    triggerTokenFetch, 
   } = useIntegrations();
   const { toast } = useToast();
   const searchParams = useSearchParams();
@@ -114,36 +115,49 @@ export default function SettingsPageContent() {
   const webhookUrlInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    // Check for redirect params on component mount
-    const slackSuccess = searchParams.get('slack_success');
-    const trelloSuccess = searchParams.get('trello_success');
-    const error = searchParams.get('error');
-    const message = searchParams.get('message');
-    
-    if (slackSuccess === 'true') {
+    // This function will run when the component mounts and when searchParams change.
+    const handleRedirect = async () => {
+      const slackSuccess = searchParams.get('slack_success');
+      const trelloSuccess = searchParams.get('trello_success');
+      const error = searchParams.get('error');
+      const message = searchParams.get('message');
+      
+      let needsRefresh = false;
+
+      if (slackSuccess === 'true') {
         toast({
             title: "Slack Connected!",
             description: "You can now share tasks and summaries to Slack.",
         });
-        triggerTokenFetch(); // Refresh the integrations context
-        router.replace('/settings', { scroll: false }); // Clean URL
-    } else if (trelloSuccess === 'true') {
+        needsRefresh = true;
+      } else if (trelloSuccess === 'true') {
         toast({
             title: "Trello Connected!",
             description: "You can now create Trello cards from your tasks.",
         });
-        triggerTokenFetch(); // Refresh the integrations context
-        router.replace('/settings', { scroll: false }); // Clean URL
-    } else if (error) {
+        needsRefresh = true;
+      } else if (error) {
         toast({
             title: `Connection Failed: ${error}`,
             description: message || "Please try again or contact support.",
             variant: "destructive",
         });
-        router.replace('/settings', { scroll: false }); // Clean URL
-    }
+      }
+      
+      if (needsRefresh) {
+        await refreshUserProfile(); // Refresh the main user object
+        await triggerTokenFetch();  // Refresh the integration-specific tokens
+      }
 
-  }, [searchParams, router, toast, triggerTokenFetch]);
+      // Clean the URL if any of our params were present
+      if(slackSuccess || trelloSuccess || error) {
+        router.replace('/settings', { scroll: false });
+      }
+    };
+    
+    handleRedirect();
+
+  }, [searchParams, router, toast, triggerTokenFetch, refreshUserProfile]);
 
 
   useEffect(() => {
