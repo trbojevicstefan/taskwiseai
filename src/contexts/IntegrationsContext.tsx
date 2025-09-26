@@ -241,18 +241,25 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
   };
   
   const connectSlack = useCallback(async () => {
+    if (!user) {
+      toast({ title: "Not Authenticated", variant: "destructive" });
+      return;
+    }
     try {
       const { app } = getFirebaseServices();
       const functions = getFunctions(app, 'us-central1'); 
       const getSlackAuthUrl = httpsCallable(functions, 'slackOauthRedirect');
-      const result = await getSlackAuthUrl();
+      const result = await getSlackAuthUrl({
+        // Pass any necessary data to your function, e.g., the return URL
+        returnUrl: window.location.href,
+      });
       const { authUrl } = result.data as { authUrl: string };
       window.location.href = authUrl;
     } catch (error) {
       console.error("Error getting Slack auth URL", error);
       toast({ title: "Slack Connection Error", description: "Could not initiate connection with Slack.", variant: "destructive" });
     }
-  }, [toast]);
+  }, [user, toast]);
   
   const disconnectSlack = useCallback(async () => {
     if (!slackInstallation) return;
