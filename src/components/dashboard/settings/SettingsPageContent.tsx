@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon, Link as LinkIcon, Settings as SettingsIcon, ZoomIn, Bot, Slack, FileText, MessageSquare, User, Info as InfoIcon, ToyBrick } from 'lucide-react';
+import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, Building, Send, Image as ImageIcon, Link as LinkIcon, Settings as SettingsIcon, ZoomIn, Bot, Slack, FileText, MessageSquare, User, Info as InfoIcon, ToyBrick, Webhook } from 'lucide-react';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
@@ -294,10 +294,10 @@ export default function SettingsPageContent() {
                         />
                         <div className="p-4 rounded-lg bg-card border border-border/50">
                             <div className="flex items-center gap-4">
-                                <div className="p-2 bg-background rounded-lg"><Bot className="h-8 w-8 text-green-400" /></div>
+                                <div className="p-2 bg-background rounded-lg"><Webhook className="h-8 w-8 text-green-400" /></div>
                                 <div>
-                                    <h4 className="font-semibold text-foreground">Fireflies.ai Webhook</h4>
-                                    <p className="text-sm text-muted-foreground">Push meeting summaries from Fireflies.ai to create new plans.</p>
+                                    <h4 className="font-semibold text-foreground">General Webhook</h4>
+                                    <p className="text-sm text-muted-foreground">Push meeting summaries from services like Fireflies.ai or Fathom to create new plans.</p>
                                 </div>
                             </div>
                             <div className="mt-4 flex flex-col sm:flex-row items-center gap-2">
@@ -325,7 +325,7 @@ export default function SettingsPageContent() {
                                 <div className="mt-4 flex items-start gap-3 p-3 bg-background rounded-lg border border-border/30">
                                     <InfoIcon className="h-5 w-5 mt-0.5 text-muted-foreground flex-shrink-0" />
                                     <p className="text-xs text-muted-foreground">
-                                        To complete the setup, go to your Fireflies.ai integrations page, create a new webhook, and paste this URL. TaskWiseAI will automatically create a new plan every time a meeting summary is generated.
+                                        To complete the setup, go to your provider's (e.g., Fathom, Fireflies.ai) integrations page, create a new webhook, and paste this URL. TaskWiseAI will automatically create a new plan every time a meeting summary is received.
                                     </p>
                                 </div>
                             )}
