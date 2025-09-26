@@ -1,6 +1,6 @@
 "use strict";
 /**
- * @fileOverview A general-purpose webhook to receive text data and create a new Plan.
+ * @fileOverview A general-purpose webhook to receive text data and create a new Meeting record.
  * This is an HTTP-triggered Cloud Function, updated to V2.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
@@ -14,9 +14,6 @@ if (admin.apps.length === 0) {
 }
 const db = admin.firestore();
 exports.generalWebhook = (0, https_1.onRequest)({ cors: true }, async (req, res) => {
-    // CORS is handled by the {cors: true} option now.
-    // The preflight OPTIONS request is handled automatically.
-    // Check if the request method is POST
     if (req.method !== "POST") {
         res.status(405).send("Method Not Allowed");
         return;
@@ -44,20 +41,22 @@ exports.generalWebhook = (0, https_1.onRequest)({ cors: true }, async (req, res)
         const user = userQuery.docs[0];
         const userId = user.id;
         logger.info(`Request authenticated for user ID: ${userId}`);
-        const title = req.body.title || `New Plan from Webhook - ${new Date().toLocaleDateString()}`;
-        const newPlanData = {
+        // This function's sole responsibility is to ingest the raw data.
+        // The AI processing will happen on the client-side when the meeting is opened.
+        const meetingTitle = req.body.title || `New Meeting from Webhook - ${new Date().toLocaleDateString()}`;
+        const newMeetingData = {
             userId: userId,
-            title: title,
-            inputText: text,
-            extractedTasks: [], // Initially empty
+            title: meetingTitle,
+            originalTranscript: text,
+            summary: "This meeting has not been processed by AI yet. Open it to generate a summary and tasks.",
+            attendees: [],
+            extractedTasks: [],
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
             lastActivityAt: admin.firestore.FieldValue.serverTimestamp(),
-            folderId: null,
         };
-        const planningSessionsRef = db.collection(`users/${userId}/planningSessions`);
-        const newPlanRef = await planningSessionsRef.add(newPlanData);
-        logger.info(`Successfully created new plan with ID: ${newPlanRef.id} for user ${userId}`);
-        res.status(200).json({ success: true, message: "Plan created successfully.", planId: newPlanRef.id });
+        const meetingRef = await db.collection(`users/${userId}/meetings`).add(newMeetingData);
+        logger.info(`Webhook created meeting with ID: ${meetingRef.id} for user ${userId}`);
+        res.status(200).json({ success: true, message: "Meeting ingested successfully and is ready for processing.", meetingId: meetingRef.id });
     }
     catch (error) {
         logger.error("Error processing webhook:", error);
