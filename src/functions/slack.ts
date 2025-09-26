@@ -15,7 +15,7 @@ const db = admin.firestore();
 // Set the region for all functions in this file
 setGlobalOptions({ region: "us-central1" });
 
-// 1. Redirect to Slack for installation
+// 1. Function to get the Slack authorization URL
 export const slackGetAuthUrl = onRequest({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req, res) => {
   const state = uuidv4();
   // In a real production app, you should store this `state` in Firestore with a short TTL
