@@ -247,10 +247,10 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
     }
     try {
       const { app } = getFirebaseServices();
-      const functions = getFunctions(app, 'us-central1'); 
-      const getSlackAuthUrl = httpsCallable(functions, 'slackOauthRedirect');
+      const functions = getFunctions(app, 'us-central1');
+      // The function name is now slackGetAuthUrl
+      const getSlackAuthUrl = httpsCallable(functions, 'slackGetAuthUrl');
       const result = await getSlackAuthUrl({
-        // Pass any necessary data to your function, e.g., the return URL
         returnUrl: window.location.href,
       });
       const { authUrl } = result.data as { authUrl: string };

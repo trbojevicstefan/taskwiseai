@@ -17,23 +17,26 @@ const db = admin.firestore();
 // Set the region for all functions in this file
 (0, options_1.setGlobalOptions)({ region: "us-central1" });
 // 1. Redirect to Slack for installation
-exports.slackOauthRedirect = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_ID"] }, async (req) => {
+// This is now an HTTPS Request function to handle CORS correctly.
+exports.slackOauthRedirect = (0, https_1.onRequest)({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req, res) => {
     const state = (0, uuid_1.v4)();
     // In a real production app, you should store this `state` in Firestore with a short TTL
     // and verify it in the callback to prevent CSRF attacks.
     if (!process.env.SLACK_CLIENT_ID) {
         firebase_functions_1.logger.error("SLACK_CLIENT_ID environment variable not set.");
-        throw new functions.https.HttpsError("internal", "Server configuration error.");
+        res.status(500).json({ error: "Server configuration error." });
+        return;
     }
     const params = new URLSearchParams({
         client_id: process.env.SLACK_CLIENT_ID,
         scope: ['chat:write', 'im:write', 'users:read', 'users:read.email', 'chat:write.public'].join(','),
-        user_scope: '',
+        user_scope: '', // We are not requesting user-specific scopes here
         redirect_uri: `https://taskwise.ai/api/slack/oauth/callback`,
         state: state,
     });
     const authUrl = `https://slack.com/oauth/v2/authorize?${params.toString()}`;
-    return { authUrl };
+    // Instead of returning JSON (like onCall), we send it in the response body.
+    res.status(200).json({ authUrl });
 });
 // 2. Handle the OAuth callback from Slack
 exports.slackOauthCallback = (0, https_1.onRequest)({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"] }, async (req, res) => {
