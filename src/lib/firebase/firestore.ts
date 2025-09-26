@@ -453,9 +453,23 @@ export interface TrelloTokenInfo {
     lastUpdated: Timestamp;
 }
 
+export interface SlackInstallation {
+  teamId: string;
+  teamName: string;
+  botUserId: string;
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number; // Store as epoch ms
+  scope: string;
+}
+
+
 const integrationsPath = (userId: string) => `users/${userId}/integrations`;
 const GOOGLE_TASKS_DOC_ID = "googleTasks";
 const TRELLO_DOC_ID = "trello";
+// Note: Slack installations are stored at the root, not per-user.
+const slackInstallationsPath = "slackInstallations";
+
 
 export const getGoogleUserTokens = async (userId: string): Promise<ClientSideGoogleTokenInfo | null> => {
   const { db } = getFirebaseServices();
@@ -500,6 +514,26 @@ export const deleteTrelloToken = async (userId: string): Promise<void> => {
     const docRef = doc(db, integrationsPath(userId), TRELLO_DOC_ID);
     await deleteDoc(docRef);
 };
+
+// Slack specific functions
+export const getSlackInstallation = async (teamId: string): Promise<SlackInstallation | null> => {
+  const { db } = getFirebaseServices();
+  if (!db) return null;
+  const docRef = doc(db, slackInstallationsPath, teamId);
+  const docSnap = await getDoc(docRef);
+  if (docSnap.exists()) {
+    return docSnap.data() as SlackInstallation;
+  }
+  return null;
+};
+
+export const deleteSlackInstallation = async (teamId: string): Promise<void> => {
+  const { db } = getFirebaseServices();
+  if (!db) throw new Error("Firestore not initialized.");
+  const docRef = doc(db, slackInstallationsPath, teamId);
+  await deleteDoc(docRef);
+};
+
 
 export const generateFirefliesWebhookToken = async (userId: string): Promise<string> => {
     const { db } = getFirebaseServices();

@@ -89,6 +89,10 @@ export default function SettingsPageContent() {
     isLoadingTrelloConnection,
     connectTrello,
     disconnectTrello,
+    isSlackConnected,
+    isLoadingSlackConnection,
+    connectSlack,
+    disconnectSlack,
   } = useIntegrations();
   const { toast } = useToast();
 
@@ -292,12 +296,21 @@ export default function SettingsPageContent() {
                             onConnect={connectTrello}
                             onDisconnect={disconnectTrello}
                         />
+                         <IntegrationCard 
+                            icon={Slack}
+                            title="Slack"
+                            description="Post meeting summaries and tasks to channels."
+                            isConnected={isSlackConnected}
+                            isLoading={isLoadingSlackConnection}
+                            onConnect={connectSlack}
+                            onDisconnect={disconnectSlack}
+                        />
                         <div className="p-4 rounded-lg bg-card border border-border/50">
                             <div className="flex items-center gap-4">
                                 <div className="p-2 bg-background rounded-lg"><Webhook className="h-8 w-8 text-green-400" /></div>
                                 <div>
                                     <h4 className="font-semibold text-foreground">General Webhook</h4>
-                                    <p className="text-sm text-muted-foreground">Push meeting summaries from services like Fireflies.ai or Fathom to create new plans.</p>
+                                    <p className="text-sm text-muted-foreground">Push meeting summaries from services like Fathom to create new plans.</p>
                                 </div>
                             </div>
                             <div className="mt-4 flex flex-col sm:flex-row items-center gap-2">

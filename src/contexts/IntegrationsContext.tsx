@@ -11,6 +11,9 @@ import {
   getTrelloToken,
   deleteTrelloToken,
   type TrelloTokenInfo,
+  getSlackInstallation,
+  deleteSlackInstallation,
+  type SlackInstallation,
 } from '@/lib/firebase/firestore';
 import { getFunctions, httpsCallable, type HttpsCallableResult }from 'firebase/functions';
 import { getFirebaseServices } from '@/lib/firebase/config';
@@ -28,6 +31,11 @@ interface IntegrationsContextType {
   trelloToken: TrelloTokenInfo | null;
   connectTrello: () => void;
   disconnectTrello: () => Promise<void>;
+  isSlackConnected: boolean;
+  isLoadingSlackConnection: boolean;
+  slackInstallation: SlackInstallation | null;
+  connectSlack: () => void;
+  disconnectSlack: () => Promise<void>;
 }
 
 const IntegrationsContext = createContext<IntegrationsContextType | undefined>(undefined);
@@ -43,9 +51,15 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
   // Trello State
   const [trelloToken, setTrelloToken] = useState<TrelloTokenInfo | null>(null);
   const [isLoadingTrelloConnection, setIsLoadingTrelloConnection] = useState(true);
+  // Slack State
+  const [slackInstallation, setSlackInstallation] = useState<SlackInstallation | null>(null);
+  const [isLoadingSlackConnection, setIsLoadingSlackConnection] = useState(true);
+
 
   const isGoogleTasksConnected = !!googleTokenInfo && !!googleTokenInfo.accessToken && googleTokenInfo.expiryDate > new Date();
   const isTrelloConnected = !!trelloToken;
+  const isSlackConnected = !!slackInstallation;
+
 
   const fetchGoogleTokens = useCallback(async () => {
     if (user?.uid) {
@@ -83,16 +97,37 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [user]);
 
+  const fetchSlackInstallation = useCallback(async () => {
+    if (user?.workspace?.name) { // Assuming workspace name is teamId for now. A more robust solution might use a dedicated teamId field.
+      setIsLoadingSlackConnection(true);
+      try {
+        // This assumes a user belongs to one workspace/team.
+        const installation = await getSlackInstallation(user.workspace.name);
+        setSlackInstallation(installation);
+      } catch (error) {
+        console.error("Error fetching Slack installation:", error);
+        setSlackInstallation(null);
+      } finally {
+        setIsLoadingSlackConnection(false);
+      }
+    } else {
+        setSlackInstallation(null);
+        setIsLoadingSlackConnection(false);
+    }
+  }, [user]);
+
 
   useEffect(() => {
     fetchGoogleTokens();
     fetchTrelloToken();
-  }, [fetchGoogleTokens, fetchTrelloToken]);
+    fetchSlackInstallation();
+  }, [fetchGoogleTokens, fetchTrelloToken, fetchSlackInstallation]);
 
   const triggerTokenFetch = useCallback(async () => {
     await fetchGoogleTokens();
     await fetchTrelloToken();
-  }, [fetchGoogleTokens, fetchTrelloToken]);
+    await fetchSlackInstallation();
+  }, [fetchGoogleTokens, fetchTrelloToken, fetchSlackInstallation]);
 
   const connectGoogleTasks = async () => {
     if (!user?.uid) {
@@ -107,7 +142,6 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     
-    // This will now use the correct origin, whether it's localhost, the deployment URL, or a custom domain.
     const redirectUri = `${window.location.origin}/auth/google/callback`;
 
     const oauth2Endpoint = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -175,7 +209,6 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
     return googleTokenInfo.accessToken;
   }, [user, googleTokenInfo, toast, fetchGoogleTokens]);
 
-  // Trello Methods
   const connectTrello = async () => {
     if (!user) return;
     try {
@@ -206,6 +239,40 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
           setIsLoadingTrelloConnection(false);
       }
   };
+  
+  const connectSlack = useCallback(async () => {
+    try {
+      const { app } = getFirebaseServices();
+      const functions = getFunctions(app, 'us-central1'); 
+      const getSlackAuthUrl = httpsCallable(functions, 'slack-oauth-redirect');
+      const result = await getSlackAuthUrl();
+      const { authUrl } = result.data as { authUrl: string };
+      window.location.href = authUrl;
+    } catch (error) {
+      console.error("Error getting Slack auth URL", error);
+      toast({ title: "Slack Connection Error", description: "Could not initiate connection with Slack.", variant: "destructive" });
+    }
+  }, [toast]);
+  
+  const disconnectSlack = useCallback(async () => {
+    if (!slackInstallation) return;
+    setIsLoadingSlackConnection(true);
+    try {
+      const { app } = getFirebaseServices();
+      const functions = getFunctions(app, 'us-central1');
+      const revokeSlackTokensFn = httpsCallable(functions, 'slack-revoke-tokens');
+      await revokeSlackTokensFn({ teamId: slackInstallation.teamId });
+      // The Firestore deletion is handled server-side in the function
+      setSlackInstallation(null);
+      toast({ title: "Slack Disconnected", description: "Successfully disconnected from Slack." });
+    } catch (error) {
+      console.error("Error disconnecting Slack:", error);
+      toast({ title: "Disconnection Failed", variant: "destructive" });
+    } finally {
+      setIsLoadingSlackConnection(false);
+    }
+  }, [slackInstallation, toast]);
+
 
   return (
     <IntegrationsContext.Provider value={{
@@ -221,6 +288,11 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       trelloToken,
       connectTrello,
       disconnectTrello,
+      isSlackConnected,
+      isLoadingSlackConnection,
+      slackInstallation,
+      connectSlack,
+      disconnectSlack,
     }}>
       {children}
     </IntegrationsContext.Provider>
