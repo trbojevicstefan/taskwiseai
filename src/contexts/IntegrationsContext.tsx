@@ -98,14 +98,14 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
   }, [user]);
 
   const fetchSlackInstallation = useCallback(async () => {
-    if (user?.workspace?.name) { // Assuming workspace name is teamId for now. A more robust solution might use a dedicated teamId field.
+    if (user?.workspace?.name) {
       setIsLoadingSlackConnection(true);
       try {
-        // This assumes a user belongs to one workspace/team.
         const installation = await getSlackInstallation(user.workspace.name);
         setSlackInstallation(installation);
       } catch (error) {
-        console.error("Error fetching Slack installation:", error);
+        // This is expected if rules deny access. The client doesn't need to know the details.
+        console.log("Checking for Slack installation... Not found or not accessible by client, which is expected.");
         setSlackInstallation(null);
       } finally {
         setIsLoadingSlackConnection(false);
@@ -114,7 +114,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
         setSlackInstallation(null);
         setIsLoadingSlackConnection(false);
     }
-  }, [user]);
+}, [user?.workspace?.name]);
 
 
   useEffect(() => {
@@ -244,7 +244,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
     try {
       const { app } = getFirebaseServices();
       const functions = getFunctions(app, 'us-central1'); 
-      const getSlackAuthUrl = httpsCallable(functions, 'slack-oauth-redirect');
+      const getSlackAuthUrl = httpsCallable(functions, 'slackOauthRedirect');
       const result = await getSlackAuthUrl();
       const { authUrl } = result.data as { authUrl: string };
       window.location.href = authUrl;
@@ -260,7 +260,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
     try {
       const { app } = getFirebaseServices();
       const functions = getFunctions(app, 'us-central1');
-      const revokeSlackTokensFn = httpsCallable(functions, 'slack-revoke-tokens');
+      const revokeSlackTokensFn = httpsCallable(functions, 'slackRevokeTokens');
       await revokeSlackTokensFn({ teamId: slackInstallation.teamId });
       // The Firestore deletion is handled server-side in the function
       setSlackInstallation(null);
