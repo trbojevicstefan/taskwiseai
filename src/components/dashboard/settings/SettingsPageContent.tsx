@@ -2,6 +2,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,7 +13,7 @@ import { Loader2, Power, PowerOff, RefreshCw, Copy, Check, Save, Video, Users, B
 import { useIntegrations } from '@/contexts/IntegrationsContext';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getFunctions, httpsCallable, type HttpsCallableResult } from 'firebase/functions';
 import { getFirebaseServices } from '@/lib/firebase/config';
 import { useUIState, type UIScale } from '@/contexts/UIStateContext';
 import { Slider } from '@/components/ui/slider';
@@ -93,8 +94,12 @@ export default function SettingsPageContent() {
     isLoadingSlackConnection,
     connectSlack,
     disconnectSlack,
+    triggerTokenFetch, // Import the trigger
   } = useIntegrations();
   const { toast } = useToast();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
 
   const [displayName, setDisplayName] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -107,6 +112,39 @@ export default function SettingsPageContent() {
   const [customAvatarUrl, setCustomAvatarUrl] = useState('');
   const randomSeed = useMemo(() => user?.uid || Math.random().toString(36).substring(7), [user]);
   const webhookUrlInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    // Check for redirect params on component mount
+    const slackSuccess = searchParams.get('slack_success');
+    const trelloSuccess = searchParams.get('trello_success');
+    const error = searchParams.get('error');
+    const message = searchParams.get('message');
+    
+    if (slackSuccess === 'true') {
+        toast({
+            title: "Slack Connected!",
+            description: "You can now share tasks and summaries to Slack.",
+        });
+        triggerTokenFetch(); // Refresh the integrations context
+        router.replace('/settings', { scroll: false }); // Clean URL
+    } else if (trelloSuccess === 'true') {
+        toast({
+            title: "Trello Connected!",
+            description: "You can now create Trello cards from your tasks.",
+        });
+        triggerTokenFetch(); // Refresh the integrations context
+        router.replace('/settings', { scroll: false }); // Clean URL
+    } else if (error) {
+        toast({
+            title: `Connection Failed: ${error}`,
+            description: message || "Please try again or contact support.",
+            variant: "destructive",
+        });
+        router.replace('/settings', { scroll: false }); // Clean URL
+    }
+
+  }, [searchParams, router, toast, triggerTokenFetch]);
+
 
   useEffect(() => {
     if (user) {
