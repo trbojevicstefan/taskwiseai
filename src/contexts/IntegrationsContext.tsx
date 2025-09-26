@@ -250,10 +250,25 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       if (!app) throw new Error("Firebase not initialized");
       
       const functions = getFunctions(app, 'us-central1');
-      const getSlackAuthUrl = httpsCallable(functions, 'slackGetAuthUrl');
-      
-      const result = await getSlackAuthUrl();
-      const { authUrl } = result.data as { authUrl: string };
+      // Construct the URL to the getSlackAuthUrl function
+      const functionUrl = `https://us-central1-${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID}.cloudfunctions.net/getSlackAuthUrl`;
+
+      const response = await fetch(functionUrl, {
+          method: 'POST', // Or 'GET' if you changed the function to allow it.
+          headers: {
+              'Content-Type': 'application/json',
+              // If you add authentication to your function, you would add the Authorization header here.
+              // 'Authorization': `Bearer ${await user.getIdToken()}`
+          },
+      });
+
+      if (!response.ok) {
+        const errorBody = await response.json();
+        throw new Error(errorBody.error || 'Failed to fetch Slack auth URL.');
+      }
+
+      const result = await response.json();
+      const { authUrl } = result;
       
       if (!authUrl) {
           throw new Error("Auth URL not found in server response.");
@@ -263,7 +278,8 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
 
     } catch (error) {
       console.error("Error getting Slack auth URL", error);
-      toast({ title: "Slack Connection Error", description: "Could not initiate connection with Slack.", variant: "destructive" });
+      const errorMessage = error instanceof Error ? error.message : "Could not initiate connection with Slack.";
+      toast({ title: "Slack Connection Error", description: errorMessage, variant: "destructive" });
     }
   }, [user, toast]);
   

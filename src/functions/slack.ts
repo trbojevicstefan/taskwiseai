@@ -15,7 +15,7 @@ const db = admin.firestore();
 setGlobalOptions({ region: "us-central1" });
 
 // 1. Function to get the Slack authorization URL
-export const slackGetAuthUrl = onRequest({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req, res) => {
+export const getSlackAuthUrl = onRequest({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req, res) => {
   const state = uuidv4();
   // In a real production app, you should store this `state` in Firestore with a short TTL
   // and verify it in the callback to prevent CSRF attacks.

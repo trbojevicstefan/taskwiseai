@@ -9,4 +9,4 @@ if (admin.apps.length === 0) {
 // Export functions from their own files
 export { generalWebhook } from "./generalWebhook";
 export { generateWebhookToken } from "./generateWebhookToken";
-export { slackGetAuthUrl, slackOauthCallback, slackRevokeTokens } from "./slack";
+export { getSlackAuthUrl, slackOauthCallback, slackRevokeTokens } from "./slack";
