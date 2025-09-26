@@ -16,6 +16,7 @@ if (admin.apps.length === 0) {
 }
 
 const db = admin.firestore();
+const appDomain = "https://taskwise.ai";
 
 export const generateWebhookToken = onCall(async (req) => {
   const userId = req.auth?.uid;
@@ -53,7 +54,7 @@ export const slackOauthRedirect = onCall(async (req) => {
     client_id: process.env.SLACK_CLIENT_ID!,
     scope: ['chat:write', 'im:write', 'users:read', 'users:read.email', 'chat:write.public'].join(' '),
     user_scope: '', // We want a workspace-level bot, not user-specific permissions
-    redirect_uri: `https://us-central1-${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID}.cloudfunctions.net/slackOauthCallback`,
+    redirect_uri: `${appDomain}/api/slack/oauth/callback`,
     state: state,
   });
 
@@ -75,7 +76,7 @@ export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLAC
     client_id: process.env.SLACK_CLIENT_ID!,
     client_secret: process.env.SLACK_CLIENT_SECRET!,
     code: code,
-    redirect_uri: `https://us-central1-${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID}.cloudfunctions.net/slackOauthCallback`,
+    redirect_uri: `${appDomain}/api/slack/oauth/callback`,
     grant_type: 'authorization_code'
   });
 
@@ -120,7 +121,7 @@ export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLAC
 
 
 // 3. Function to revoke Slack tokens
-export const slackRevokeTokens = onCall(async (req) => {
+export const slackRevokeTokens = onCall({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"] }, async (req) => {
     const { teamId } = req.data;
     if (!teamId) {
         throw new functions.https.HttpsError("invalid-argument", "The function must be called with a 'teamId'.");
