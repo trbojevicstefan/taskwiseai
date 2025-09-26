@@ -37,7 +37,7 @@ export default function ShareToSlackDialog({ isOpen, onClose, tasks, sessionTitl
       // In a real app, you would fetch the list of channels from the Slack API here.
       // For now, we'll use mock data.
       const mockChannels: SlackChannel[] = [
-        { id: 'C12345', name: 'general' },
+        { id: 'C09GVP9D42S', name: 'general' },
         { id: 'C67890', name: 'project-phoenix' },
         { id: 'CABCDE', name: 'design-team' },
       ];

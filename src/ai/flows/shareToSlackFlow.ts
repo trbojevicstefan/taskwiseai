@@ -7,8 +7,24 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { getSlackInstallation } from '@/lib/firebase/firestore';
-import { FupdateUserProfile, getUserProfile } from '@/lib/firebase/auth';
-import { ExtractedTaskSchema as TaskSchema } from '@/types/chat';
+import { getUserProfile } from '@/lib/firebase/auth';
+import type { ExtractedTaskSchema } from '@/types/chat';
+
+const TaskSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  description: z.string().optional().nullable(),
+  priority: z.enum(['high', 'medium', 'low']),
+  dueAt: z.union([z.string(), z.date()]).optional().nullable(),
+  assignee: z.object({
+    uid: z.string().nullable(),
+    name: z.string().nullable(),
+    email: z.string().optional().nullable(),
+    photoURL: z.string().optional().nullable(),
+  }).optional().nullable(),
+  subtasks: z.lazy(() => z.array(TaskSchema)).optional().nullable(),
+});
+
 
 // Define the input schema for the flow
 export const ShareToSlackInputSchema = z.object({
@@ -68,7 +84,10 @@ const formatTasksToSlackBlocks = (tasks: z.infer<typeof TaskSchema>[], sourceTit
                 details.push(`_Assignee: ${task.assignee.name}_`);
             }
             if (task.dueAt) {
-                details.push(`_Due: ${new Date(task.dueAt as string).toLocaleDateString()}_`);
+                const date = new Date(task.dueAt);
+                if (!isNaN(date.getTime())) {
+                   details.push(`_Due: ${date.toLocaleDateString()}_`);
+                }
             }
 
             if (details.length > 0) {
@@ -113,7 +132,6 @@ const shareToSlackFlow = ai.defineFlow(
     inputSchema: ShareToSlackInputSchema,
     outputSchema: ShareToSlackOutputSchema,
     auth: {
-      // This ensures we can get the user's ID
       required: true,
       policy(auth, input) {
         if (!auth) throw new Error('Authentication is required.');
@@ -126,22 +144,18 @@ const shareToSlackFlow = ai.defineFlow(
         return { success: false, message: 'Authentication failed.', error: 'User not found.' };
     }
 
-    // 1. Get user profile to find their Slack team ID
     const userProfile = await getUserProfile(userId);
     if (!userProfile?.slackTeamId) {
         return { success: false, message: 'Slack is not connected for this user.', error: 'User is not associated with a Slack team.' };
     }
 
-    // 2. Get the installation data for that team
     const installation = await getSlackInstallation(userProfile.slackTeamId);
     if (!installation?.accessToken) {
         return { success: false, message: 'Slack connection details are missing or invalid.', error: 'Could not find valid Slack credentials for the workspace.' };
     }
     
-    // 3. Format the message
     const blocks = formatTasksToSlackBlocks(input.tasks, input.sourceTitle, input.customMessage);
 
-    // 4. Post the message to Slack
     try {
         const response = await fetch('https://slack.com/api/chat.postMessage', {
             method: 'POST',
@@ -152,7 +166,7 @@ const shareToSlackFlow = ai.defineFlow(
             body: JSON.stringify({
                 channel: input.channelId,
                 blocks: blocks,
-                text: `Action Items from: ${input.sourceTitle}`, // Fallback text for notifications
+                text: `Action Items from: ${input.sourceTitle}`, // Fallback for notifications
             }),
         });
 
@@ -170,7 +184,6 @@ const shareToSlackFlow = ai.defineFlow(
     }
   }
 );
-
 
 export async function shareToSlack(input: ShareToSlackInput): Promise<ShareToSlackOutput> {
   return shareToSlackFlow(input);

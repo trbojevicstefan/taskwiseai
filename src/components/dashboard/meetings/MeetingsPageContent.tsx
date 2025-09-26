@@ -76,6 +76,7 @@ import {
   Copy,
   CalendarDays,
   Edit3,
+  Slack,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -111,6 +112,8 @@ import SelectionToolbar from '../common/SelectionToolbar';
 import SetDueDateDialog from '../planning/SetDueDateDialog';
 import { exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF } from '@/lib/exportUtils';
 import TaskDetailDialog from '../planning/TaskDetailDialog';
+import ShareToSlackDialog from '../common/ShareToSlackDialog';
+import { useIntegrations } from '@/contexts/IntegrationsContext';
 
 
 const flavorMap: Record<string, { name: string; gradient: string; soft: string; chartColor: string; icon: React.ReactNode }> = {
@@ -412,6 +415,7 @@ function FilesSection({ files }: { files: { id: string; name: string; kind: stri
 function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | null; onClose: () => void; onNavigateToChat: (meeting: Meeting) => void; }) {
     const { user } = useAuth();
     const { meetings, isLoadingMeetingHistory, updateMeeting, deleteMeeting } = useMeetingHistory();
+    const { isSlackConnected } = useIntegrations();
     const [people, setPeople] = useState<Person[]>([]);
     const [isLoadingPeople, setIsLoadingPeople] = useState(true);
     const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
@@ -424,7 +428,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
     const [isSetDueDateDialogOpen, setIsSetDueDateDialogOpen] = useState(false);
     const [isTaskDetailDialogVisible, setIsTaskDetailDialogVisible] = useState(false);
     const [taskForDetailView, setTaskForDetailView] = useState<ExtractedTaskSchema | null>(null);
-
+    const [isShareToSlackOpen, setIsShareToSlackOpen] = useState(false);
 
     const meeting = useMemo(() => meetings.find((m) => m.id === id) || null, [id, meetings]);
     const { toast } = useToast();
@@ -697,6 +701,33 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
         toast({ title: `Exported to ${format.toUpperCase()}` });
     };
 
+    const getSelectedTasksForSlack = (): ExtractedTaskSchema[] => {
+        if (!meeting) return [];
+        const getSelected = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+            return tasks.reduce((acc, task) => {
+                if (selectedTaskIds.has(task.id)) {
+                    acc.push(task);
+                } else if (task.subtasks) {
+                    const selectedChildren = getSelected(task.subtasks);
+                    if (selectedChildren.length > 0) {
+                        acc.push({ ...task, subtasks: selectedChildren });
+                    }
+                }
+                return acc;
+            }, [] as ExtractedTaskSchema[]);
+        };
+        return getSelected(meeting.extractedTasks);
+    };
+
+    const handleShareToSlack = () => {
+        if (selectedTaskIds.size === 0) {
+            toast({ title: "No tasks selected", description: "Please select one or more tasks to share.", variant: "destructive" });
+            return;
+        }
+        setIsShareToSlackOpen(true);
+    };
+
+
     if (isLoadingMeetingHistory && id) {
       return (
         <Sheet open={true} onOpenChange={onClose}>
@@ -839,6 +870,8 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                         onDelete={() => console.log("Delete")}
                         onSend={(format) => handleExport(format)}
                         onCopy={() => console.log("copy")}
+                        onShareToSlack={handleShareToSlack}
+                        isSlackConnected={isSlackConnected}
                     />
                 </div>
             </div>
@@ -882,6 +915,14 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
             task={taskForDetailView}
             onSave={handleSaveTaskDetails}
         />
+        {meeting && (
+            <ShareToSlackDialog 
+                isOpen={isShareToSlackOpen}
+                onClose={() => setIsShareToSlackOpen(false)}
+                tasks={getSelectedTasksForSlack()}
+                sessionTitle={meeting.title}
+            />
+        )}
       </>
     );
 }
