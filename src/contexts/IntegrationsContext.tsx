@@ -246,17 +246,16 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     try {
-      const functionUrl = `https://us-central1-${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID}.cloudfunctions.net/getSlackAuthUrl`;
+      const { app } = getFirebaseServices();
+      if (!app) throw new Error("Firebase not initialized");
+      const functions = getFunctions(app, 'us-central1');
+      const getSlackAuthUrlFn = httpsCallable(functions, 'getSlackAuthUrl');
 
-      const response = await fetch(functionUrl, { method: 'POST' });
+      const result: HttpsCallableResult = await getSlackAuthUrlFn({
+        origin: window.location.origin,
+      });
 
-      if (!response.ok) {
-        const errorBody = await response.json();
-        throw new Error(errorBody.error || 'Failed to fetch Slack auth URL.');
-      }
-
-      const result = await response.json();
-      const { authUrl } = result;
+      const { authUrl } = result.data as { authUrl: string };
       
       if (!authUrl) {
           throw new Error("Auth URL not found in server response.");

@@ -14,39 +14,50 @@ const db = admin.firestore();
 // Set the region for all functions in this file
 setGlobalOptions({ region: "us-central1" });
 
-// This is the direct URL to your deployed `slackOauthCallback` function.
 const SLACK_CALLBACK_FUNCTION_URL = `https://us-central1-taskwiseai-v0.cloudfunctions.net/slackOauthCallback`;
 
+// 1. Function to get the Slack authorization URL (Callable)
+export const getSlackAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req) => {
+  const stateToken = uuidv4();
+  // The client's origin (e.g., "https://studio--...app") is passed in the request data.
+  const clientOrigin = req.data.origin || 'https://taskwiseai-v0.web.app'; // Fallback to live site
 
-// 1. Function to get the Slack authorization URL
-export const getSlackAuthUrl = onRequest({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req, res) => {
-    const state = uuidv4();
-    
-    if (!process.env.SLACK_CLIENT_ID) {
-      logger.error("SLACK_CLIENT_ID environment variable not set.");
-      res.status(500).json({ error: "Server configuration error (missing client ID)." });
-      return;
-    }
+  // We'll encode the origin and a random token in the state for security and dynamic redirects.
+  const state = Buffer.from(JSON.stringify({ token: stateToken, origin: clientOrigin })).toString('base64');
   
-    const params = new URLSearchParams({
-      client_id: process.env.SLACK_CLIENT_ID,
-      scope: ['chat:write', 'im:write', 'users:read', 'users:read.email', 'chat:write.public'].join(','),
-      user_scope: '',
-      redirect_uri: SLACK_CALLBACK_FUNCTION_URL,
-      state: state,
-    });
+  if (!process.env.SLACK_CLIENT_ID) {
+    logger.error("SLACK_CLIENT_ID environment variable not set.");
+    throw new HttpsError("internal", "Server configuration error (missing client ID).");
+  }
+
+  const params = new URLSearchParams({
+    client_id: process.env.SLACK_CLIENT_ID,
+    scope: ['chat:write', 'im:write', 'users:read', 'users:read.email', 'chat:write.public'].join(','),
+    user_scope: '',
+    redirect_uri: SLACK_CALLBACK_FUNCTION_URL,
+    state: state, // Pass the encoded state
+  });
+
+  const authUrl = `https://slack.com/oauth/v2/authorize?${params.toString()}`;
   
-    const authUrl = `https://slack.com/oauth/v2/authorize?${params.toString()}`;
-    
-    res.json({ authUrl });
+  return { authUrl };
 });
 
 
-// 2. Handle the OAuth callback from Slack
+// 2. Handle the OAuth callback from Slack (Public HTTPS Request)
 export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"], invoker: "public" }, async (req, res) => {
-  const { code } = req.query;
+  const { code, state } = req.query;
 
-  // TODO: Validate the 'state' parameter against the one you stored.
+  let clientOrigin = 'https://taskwiseai-v0.web.app'; // Default fallback
+  if (typeof state === 'string') {
+      try {
+          const decodedState = JSON.parse(Buffer.from(state, 'base64').toString('utf8'));
+          clientOrigin = decodedState.origin || clientOrigin;
+          // In a production app, you would also validate the `decodedState.token` here.
+      } catch (e) {
+          logger.warn("Invalid or malformed state parameter received:", state);
+      }
+  }
 
   if (!code || typeof code !== 'string') {
     res.status(400).send("Missing or invalid 'code' parameter.");
@@ -75,7 +86,7 @@ export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLAC
 
     if (!data.ok) {
       logger.error("Slack OAuth Error:", data.error);
-      res.redirect(`https://taskwiseai-v0.web.app/settings?error=slack_oauth_failed&message=${data.error}`);
+      res.redirect(`${clientOrigin}/settings?error=slack_oauth_failed&message=${data.error}`);
       return;
     }
 
@@ -98,14 +109,14 @@ export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLAC
     await db.collection('slackInstallations').doc(teamId).set(installationData, { merge: true });
 
     logger.info(`Successfully installed Slack app for team: ${teamId} (${data.team?.name})`);
-    res.redirect('https://taskwiseai-v0.web.app/settings?slack_success=true');
+    res.redirect(`${clientOrigin}/settings?slack_success=true`);
   } catch (error) {
     logger.error("Error during Slack OAuth callback:", error);
-    res.redirect('https://taskwiseai-v0.web.app/settings?error=slack_callback_failed');
+    res.redirect(`${clientOrigin}/settings?error=slack_callback_failed`);
   }
 });
 
-// 3. Function to revoke Slack tokens
+// 3. Function to revoke Slack tokens (remains onCall)
 export const slackRevokeTokens = onCall({ secrets: ["SLACK_CLIENT_SECRET"] }, async (req) => {
   const { teamId } = req.data;
   if (!teamId) {
