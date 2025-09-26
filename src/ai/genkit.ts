@@ -7,8 +7,8 @@ export const ai = genkit({
   ],
   logLevel: 'debug',
   // Set a default model for any direct `ai.generate()` calls.
-  // Using the generally cheapest model, but this may cause a 404 error if not provisioned.
-  model: 'gemini-2.5-nano-latest', // <-- Updated to the cheapest model
+  // Using a stable 2.0 model to resolve 404 errors with newer versions.
+  model: 'gemini-2.0-flash-001',
   temperature: 0.2,
   maxOutputTokens: 8192,
 });
