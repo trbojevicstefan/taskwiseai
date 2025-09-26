@@ -3,7 +3,6 @@ import { setGlobalOptions } from "firebase-functions/v2/options";
 import { logger } from "firebase-functions";
 import * as admin from "firebase-admin";
 import fetch from "node-fetch";
-import { v4 as uuidv4 } from "uuid";
 
 // Ensure Firebase Admin is initialized
 if (admin.apps.length === 0) {
