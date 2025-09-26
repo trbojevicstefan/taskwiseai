@@ -18,12 +18,14 @@ const SLACK_CALLBACK_FUNCTION_URL = `https://us-central1-taskwiseai-v0.cloudfunc
 
 // 1. Function to get the Slack authorization URL (Callable)
 export const getSlackAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req) => {
-  const stateToken = uuidv4();
-  // The client's origin (e.g., "https://studio--...app") is passed in the request data.
-  const clientOrigin = req.data.origin || 'https://taskwiseai-v0.web.app'; // Fallback to live site
+  if (!req.auth) {
+    throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
+  }
+  const userId = req.auth.uid;
+  const clientOrigin = req.data.origin || 'https://taskwiseai-v0.web.app';
 
-  // We'll encode the origin and a random token in the state for security and dynamic redirects.
-  const state = Buffer.from(JSON.stringify({ token: stateToken, origin: clientOrigin })).toString('base64');
+  // Encode user ID and origin in the state parameter
+  const state = Buffer.from(JSON.stringify({ userId, origin: clientOrigin })).toString('base64');
   
   if (!process.env.SLACK_CLIENT_ID) {
     logger.error("SLACK_CLIENT_ID environment variable not set.");
@@ -35,7 +37,7 @@ export const getSlackAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true
     scope: ['chat:write', 'im:write', 'users:read', 'users:read.email', 'chat:write.public'].join(','),
     user_scope: '',
     redirect_uri: SLACK_CALLBACK_FUNCTION_URL,
-    state: state, // Pass the encoded state
+    state: state,
   });
 
   const authUrl = `https://slack.com/oauth/v2/authorize?${params.toString()}`;
@@ -48,24 +50,32 @@ export const getSlackAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true
 export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"], invoker: "public" }, async (req, res) => {
   const { code, state } = req.query;
 
-  let clientOrigin = 'https://taskwiseai-v0.web.app'; // Default fallback
+  let clientOrigin = 'https://taskwiseai-v0.web.app';
+  let userId: string | null = null;
+
   if (typeof state === 'string') {
       try {
           const decodedState = JSON.parse(Buffer.from(state, 'base64').toString('utf8'));
           clientOrigin = decodedState.origin || clientOrigin;
-          // In a production app, you would also validate the `decodedState.token` here.
+          userId = decodedState.userId || null;
       } catch (e) {
           logger.warn("Invalid or malformed state parameter received:", state);
       }
   }
 
+  if (!userId) {
+    logger.error("OAuth callback is missing user context in state parameter.");
+    res.redirect(`${clientOrigin}/settings?error=slack_missing_context`);
+    return;
+  }
+
   if (!code || typeof code !== 'string') {
-    res.status(400).send("Missing or invalid 'code' parameter.");
+    res.redirect(`${clientOrigin}/settings?error=slack_missing_code`);
     return;
   }
   if (!process.env.SLACK_CLIENT_ID || !process.env.SLACK_CLIENT_SECRET) {
-      logger.error("Slack Client ID or Secret is not configured in environment variables.");
-      res.status(500).send("Server configuration error.");
+      logger.error("Slack Client ID or Secret is not configured.");
+      res.redirect(`${clientOrigin}/settings?error=slack_server_config`);
       return;
   }
 
@@ -92,7 +102,7 @@ export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLAC
 
     const teamId = data.team?.id;
     if (!teamId) {
-      res.status(500).send("No Team ID returned from Slack.");
+      res.redirect(`${clientOrigin}/settings?error=slack_no_team_id`);
       return;
     }
     
@@ -106,9 +116,18 @@ export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLAC
       scope: data.scope,
     };
 
-    await db.collection('slackInstallations').doc(teamId).set(installationData, { merge: true });
+    // --- CRITICAL FIX ---
+    // 1. Save the installation
+    // 2. Associate the Team ID with the User's profile
+    const installationRef = db.collection('slackInstallations').doc(teamId);
+    const userRef = db.collection('users').doc(userId);
 
-    logger.info(`Successfully installed Slack app for team: ${teamId} (${data.team?.name})`);
+    const batch = db.batch();
+    batch.set(installationRef, installationData, { merge: true });
+    batch.update(userRef, { slackTeamId: teamId });
+    await batch.commit();
+
+    logger.info(`Successfully installed and associated Slack app for team: ${teamId} with user: ${userId}`);
     res.redirect(`${clientOrigin}/settings?slack_success=true`);
   } catch (error) {
     logger.error("Error during Slack OAuth callback:", error);
@@ -119,16 +138,32 @@ export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLAC
 // 3. Function to revoke Slack tokens (remains onCall)
 export const slackRevokeTokens = onCall({ secrets: ["SLACK_CLIENT_SECRET"] }, async (req) => {
   const { teamId } = req.data;
+  if (!req.auth) {
+      throw new HttpsError("unauthenticated", "User must be authenticated to revoke tokens.");
+  }
   if (!teamId) {
     throw new HttpsError("invalid-argument", "The function must be called with a 'teamId'.");
   }
 
+  const userId = req.auth.uid;
+  const userRef = db.collection('users').doc(userId);
+
   try {
-    await db.collection('slackInstallations').doc(teamId).delete();
-    logger.info(`Successfully deleted Slack installation for team: ${teamId}`);
+    const batch = db.batch();
+    // We can choose to delete the installation doc or just unlink the user.
+    // Unlinking is safer in a multi-user-per-team scenario.
+    batch.update(userRef, { slackTeamId: admin.firestore.FieldValue.delete() });
+    
+    // Optional: If you want the last user disconnecting to remove the app credentials:
+    // const installationRef = db.collection('slackInstallations').doc(teamId);
+    // batch.delete(installationRef);
+
+    await batch.commit();
+
+    logger.info(`Successfully disassociated Slack for user: ${userId}`);
     return { success: true };
   } catch (error) {
-    logger.error(`Error revoking tokens for team ${teamId}:`, error);
+    logger.error(`Error revoking tokens for user ${userId}:`, error);
     throw new HttpsError("internal", "Could not revoke Slack tokens.");
   }
 });

@@ -30,6 +30,7 @@ export interface AppUser extends Person {
   firefliesWebhookToken?: string | null;
   workspace?: Workspace;
   onboardingCompleted?: boolean;
+  slackTeamId?: string | null; // Add slackTeamId
 }
 
 

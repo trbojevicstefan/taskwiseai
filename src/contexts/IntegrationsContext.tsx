@@ -98,14 +98,13 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
   }, [user]);
 
   const fetchSlackInstallation = useCallback(async () => {
-    if (user?.workspace?.name) {
+    if (user?.slackTeamId) { // CRITICAL CHANGE: Check for the team ID on the user profile
       setIsLoadingSlackConnection(true);
       try {
-        const installation = await getSlackInstallation(user.workspace.name);
+        const installation = await getSlackInstallation(user.slackTeamId);
         setSlackInstallation(installation);
       } catch (error) {
-        // This is expected if rules deny access. The client doesn't need to know the details.
-        console.log("Checking for Slack installation... Not found or not accessible by client, which is expected.");
+        console.error(`Error fetching Slack installation for team ${user.slackTeamId}:`, error);
         setSlackInstallation(null);
       } finally {
         setIsLoadingSlackConnection(false);
@@ -114,7 +113,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
         setSlackInstallation(null);
         setIsLoadingSlackConnection(false);
     }
-}, [user?.workspace?.name]);
+}, [user]);
 
 
   useEffect(() => {
@@ -271,15 +270,17 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
   }, [user, toast]);
   
   const disconnectSlack = useCallback(async () => {
-    if (!slackInstallation) return;
+    if (!user || !slackInstallation) return;
     setIsLoadingSlackConnection(true);
     try {
       const { app } = getFirebaseServices();
       const functions = getFunctions(app, 'us-central1');
       const revokeSlackTokensFn = httpsCallable(functions, 'slackRevokeTokens');
       await revokeSlackTokensFn({ teamId: slackInstallation.teamId });
-      // The Firestore deletion is handled server-side in the function
+      
+      // After successfully unlinking on the backend, clear the local state
       setSlackInstallation(null);
+      await triggerTokenFetch(); // This will re-fetch and confirm the disconnected state
       toast({ title: "Slack Disconnected", description: "Successfully disconnected from Slack." });
     } catch (error) {
       console.error("Error disconnecting Slack:", error);
@@ -287,7 +288,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
     } finally {
       setIsLoadingSlackConnection(false);
     }
-  }, [slackInstallation, toast]);
+  }, [user, slackInstallation, toast, triggerTokenFetch]);
 
 
   return (
