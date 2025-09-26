@@ -28,7 +28,6 @@ export async function summarizeChatSession(input: SummarizeChatSessionInput): Pr
 
 const summarizeChatSessionPrompt = ai.definePrompt({
   name: 'summarizeChatSessionPrompt',
-  models: [{ model: 'googleai/gemini-1.5-flash-latest' }],
   input: {
     schema: SummarizeChatSessionInputSchema,
   },

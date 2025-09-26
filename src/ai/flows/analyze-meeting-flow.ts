@@ -22,7 +22,6 @@ import {
 
 const analyzeMeetingPrompt = ai.definePrompt({
   name: 'analyzeMeetingPrompt',
-  models: [{ model: 'googleai/gemini-1.5-flash-latest' }],
   input: { schema: AnalyzeMeetingInputSchema },
   output: { schema: AnalyzeMeetingOutputSchema },
   prompt: `

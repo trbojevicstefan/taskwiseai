@@ -29,7 +29,6 @@ const PromptInputSchema = RefineTasksInputSchema.extend({
 
 const refineTasksPrompt = ai.definePrompt({
   name: 'refineTasksPrompt',
-  models: [{ model: 'googleai/gemini-1.5-flash-latest' }],
   input: { schema: PromptInputSchema },
   output: { schema: RefineTasksOutputSchema },
   prompt: `
