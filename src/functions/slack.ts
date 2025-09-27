@@ -17,6 +17,77 @@ setGlobalOptions({ region: "us-central1" });
 
 const SLACK_CALLBACK_FUNCTION_URL = `https://us-central1-taskwiseai-v0.cloudfunctions.net/slackOauthCallback`;
 
+/**
+ * Retrieves a valid Slack access token for a given team, refreshing it if it has expired.
+ * @param teamId The ID of the Slack team.
+ * @returns A promise that resolves to a valid access token.
+ * @throws An HttpsError if the installation is not found or token cannot be refreshed.
+ */
+const getValidSlackToken = async (teamId: string): Promise<string> => {
+    const installationRef = db.collection('slackInstallations').doc(teamId);
+    const installationDoc = await installationRef.get();
+
+    if (!installationDoc.exists) {
+        throw new HttpsError("not-found", "Slack installation data not found for this team.");
+    }
+
+    const installationData = installationDoc.data() as any;
+    const now = Date.now();
+
+    // Check if the token is expired (with a 60-second buffer)
+    if (installationData.expiresAt && now >= installationData.expiresAt - 60000) {
+        logger.info(`Slack token for team ${teamId} has expired. Refreshing...`);
+        if (!installationData.refreshToken) {
+            throw new HttpsError("failed-precondition", "Missing refresh token for Slack. Please reinstall the app.");
+        }
+
+        const secrets = process.env;
+        if (!secrets.SLACK_CLIENT_ID || !secrets.SLACK_CLIENT_SECRET) {
+            throw new HttpsError("internal", "Slack client credentials are not configured on the server.");
+        }
+        
+        const refreshParams = new URLSearchParams({
+            client_id: secrets.SLACK_CLIENT_ID,
+            client_secret: secrets.SLACK_CLIENT_SECRET,
+            grant_type: 'refresh_token',
+            refresh_token: installationData.refreshToken,
+        });
+
+        const response = await fetch('https://slack.com/api/oauth.v2.access', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: refreshParams,
+        });
+
+        const refreshData: any = await response.json();
+
+        if (!refreshData.ok) {
+            logger.error(`Failed to refresh Slack token for team ${teamId}:`, refreshData.error);
+            // This error often means the refresh token is also invalid, requiring re-authentication.
+            if (refreshData.error === 'invalid_refresh_token') {
+                 await installationRef.delete(); // Clean up invalid installation
+                 throw new HttpsError("permission-denied", "Slack connection has expired. Please reconnect from settings.");
+            }
+            throw new HttpsError("internal", `Failed to refresh Slack token: ${refreshData.error}`);
+        }
+        
+        // Update Firestore with the new token data
+        const newInstallationData = {
+            ...installationData,
+            accessToken: refreshData.access_token,
+            refreshToken: refreshData.refresh_token, // Slack sends a new refresh token
+            expiresAt: Date.now() + (refreshData.expires_in * 1000),
+        };
+        await installationRef.set(newInstallationData, { merge: true });
+        
+        logger.info(`Successfully refreshed Slack token for team ${teamId}.`);
+        return newInstallationData.accessToken;
+    }
+    
+    return installationData.accessToken;
+};
+
+
 // 1. Function to get the Slack authorization URL (Callable)
 export const getSlackAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true }, async (req) => {
   if (!req.auth) {
@@ -178,17 +249,8 @@ export const fetchSlackChannels = onCall(async (request) => {
         if (!teamId) {
           throw new HttpsError("failed-precondition", "User is not connected to a Slack team.");
         }
-    
-        const installationDoc = await db.collection('slackInstallations').doc(teamId).get();
-        if (!installationDoc.exists) {
-          throw new HttpsError("not-found", "Slack installation data not found for this team.");
-        }
-        const installationData = installationDoc.data();
-        const accessToken = installationData?.accessToken;
-    
-        if (!accessToken) {
-          throw new HttpsError("failed-precondition", "Missing Slack access token for this team.");
-        }
+
+        const accessToken = await getValidSlackToken(teamId);
     
         const response = await fetch('https://slack.com/api/conversations.list?types=public_channel', {
           method: 'GET',
@@ -294,11 +356,7 @@ export const shareTasksToSlack = onCall(async (request) => {
         const teamId = userDoc.data()?.slackTeamId;
         if (!teamId) { throw new HttpsError("failed-precondition", "User is not connected to a Slack team."); }
 
-        const installationDoc = await db.collection('slackInstallations').doc(teamId).get();
-        if (!installationDoc.exists) { throw new HttpsError("not-found", "Slack installation data not found."); }
-
-        const accessToken = installationDoc.data()?.accessToken;
-        if (!accessToken) { throw new HttpsError("failed-precondition", "Missing Slack access token."); }
+        const accessToken = await getValidSlackToken(teamId);
 
         const blocks = formatTasksToSlackBlocks(tasks, sourceTitle, customMessage);
 
