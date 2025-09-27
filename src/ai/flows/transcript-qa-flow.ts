@@ -21,7 +21,6 @@ import {
 
 const qaPrompt = ai.definePrompt({
   name: 'transcriptQAPrompt',
-  models: [{ model: 'googleai/gemini-1.5-flash-latest' }],
   input: { schema: TranscriptQAInputSchema },
   output: { schema: TranscriptQAOutputSchema },
   prompt: `

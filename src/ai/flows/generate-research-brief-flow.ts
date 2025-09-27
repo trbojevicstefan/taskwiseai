@@ -28,7 +28,6 @@ export async function generateResearchBrief(input: GenerateResearchBriefInput): 
 
 const researchBriefPrompt = ai.definePrompt({
   name: 'researchBriefPrompt',
-  models: [{ model: 'googleai/gemini-1.5-flash-latest' }],
   input: {schema: GenerateResearchBriefInputSchema},
   output: {schema: GenerateResearchBriefOutputSchema},
   prompt: `You are an expert research assistant. Your goal is to generate a concise research brief based on a given task.
