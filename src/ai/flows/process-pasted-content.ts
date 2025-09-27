@@ -25,6 +25,7 @@ import type { Meeting } from '@/types/meeting';
 
 const contentClassifierPrompt = ai.definePrompt({
     name: 'contentClassifierPrompt',
+    models: [{ model: 'googleai/gemini-1.5-flash-latest' }],
     input: { schema: z.object({ pastedText: z.string() }) },
     output: { schema: z.object({ contentType: z.enum(['meeting_transcript', 'general_text']) }) },
     prompt: `
@@ -101,49 +102,47 @@ const processPastedContentFlow = ai.defineFlow(
         
         const isMeeting = classification?.contentType === 'meeting_transcript';
 
-        // This is the unified entry point. It's safe to always provide a sourceMeetingTranscript
-        // because the orchestrator inside extractTasksFromChat will correctly route the request
-        // based on this context.
-        const orchestratorInput: OrchestratorInput = {
+        // ALWAYS use the powerful extractTasksFromChat flow.
+        // This is the unified entry point.
+        const taskResult: OrchestratorOutput = await extractTasksFromChat({
             message: input.pastedText,
-            isFirstMessage: true,
-            sourceMeetingTranscript: input.pastedText, // Always provide the text as potential transcript
-            requestedDetailLevel: input.requestedDetailLevel,
-        };
-
-        const taskResult: OrchestratorOutput = await extractTasksFromChat(orchestratorInput);
+            isFirstMessage: true, // Assume pasted content starts a new "session"
+            sourceMeetingTranscript: isMeeting ? input.pastedText : undefined, // Provide transcript if it is a meeting
+            requestedDetailLevel: input.requestedDetailLevel, // Pass through the requested granularity
+        });
         
         if (!taskResult) {
             throw new Error("AI failed to process the pasted content.");
         }
 
         if (isMeeting) {
-            const meetingTitle = taskResult.sessionTitle || `Meeting: ${input.pastedText.substring(0, 50)}...`;
-
+            const meetingTitle =
+                taskResult.sessionTitle ||
+                `Meeting: ${input.pastedText.substring(0, 50)}...`;
             return {
                 isMeeting: true,
                 titleSuggestion: meetingTitle,
                 people: taskResult.people || [],
-                tasks: taskResult.tasks || [],
-                allTaskLevels: taskResult.allTaskLevels || { light: [], medium: [], detailed: [] }, // Ensure this is always an object
+                tasks: taskResult.tasks || [], // This list is now correctly based on granularity
+                allTaskLevels: taskResult.allTaskLevels,
                 meeting: {
                     originalTranscript: input.pastedText,
-                    summary: taskResult.meetingSummary || taskResult.chatResponseText || '',
+                    summary: taskResult.meetingSummary || taskResult.chatResponseText || '', // Prioritize the real summary
                     attendees: taskResult.people || [],
-                    extractedTasks: taskResult.tasks || [],
+                    extractedTasks: taskResult.tasks || [], // This list is also based on granularity
                     title: meetingTitle,
-                    allTaskLevels: taskResult.allTaskLevels || { light: [], medium: [], detailed: [] }, // Ensure this is always an object
+                    allTaskLevels: taskResult.allTaskLevels, // Store all levels
                 }
             };
         }
 
-        // For general text, the orchestrator would have taken the non-meeting path.
+        // For general text
         return {
             isMeeting: false,
             tasks: taskResult.tasks,
             people: taskResult.people || [],
             titleSuggestion: taskResult.sessionTitle || 'New Plan from Paste',
-            allTaskLevels: taskResult.allTaskLevels || { light: [], medium: [], detailed: [] }, // Ensure this is always an object
+            allTaskLevels: taskResult.allTaskLevels,
         };
     }
 );

@@ -28,6 +28,7 @@ export async function generateTaskAssistance(input: GenerateTaskAssistanceInput)
 
 const taskAssistancePrompt = ai.definePrompt({
   name: 'taskAssistancePrompt',
+  models: [{ model: 'googleai/gemini-1.5-flash-latest' }],
   input: {schema: GenerateTaskAssistanceInputSchema},
   output: {schema: GenerateTaskAssistanceOutputSchema},
   prompt: `You are a helpful AI assistant and an expert project coach. A user is looking for help with the following task:

@@ -26,6 +26,7 @@ const PromptInputSchema = ExtractTasksFromMessageInputSchema.extend({
 
 const extractTasksPrompt = ai.definePrompt({
   name: 'extractTasksFromMessagePrompt',
+  models: [{ model: 'googleai/gemini-1.5-flash-latest' }],
   input: { schema: PromptInputSchema },
   output: { schema: ExtractTasksFromMessageOutputSchema },
   prompt: `
