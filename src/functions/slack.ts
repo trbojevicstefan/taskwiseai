@@ -1,3 +1,4 @@
+
 // src/functions/slack.ts
 
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
@@ -203,7 +204,7 @@ export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLAC
 });
 
 // 3. Function to revoke Slack tokens
-export const slackRevokeTokens = onCall({ secrets: ["SLACK_CLIENT_SECRET"] }, async (req) => {
+export const slackRevokeTokens = onCall({ secrets: ["SLACK_CLIENT_SECRET"], cors: true }, async (req) => {
     const { teamId } = req.data;
     if (!req.auth) {
         throw new HttpsError("unauthenticated", "User must be authenticated to revoke tokens.");
@@ -230,7 +231,7 @@ export const slackRevokeTokens = onCall({ secrets: ["SLACK_CLIENT_SECRET"] }, as
 
 
 // 4. Function to fetch Slack channels
-export const fetchSlackChannels = onCall(async (request) => {
+export const fetchSlackChannels = onCall({ cors: true }, async (request) => {
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
       }
@@ -337,7 +338,7 @@ const formatTasksToSlackBlocks = (tasks: any[], sourceTitle: string, customMessa
 
 
 // 5. Function to share tasks to Slack
-export const shareTasksToSlack = onCall(async (request) => {
+export const shareTasksToSlack = onCall({ cors: true }, async (request) => {
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "User must be authenticated to share tasks.");
     }
