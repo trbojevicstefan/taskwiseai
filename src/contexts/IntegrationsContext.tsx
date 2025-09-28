@@ -1,3 +1,4 @@
+
 // src/contexts/IntegrationsContext.tsx
 "use client";
 
@@ -170,8 +171,8 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       const functions = getFunctions(app);
       const revokeGoogleTokensFn = httpsCallable(functions, 'revokeGoogleUserTokens'); 
       await revokeGoogleTokensFn();
-      await deleteGoogleUserTokens(user.uid);
-      setGoogleTokenInfo(null); 
+      // After backend revokes, trigger a state refresh
+      await triggerTokenFetch(); 
       toast({ title: "Google Tasks Disconnected", description: "Successfully disconnected from Google Tasks." });
     } catch (error: any) {
       console.error("Error disconnecting Google Tasks:", error);

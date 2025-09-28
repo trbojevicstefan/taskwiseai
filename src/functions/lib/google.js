@@ -118,7 +118,7 @@ exports.refreshGoogleAccessToken = (0, https_1.onCall)({ secrets: ["GOOGLEOAUTH_
     const userId = request.auth.uid;
     const integrationRef = db.collection(`users/${userId}/integrations`).doc('googleTasks');
     const docSnap = await integrationRef.get();
-    if (!docSnap.exists() || !((_a = docSnap.data()) === null || _a === void 0 ? void 0 : _a.refreshToken)) {
+    if (!docSnap.exists || !((_a = docSnap.data()) === null || _a === void 0 ? void 0 : _a.refreshToken)) {
         throw new https_1.HttpsError("failed-precondition", "No refresh token available. Please re-authenticate.");
     }
     const { refreshToken } = docSnap.data();
