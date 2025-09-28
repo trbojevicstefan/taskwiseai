@@ -36,7 +36,9 @@
       ],
       "secrets": [
         "SLACK_CLIENT_ID",
-        "SLACK_CLIENT_SECRET"
+        "SLACK_CLIENT_SECRET",
+        "GOOGLEOAUTH_CLIENT_ID",
+        "GOOGLEOAUTH_CLIENT_SECRET"
       ]
     }
   ],

@@ -93,7 +93,6 @@ exports.getSlackAuthUrl = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_ID"], co
 // 2. Handle the OAuth callback from Slack (Public HTTPS Request)
 exports.slackOauthCallback = (0, https_1.onRequest)({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"], invoker: "public" }, async (req, res) => {
     var _a, _b;
-    // ... function content remains the same
     const { code, state } = req.query;
     let clientOrigin = 'https://taskwiseai-v0.web.app';
     let userId = null;
@@ -168,7 +167,7 @@ exports.slackOauthCallback = (0, https_1.onRequest)({ secrets: ["SLACK_CLIENT_ID
     }
 });
 // 3. Function to revoke Slack tokens
-exports.slackRevokeTokens = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_SECRET"] }, async (req) => {
+exports.slackRevokeTokens = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_SECRET"], cors: true }, async (req) => {
     const { teamId } = req.data;
     if (!req.auth) {
         throw new https_1.HttpsError("unauthenticated", "User must be authenticated to revoke tokens.");
@@ -191,7 +190,7 @@ exports.slackRevokeTokens = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_SECRET
     }
 });
 // 4. Function to fetch Slack channels
-exports.fetchSlackChannels = (0, https_1.onCall)(async (request) => {
+exports.fetchSlackChannels = (0, https_1.onCall)({ cors: true }, async (request) => {
     if (!request.auth) {
         throw new https_1.HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
@@ -290,7 +289,7 @@ const formatTasksToSlackBlocks = (tasks, sourceTitle, customMessage) => {
     return blocks.slice(0, 50);
 };
 // 5. Function to share tasks to Slack
-exports.shareTasksToSlack = (0, https_1.onCall)(async (request) => {
+exports.shareTasksToSlack = (0, https_1.onCall)({ cors: true }, async (request) => {
     var _a;
     if (!request.auth) {
         throw new https_1.HttpsError("unauthenticated", "User must be authenticated to share tasks.");
