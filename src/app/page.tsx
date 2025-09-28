@@ -348,9 +348,9 @@ export default function TaskwiseAIPage() {
             <span className="text-white/40">© {new Date().getFullYear()}</span>
           </div>
           <div className="flex items-center justify-center md:justify-end gap-4">
-            <a className="text-sm text-white/60 hover:text-white" href="#">Privacy</a>
-            <a className="text-sm text-white/60 hover:text-white" href="#">Terms</a>
-            <a className="text-sm text-white/60 hover:text-white" href="#">Contact</a>
+            <Link href="/privacy" className="text-sm text-white/60 hover:text-white">Privacy</Link>
+            <Link href="/terms" className="text-sm text-white/60 hover:text-white">Terms</Link>
+            <Link href="/contact" className="text-sm text-white/60 hover:text-white">Contact</Link>
           </div>
         </div>
       </footer>
