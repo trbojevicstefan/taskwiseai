@@ -118,7 +118,6 @@ export const getSlackAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true
 
 // 2. Handle the OAuth callback from Slack (Public HTTPS Request)
 export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"], invoker: "public" }, async (req, res) => {
-    // ... function content remains the same
     const { code, state } = req.query;
 
     let clientOrigin = 'https://taskwiseai-v0.web.app';
