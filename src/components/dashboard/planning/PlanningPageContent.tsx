@@ -79,6 +79,7 @@ import { v4 as uuidv4 } from 'uuid';
 import ShareToSlackDialog from '../common/ShareToSlackDialog';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
 import PushToGoogleTasksDialog from '../common/PushToGoogleTasksDialog';
+import PushToTrelloDialog from '../common/PushToTrelloDialog';
 
 type DetailLevel = 'light' | 'medium' | 'detailed';
 
@@ -189,7 +190,7 @@ const styleOptions: { id: StyleOption, label: string, icon: React.ElementType }[
 
 export default function PlanningPageContent() {
   const { user } = useAuth();
-  const { isSlackConnected, isGoogleTasksConnected } = useIntegrations();
+  const { isSlackConnected, isGoogleTasksConnected, isTrelloConnected } = useIntegrations();
   const [pastedContent, setPastedContent] = useState('');
   const [typedInput, setTypedInput] = useState('');
   const [isGeneratingInitialPlan, setIsGeneratingInitialPlan] = useState(false);
@@ -238,6 +239,7 @@ export default function PlanningPageContent() {
   const [currentDetailLevel, setCurrentDetailLevel] = useState<DetailLevel>('medium');
   const [isShareToSlackOpen, setIsShareToSlackOpen] = useState(false);
   const [isPushToGoogleOpen, setIsPushToGoogleOpen] = useState(false);
+  const [isPushToTrelloOpen, setIsPushToTrelloOpen] = useState(false);
 
 
   const stableGetActivePlanningSession = useCallback(getActivePlanningSession, [getActivePlanningSession]);
@@ -844,8 +846,6 @@ export default function PlanningPageContent() {
       await updatePlanningSessionTitle(activePlanningSessionId, editableTitle.trim());
       toast({ title: "Plan Renamed", description: `Plan successfully renamed to "${editableTitle.trim()}".` });
       setIsEditingTitle(false);
-      // The useEffect listening to activePlanningSessionId will update currentSessionTitle if context state changes
-      // Or, we can directly update the local `editableTitle` used for display if the session object itself in context is updated
     } catch (error) {
       console.error("Error renaming plan:", error);
       toast({ title: "Error", description: "Could not rename the plan.", variant: "destructive" });
@@ -884,7 +884,6 @@ export default function PlanningPageContent() {
     if (task) {
       setTaskToAssign(task);
     } else if (selectedTaskIds.size > 0) {
-      // For bulk assign, we don't need a single task, just the count for the dialog.
       setTaskToAssign(null);
     } else {
         toast({ title: "No task selected", description: "Select a task or use the dropdown to assign.", variant: "destructive"});
@@ -902,12 +901,10 @@ export default function PlanningPageContent() {
     let toastDescription: string;
 
     if (taskToAssign) {
-        // Single task assignment from dropdown
         idsToUpdate = getTaskAndAllDescendantIds(taskToAssign);
         toastTitle = "Task Assigned";
         toastDescription = `"${taskToAssign.title}" and its subtasks assigned to ${person.name}.`;
     } else {
-        // Bulk assignment from toolbar
         idsToUpdate = new Set();
         selectedTaskIds.forEach(id => {
             const task = findTaskByIdRecursive(extractedTasks, id);
@@ -1026,17 +1023,14 @@ export default function PlanningPageContent() {
       }
   };
 
-  const getSelectedTasksForSlack = (): DisplayTask[] => {
+  const getSelectedTasksForIntegrations = (): DisplayTask[] => {
     const getSelected = (tasks: DisplayTask[]): DisplayTask[] => {
         return tasks.reduce((acc, task) => {
             if (selectedTaskIds.has(task.id)) {
-                // If the parent is selected, we include it and all its children
                 acc.push(task);
             } else if (task.subtasks) {
-                // If parent not selected, check children
                 const selectedChildren = getSelected(task.subtasks);
                 if (selectedChildren.length > 0) {
-                    // Re-create the parent but only with selected children
                     acc.push({ ...task, subtasks: selectedChildren });
                 }
             }
@@ -1061,6 +1055,14 @@ export default function PlanningPageContent() {
     }
     setIsPushToGoogleOpen(true);
   };
+  
+    const handlePushToTrello = () => {
+        if (selectedTaskIds.size === 0) {
+            toast({ title: "No tasks selected", description: "Please select tasks to push to Trello.", variant: "destructive" });
+            return;
+        }
+        setIsPushToTrelloOpen(true);
+    };
 
   const anyProcessing = isGeneratingInitialPlan || isProcessingSubtasks || isProcessingBatchBriefs || isProcessingSimplify;
   
@@ -1267,6 +1269,8 @@ export default function PlanningPageContent() {
         isSlackConnected={isSlackConnected}
         onPushToGoogleTasks={handlePushToGoogleTasks}
         isGoogleTasksConnected={isGoogleTasksConnected}
+        onPushToTrello={handlePushToTrello}
+        isTrelloConnected={isTrelloConnected}
       />
 
       <TaskDetailDialog
@@ -1361,13 +1365,18 @@ export default function PlanningPageContent() {
      <ShareToSlackDialog
         isOpen={isShareToSlackOpen}
         onClose={() => setIsShareToSlackOpen(false)}
-        tasks={getSelectedTasksForSlack()}
+        tasks={getSelectedTasksForIntegrations()}
         sessionTitle={currentSessionTitle}
       />
       <PushToGoogleTasksDialog
         isOpen={isPushToGoogleOpen}
         onClose={() => setIsPushToGoogleOpen(false)}
-        tasks={getSelectedTasksForSlack()} // Re-using the same selection logic
+        tasks={getSelectedTasksForIntegrations()}
+      />
+      <PushToTrelloDialog
+        isOpen={isPushToTrelloOpen}
+        onClose={() => setIsPushToTrelloOpen(false)}
+        tasks={getSelectedTasksForIntegrations()}
       />
     </>
   );

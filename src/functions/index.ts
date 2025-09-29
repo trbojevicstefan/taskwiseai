@@ -17,4 +17,4 @@ export { generalWebhook } from "./generalWebhook";
 export { generateWebhookToken } from "./generateWebhookToken";
 export { getSlackAuthUrl, slackOauthCallback, slackRevokeTokens, fetchSlackChannels, shareTasksToSlack } from "./slack";
 export { getGoogleAuthUrl, googleAuthCallback, revokeGoogleUserTokens, refreshGoogleAccessToken } from "./google";
-export { trelloGetRequestToken, trelloGetAccessToken, trelloRevokeToken } from "./trello";
+export { trelloGetRequestToken, trelloGetAccessToken, trelloRevokeToken, trelloGetBoards, trelloGetListsForBoard, trelloCreateCard } from "./trello";

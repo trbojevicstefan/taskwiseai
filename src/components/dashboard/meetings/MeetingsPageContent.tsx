@@ -115,7 +115,8 @@ import TaskDetailDialog from '../planning/TaskDetailDialog';
 import ShareToSlackDialog from '../common/ShareToSlackDialog';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
 import PushToGoogleTasksDialog from '../common/PushToGoogleTasksDialog';
-import { SiGoogletasks } from "@icons-pack/react-simple-icons";
+import { SiGoogletasks, SiTrello } from "@icons-pack/react-simple-icons";
+import PushToTrelloDialog from "../common/PushToTrelloDialog";
 
 
 const flavorMap: Record<string, { name: string; gradient: string; soft: string; chartColor: string; icon: React.ReactNode }> = {
@@ -417,7 +418,7 @@ function FilesSection({ files }: { files: { id: string; name: string; kind: stri
 function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | null; onClose: () => void; onNavigateToChat: (meeting: Meeting) => void; }) {
     const { user } = useAuth();
     const { meetings, isLoadingMeetingHistory, updateMeeting, deleteMeeting } = useMeetingHistory();
-    const { isSlackConnected, isGoogleTasksConnected } = useIntegrations();
+    const { isSlackConnected, isGoogleTasksConnected, isTrelloConnected } = useIntegrations();
     const [people, setPeople] = useState<Person[]>([]);
     const [isLoadingPeople, setIsLoadingPeople] = useState(true);
     const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
@@ -432,6 +433,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
     const [taskForDetailView, setTaskForDetailView] = useState<ExtractedTaskSchema | null>(null);
     const [isShareToSlackOpen, setIsShareToSlackOpen] = useState(false);
     const [isPushToGoogleOpen, setIsPushToGoogleOpen] = useState(false);
+    const [isPushToTrelloOpen, setIsPushToTrelloOpen] = useState(false);
 
     const meeting = useMemo(() => meetings.find((m) => m.id === id) || null, [id, meetings]);
     const { toast } = useToast();
@@ -704,18 +706,15 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
         toast({ title: `Exported to ${format.toUpperCase()}` });
     };
 
-    const getSelectedTasksForSlack = (): ExtractedTaskSchema[] => {
+    const getSelectedTasksForIntegrations = (): ExtractedTaskSchema[] => {
         if (!meeting) return [];
         const getSelected = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
             return tasks.reduce((acc, task) => {
                 if (selectedTaskIds.has(task.id)) {
-                    // If the parent is selected, we include it and all its children
                     acc.push(task);
                 } else if (task.subtasks) {
-                    // If parent not selected, check children
                     const selectedChildren = getSelected(task.subtasks);
                     if (selectedChildren.length > 0) {
-                        // Re-create the parent but only with selected children
                         acc.push({ ...task, subtasks: selectedChildren });
                     }
                 }
@@ -739,6 +738,14 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
         return;
       }
       setIsPushToGoogleOpen(true);
+    };
+    
+    const handlePushToTrello = () => {
+        if (selectedTaskIds.size === 0) {
+            toast({ title: "No tasks selected", description: "Please select tasks to push to Trello.", variant: "destructive" });
+            return;
+        }
+        setIsPushToTrelloOpen(true);
     };
 
 
@@ -888,6 +895,8 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                         isSlackConnected={isSlackConnected}
                         onPushToGoogleTasks={handlePushToGoogleTasks}
                         isGoogleTasksConnected={isGoogleTasksConnected}
+                        onPushToTrello={handlePushToTrello}
+                        isTrelloConnected={isTrelloConnected}
                     />
                 </div>
             </div>
@@ -935,7 +944,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
             <ShareToSlackDialog 
                 isOpen={isShareToSlackOpen}
                 onClose={() => setIsShareToSlackOpen(false)}
-                tasks={getSelectedTasksForSlack()}
+                tasks={getSelectedTasksForIntegrations()}
                 sessionTitle={meeting.title}
             />
         )}
@@ -943,7 +952,14 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
             <PushToGoogleTasksDialog
                 isOpen={isPushToGoogleOpen}
                 onClose={() => setIsPushToGoogleOpen(false)}
-                tasks={getSelectedTasksForSlack()} // Re-using the same selection logic
+                tasks={getSelectedTasksForIntegrations()}
+            />
+        )}
+        {meeting && (
+            <PushToTrelloDialog
+                isOpen={isPushToTrelloOpen}
+                onClose={() => setIsPushToTrelloOpen(false)}
+                tasks={getSelectedTasksForIntegrations()}
             />
         )}
       </>

@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Copy, UserPlus, Trash2, X, Send, File, MessageCircle, Sheet, Bell, Slack, Ticket, CalendarDays, Brain, FileDown } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { SiGoogletasks, SiTrello } from '@icons-pack/react-simple-icons';
 
 const GoogleTasksIcon = () => (
     <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" className="mr-2 h-4 w-4">
@@ -28,6 +29,8 @@ interface SelectionToolbarProps {
   isSlackConnected?: boolean;
   onPushToGoogleTasks?: () => void;
   isGoogleTasksConnected?: boolean;
+  onPushToTrello?: () => void;
+  isTrelloConnected?: boolean;
 }
 
 const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
@@ -44,6 +47,8 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
   isSlackConnected,
   onPushToGoogleTasks,
   isGoogleTasksConnected,
+  onPushToTrello,
+  isTrelloConnected,
 }) => {
   const isOpen = selectedCount > 0;
 
@@ -97,22 +102,26 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="center">
                         {isGoogleTasksConnected && onPushToGoogleTasks && (
-                            <>
-                                <DropdownMenuItem onSelect={onPushToGoogleTasks}>
-                                     <GoogleTasksIcon />
-                                    Push to Google Tasks
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                            </>
+                           <DropdownMenuItem onSelect={onPushToGoogleTasks}>
+                               <SiGoogletasks className="mr-2 h-4 w-4" />
+                               Push to Google Tasks
+                           </DropdownMenuItem>
                         )}
+                        {isTrelloConnected && onPushToTrello && (
+                            <DropdownMenuItem onSelect={onPushToTrello}>
+                                <SiTrello className="mr-2 h-4 w-4" color="#0079BF" />
+                                Push to Trello
+                            </DropdownMenuItem>
+                        )}
+                        {(isGoogleTasksConnected || isTrelloConnected) && <DropdownMenuSeparator />}
+                        
                         {isSlackConnected && onShareToSlack && (
-                            <>
-                                <DropdownMenuItem onSelect={onShareToSlack}>
-                                    <Slack size={14} className="mr-2" /> Share to Slack
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                            </>
+                           <DropdownMenuItem onSelect={onShareToSlack}>
+                               <Slack size={14} className="mr-2" /> Share to Slack
+                           </DropdownMenuItem>
                         )}
+
+                        <DropdownMenuSeparator />
                         {onCopy && <DropdownMenuItem onSelect={onCopy}><Copy size={14} className="mr-2"/> Copy as Text</DropdownMenuItem>}
                         <DropdownMenuItem onSelect={() => onSend?.('pdf')}><FileDown size={14} className="mr-2"/> Export as PDF</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => onSend?.('csv')}><FileDown size={14} className="mr-2"/> Export as CSV</DropdownMenuItem>
