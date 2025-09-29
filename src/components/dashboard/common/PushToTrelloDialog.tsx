@@ -37,7 +37,7 @@ export default function PushToTrelloDialog({ isOpen, onClose, tasks }: PushToTre
     try {
       const { app } = getFirebaseServices();
       const functions = getFunctions(app, 'us-central1');
-      const trelloGetBoardsFn = httpsCallable(functions, 'trello-getBoards');
+      const trelloGetBoardsFn = httpsCallable(functions, 'trelloGetBoards');
       const result = await trelloGetBoardsFn();
       const fetchedBoards = (result.data as any).boards || [];
       setBoards(fetchedBoards);
@@ -67,7 +67,7 @@ export default function PushToTrelloDialog({ isOpen, onClose, tasks }: PushToTre
         try {
             const { app } = getFirebaseServices();
             const functions = getFunctions(app, 'us-central1');
-            const trelloGetListsForBoardFn = httpsCallable(functions, 'trello-getListsForBoard');
+            const trelloGetListsForBoardFn = httpsCallable(functions, 'trelloGetListsForBoard');
             const result = await trelloGetListsForBoardFn({ boardId: selectedBoardId });
             const fetchedLists = (result.data as any).lists || [];
             setLists(fetchedLists);
@@ -96,7 +96,7 @@ export default function PushToTrelloDialog({ isOpen, onClose, tasks }: PushToTre
     try {
         const { app } = getFirebaseServices();
         const functions = getFunctions(app, 'us-central1');
-        const trelloCreateCardFn = httpsCallable(functions, 'trello-createCard');
+        const trelloCreateCardFn = httpsCallable(functions, 'trelloCreateCard');
 
         // We'll create one card for each root task. Subtasks will be checklist items.
         for (const task of tasks) {
