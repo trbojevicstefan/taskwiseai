@@ -1,4 +1,3 @@
-
 // src/contexts/IntegrationsContext.tsx
 "use client";
 
@@ -191,19 +190,24 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
         const functions = getFunctions(app, 'us-central1');
         const refreshGoogleAccessTokenFn = httpsCallable(functions, 'refreshGoogleAccessToken');
         await refreshGoogleAccessTokenFn();
-        await fetchGoogleTokens(); 
+        
+        // After successful refresh, get the new tokens from Firestore
         const updatedTokens = await getGoogleUserTokens(user.uid); 
-        setGoogleTokenInfo(updatedTokens); 
-        return updatedTokens?.accessToken || null;
+        if (updatedTokens) {
+          setGoogleTokenInfo(updatedTokens); 
+          return updatedTokens.accessToken;
+        }
+        return null;
       } catch (error: any) {
         console.error("Error refreshing Google token via Cloud Function:", error);
         toast({ title: "Token Refresh Failed", description: "Please try reconnecting Google Tasks in settings.", variant: "destructive" });
+        await deleteGoogleUserTokens(user.uid);
         setGoogleTokenInfo(null); 
         return null;
       }
     }
     return googleTokenInfo.accessToken;
-  }, [user, googleTokenInfo, toast, fetchGoogleTokens]);
+  }, [user, googleTokenInfo, toast]);
 
   const connectTrello = async () => {
     if (!user) return;

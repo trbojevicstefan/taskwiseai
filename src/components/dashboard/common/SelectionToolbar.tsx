@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Copy, UserPlus, Trash2, X, Send, File, MessageCircle, Sheet, Bell, Slack, Ticket, CalendarDays, Brain, FileDown } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { SiGoogletasks } from "@icons-pack/react-simple-icons";
+
 
 interface SelectionToolbarProps {
   selectedCount: number;
@@ -14,9 +16,11 @@ interface SelectionToolbarProps {
   onDelete?: () => void;
   onClear: () => void;
   onView?: () => void;
-  onGenerateBriefs?: () => void; // New prop for AI Briefs
+  onGenerateBriefs?: () => void; 
   onShareToSlack?: () => void;
   isSlackConnected?: boolean;
+  onPushToGoogleTasks?: () => void;
+  isGoogleTasksConnected?: boolean;
 }
 
 const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
@@ -31,6 +35,8 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
   onGenerateBriefs,
   onShareToSlack,
   isSlackConnected,
+  onPushToGoogleTasks,
+  isGoogleTasksConnected,
 }) => {
   const isOpen = selectedCount > 0;
 
@@ -83,16 +89,24 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="center">
-                        {onCopy && <DropdownMenuItem onSelect={onCopy}><Copy size={14} className="mr-2"/> Copy as Text</DropdownMenuItem>}
+                        {isGoogleTasksConnected && onPushToGoogleTasks && (
+                            <>
+                                <DropdownMenuItem onSelect={onPushToGoogleTasks}>
+                                     <SiGoogletasks className="mr-2 h-4 w-4" />
+                                    Push to Google Tasks
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                            </>
+                        )}
                         {isSlackConnected && onShareToSlack && (
                             <>
-                                <DropdownMenuSeparator />
                                 <DropdownMenuItem onSelect={onShareToSlack}>
                                     <Slack size={14} className="mr-2" /> Share to Slack
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                             </>
                         )}
+                        {onCopy && <DropdownMenuItem onSelect={onCopy}><Copy size={14} className="mr-2"/> Copy as Text</DropdownMenuItem>}
                         <DropdownMenuItem onSelect={() => onSend?.('pdf')}><FileDown size={14} className="mr-2"/> Export as PDF</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => onSend?.('csv')}><FileDown size={14} className="mr-2"/> Export as CSV</DropdownMenuItem>
                         <DropdownMenuItem onSelect={() => onSend?.('md')}><FileDown size={14} className="mr-2"/> Export as Markdown</DropdownMenuItem>

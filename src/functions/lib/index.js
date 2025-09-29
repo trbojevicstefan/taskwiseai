@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.refreshGoogleAccessToken = exports.revokeGoogleUserTokens = exports.exchangeAuthCodeForGoogleTokens = exports.shareTasksToSlack = exports.fetchSlackChannels = exports.slackRevokeTokens = exports.slackOauthCallback = exports.getSlackAuthUrl = exports.generateWebhookToken = exports.generalWebhook = void 0;
+exports.refreshGoogleAccessToken = exports.revokeGoogleUserTokens = exports.googleAuthCallback = exports.getGoogleAuthUrl = exports.shareTasksToSlack = exports.fetchSlackChannels = exports.slackRevokeTokens = exports.slackOauthCallback = exports.getSlackAuthUrl = exports.generateWebhookToken = exports.generalWebhook = void 0;
 // src/functions/index.ts
 const admin = require("firebase-admin");
 // Initialize Firebase Admin SDK if not already initialized
@@ -19,7 +19,8 @@ Object.defineProperty(exports, "slackRevokeTokens", { enumerable: true, get: fun
 Object.defineProperty(exports, "fetchSlackChannels", { enumerable: true, get: function () { return slack_1.fetchSlackChannels; } });
 Object.defineProperty(exports, "shareTasksToSlack", { enumerable: true, get: function () { return slack_1.shareTasksToSlack; } });
 var google_1 = require("./google");
-Object.defineProperty(exports, "exchangeAuthCodeForGoogleTokens", { enumerable: true, get: function () { return google_1.exchangeAuthCodeForGoogleTokens; } });
+Object.defineProperty(exports, "getGoogleAuthUrl", { enumerable: true, get: function () { return google_1.getGoogleAuthUrl; } });
+Object.defineProperty(exports, "googleAuthCallback", { enumerable: true, get: function () { return google_1.googleAuthCallback; } });
 Object.defineProperty(exports, "revokeGoogleUserTokens", { enumerable: true, get: function () { return google_1.revokeGoogleUserTokens; } });
 Object.defineProperty(exports, "refreshGoogleAccessToken", { enumerable: true, get: function () { return google_1.refreshGoogleAccessToken; } });
 //# sourceMappingURL=index.js.map

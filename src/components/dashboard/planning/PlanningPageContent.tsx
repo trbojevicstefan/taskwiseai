@@ -78,6 +78,7 @@ import SelectionToolbar from '../common/SelectionToolbar';
 import { v4 as uuidv4 } from 'uuid';
 import ShareToSlackDialog from '../common/ShareToSlackDialog';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
+import PushToGoogleTasksDialog from '../common/PushToGoogleTasksDialog';
 
 type DetailLevel = 'light' | 'medium' | 'detailed';
 
@@ -188,7 +189,7 @@ const styleOptions: { id: StyleOption, label: string, icon: React.ElementType }[
 
 export default function PlanningPageContent() {
   const { user } = useAuth();
-  const { isSlackConnected } = useIntegrations();
+  const { isSlackConnected, isGoogleTasksConnected } = useIntegrations();
   const [pastedContent, setPastedContent] = useState('');
   const [typedInput, setTypedInput] = useState('');
   const [isGeneratingInitialPlan, setIsGeneratingInitialPlan] = useState(false);
@@ -236,6 +237,7 @@ export default function PlanningPageContent() {
   const [isLoadingPeople, setIsLoadingPeople] = useState(true);
   const [currentDetailLevel, setCurrentDetailLevel] = useState<DetailLevel>('medium');
   const [isShareToSlackOpen, setIsShareToSlackOpen] = useState(false);
+  const [isPushToGoogleOpen, setIsPushToGoogleOpen] = useState(false);
 
 
   const stableGetActivePlanningSession = useCallback(getActivePlanningSession, [getActivePlanningSession]);
@@ -1052,6 +1054,14 @@ export default function PlanningPageContent() {
       setIsShareToSlackOpen(true);
   }
 
+  const handlePushToGoogleTasks = () => {
+    if (selectedTaskIds.size === 0) {
+      toast({ title: "No tasks selected", description: "Please select tasks to push to Google Tasks.", variant: "destructive" });
+      return;
+    }
+    setIsPushToGoogleOpen(true);
+  };
+
   const anyProcessing = isGeneratingInitialPlan || isProcessingSubtasks || isProcessingBatchBriefs || isProcessingSimplify;
   
   const headerTitle = (
@@ -1255,6 +1265,8 @@ export default function PlanningPageContent() {
         onGenerateBriefs={handleGenerateBriefsForSelectedTasks}
         onShareToSlack={handleShareToSlack}
         isSlackConnected={isSlackConnected}
+        onPushToGoogleTasks={handlePushToGoogleTasks}
+        isGoogleTasksConnected={isGoogleTasksConnected}
       />
 
       <TaskDetailDialog
@@ -1351,6 +1363,11 @@ export default function PlanningPageContent() {
         onClose={() => setIsShareToSlackOpen(false)}
         tasks={getSelectedTasksForSlack()}
         sessionTitle={currentSessionTitle}
+      />
+      <PushToGoogleTasksDialog
+        isOpen={isPushToGoogleOpen}
+        onClose={() => setIsPushToGoogleOpen(false)}
+        tasks={getSelectedTasksForSlack()} // Re-using the same selection logic
       />
     </>
   );
