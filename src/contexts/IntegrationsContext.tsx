@@ -216,9 +216,9 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
         const { app, auth } = getFirebaseServices();
         if (!app || !auth.currentUser) throw new Error("Firebase not initialized or user not logged in");
         
-        // This now calls an onRequest function, so we use fetch.
         const idToken = await auth.currentUser.getIdToken(true);
-        const response = await fetch('https://us-central1-taskwiseai-v0.cloudfunctions.net/trello-getRequestToken', {
+        // Corrected to use the proper function URL for an onRequest function
+        const response = await fetch('https://us-central1-taskwiseai-v0.cloudfunctions.net/trelloGetRequestToken', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -249,7 +249,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
           const { app } = getFirebaseServices();
           if (!app) throw new Error("Firebase not initialized");
           const functions = getFunctions(app, 'us-central1');
-          const trelloRevokeTokenFn = httpsCallable(functions, 'trello-revokeToken');
+          const trelloRevokeTokenFn = httpsCallable(functions, 'trelloRevokeToken');
           await trelloRevokeTokenFn();
           await triggerTokenFetch();
           toast({ title: "Trello Disconnected", description: "Successfully disconnected from Trello." });
