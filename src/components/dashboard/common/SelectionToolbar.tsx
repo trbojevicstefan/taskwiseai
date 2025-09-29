@@ -4,7 +4,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Copy, UserPlus, Trash2, X, Send, File, MessageCircle, Sheet, Bell, Slack, Ticket, CalendarDays, Brain, FileDown } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { SiGoogletasks } from "@icons-pack/react-simple-icons";
+
+const GoogleTasksIcon = () => (
+    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" className="mr-2 h-4 w-4">
+        <path d="M12.3 8.245L7.01 2.955 4.058 5.908l5.29 5.29-2.008 2.008-5.29-5.29L.052 9.923l7.353 7.353.01.01.01-.01 2.95-2.95-2.007-2.007 5.93-5.93z" fill="#0095ff"/>
+        <path d="M23.948 9.923l-1.998-1.997-5.29 5.29-2.008-2.008L21.005.858l-2.953-2.953-9.698 9.698 2.94 2.94 2.008-2.007 2.953 2.952.01-.01.01.01 7.353-7.353z" fill="#ffc900"/>
+        <path d="M4.058 18.092l-2.005-2.005L14.65 3.49l2.005 2.004z" fill="#00ff73"/>
+    </svg>
+);
 
 
 interface SelectionToolbarProps {
@@ -92,7 +99,7 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
                         {isGoogleTasksConnected && onPushToGoogleTasks && (
                             <>
                                 <DropdownMenuItem onSelect={onPushToGoogleTasks}>
-                                     <SiGoogletasks className="mr-2 h-4 w-4" />
+                                     <GoogleTasksIcon />
                                     Push to Google Tasks
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
