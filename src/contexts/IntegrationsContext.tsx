@@ -213,32 +213,19 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
   const connectTrello = async () => {
     if (!user) return;
     try {
-        const { app, auth } = getFirebaseServices();
-        if (!app || !auth.currentUser) throw new Error("Firebase not initialized or user not logged in");
-        
-        const idToken = await auth.currentUser.getIdToken(true);
-        // Corrected to use the proper function URL for an onRequest function
-        const response = await fetch('https://us-central1-taskwiseai-v0.cloudfunctions.net/trelloGetRequestToken', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${idToken}`,
-            },
-            body: JSON.stringify({ origin: window.location.origin }),
-        });
+        const { app } = getFirebaseServices();
+        if (!app) throw new Error("Firebase not initialized");
+        const functions = getFunctions(app, 'us-central1');
+        const trelloGetRequestTokenFn = httpsCallable(functions, 'trelloGetRequestToken');
 
-        if (!response.ok) {
-            const errorData = await response.json();
-            throw new Error(errorData.error || 'Failed to get Trello auth URL.');
-        }
+        const result: HttpsCallableResult = await trelloGetRequestTokenFn({ origin: window.location.origin });
 
-        const result = await response.json();
-        const { authUrl } = result as { authUrl: string };
+        const { authUrl } = result.data as { authUrl: string };
         window.location.href = authUrl;
 
-    } catch (error) {
+    } catch (error: any) {
         console.error("Error getting Trello auth URL", error);
-        toast({ title: "Trello Connection Error", description: "Could not initiate connection with Trello.", variant: "destructive" });
+        toast({ title: "Trello Connection Error", description: error.message || "Could not initiate connection with Trello.", variant: "destructive" });
     }
   };
 
