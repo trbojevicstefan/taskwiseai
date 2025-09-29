@@ -5,14 +5,8 @@ import * as admin from "firebase-admin";
 import fetch from "node-fetch";
 import * as cors from "cors";
 
-// Correctly configure cors to handle preflight requests and required headers
-const corsHandler = cors({
-    origin: true, // This allows all origins, suitable for development. For production, you might restrict this.
-    allowedHeaders: ['Content-Type', 'Authorization'], // Explicitly allow the Authorization header
-});
-
 if (admin.apps.length === 0) {
-  admin.initializeApp();
+    admin.initializeApp();
 }
 const db = admin.firestore();
 
@@ -20,20 +14,43 @@ const REQUEST_TOKEN_URL = "https://trello.com/1/OAuthGetRequestToken";
 const ACCESS_TOKEN_URL = "https://trello.com/1/OAuthGetAccessToken";
 const AUTHORIZE_URL = "https://trello.com/1/OAuthAuthorizeToken";
 
+const ALLOWED_ORIGINS = ['https://taskwise.ai', 'https://taskwiseai-v0.web.app', 'https://9000-firebase-taskwiseai-v0-1756991125526.cluster-jbb3mjctu5cbgsi6hwq6u4btwe.cloudworkstations.dev', 'http://localhost:9002'];
+
+const corsHandler = cors({
+    origin: (origin, callback) => {
+        if (!origin || ALLOWED_ORIGINS.includes(origin)) {
+            callback(null, true);
+        } else {
+            callback(new Error('Not allowed by CORS'));
+        }
+    },
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
+});
+
 
 // 1. Get a request token and redirect user to Trello for authorization
 export const trelloGetRequestToken = onRequest({ secrets: ["TRELLO_API_KEY", "TRELLO_API_SECRET"] }, (req, res) => {
-    // IMPORTANT: The corsHandler now wraps the entire function logic.
-    // It will automatically handle the OPTIONS preflight request and send a 204 response.
-    // Only if the request is not a preflight (e.g., POST), it will proceed to the async callback.
     corsHandler(req, res, async () => {
+        // If the request is a preflight (OPTIONS), corsHandler handles it and this callback
+        // might not even run. If it does, we exit early. The main logic only runs for POST.
+        if (req.method === 'OPTIONS') {
+            res.status(204).send();
+            return;
+        }
 
-        // Authentication check. This will now only run for the actual POST request, not the OPTIONS preflight.
+        if (req.method !== 'POST') {
+            res.status(405).send('Method Not Allowed');
+            return;
+        }
+
+        // Authentication check for the actual POST request
         const authorization = req.headers.authorization;
         if (!authorization || !authorization.startsWith("Bearer ")) {
-          logger.error("Request is not authenticated.");
-          res.status(401).json({ error: "The function must be called while authenticated."});
-          return;
+            logger.error("Request is not authenticated.");
+            res.status(401).json({ error: "The function must be called while authenticated."});
+            return;
         }
 
         const idToken = authorization.split("Bearer ")[1];
