@@ -51,8 +51,9 @@ function TrelloCallbackContent() {
         exchangeTokens();
 
     } else if (!user) {
-        toast({ title: 'Authentication Error', description: 'You must be logged in to connect Trello.', variant: 'destructive'});
-        router.replace('/login');
+        // This case handles when the component loads before the user object is available.
+        // We don't want to show an error immediately, just wait for the user object.
+        // The parent useEffect in AuthProvider will handle redirects if the user is truly not logged in.
     }
 
   }, [router, searchParams, toast, user, triggerTokenFetch]);
