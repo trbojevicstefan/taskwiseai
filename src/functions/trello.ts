@@ -22,82 +22,73 @@ const AUTHORIZE_URL = "https://trello.com/1/OAuthAuthorizeToken";
 
 // 1. Get a request token and redirect user to Trello for authorization
 // This is now an onRequest function to handle CORS preflight correctly.
-export const trelloGetRequestToken = onRequest({ cors: true }, async (req, res) => {
-    // Manually handle CORS preflight requests.
-    if (req.method === "OPTIONS") {
-        res.set("Access-Control-Allow-Origin", "*");
-        res.set("Access-Control-Allow-Methods", "POST, GET, OPTIONS");
-        res.set("Access-control-allow-headers", "Content-Type, Authorization");
-        res.status(204).send();
-        return;
-    }
-
-    // Set CORS headers for the actual request.
-    res.set("Access-Control-Allow-Origin", "*");
-
-    // Authentication check for onRequest (callable-like)
-    const authorization = req.headers.authorization;
-    if (!authorization || !authorization.startsWith("Bearer ")) {
-      logger.error("Request is not authenticated.");
-      res.status(401).json({ error: "The function must be called while authenticated."});
-      return;
-    }
-
-    const idToken = authorization.split("Bearer ")[1];
-    let decodedToken;
-    try {
-        decodedToken = await admin.auth().verifyIdToken(idToken);
-    } catch(e) {
-        logger.error("Token verification failed", e);
-        res.status(401).json({ error: "Invalid authentication token." });
-        return;
-    }
-    
-    const userId = decodedToken.uid;
-    const clientOrigin = req.body.data.origin || 'https://taskwiseai-v0.web.app';
-    const callbackUrl = `${clientOrigin}/auth/trello/callback`;
-
-    const trelloApiKey = process.env.TRELLO_API_KEY;
-    if (!trelloApiKey) {
-        logger.error("Trello API Key is not configured.");
-        res.status(500).json({ error: "Server configuration error for Trello integration."});
-        return;
-    }
-
-    const params = new URLSearchParams({
-        oauth_consumer_key: trelloApiKey,
-        oauth_signature_method: "PLAINTEXT",
-        oauth_timestamp: Math.floor(Date.now() / 1000).toString(),
-        oauth_nonce: Math.random().toString(36).substring(2, 15),
-        oauth_version: "1.0",
-        oauth_callback: callbackUrl,
-        oauth_signature: `${process.env.TRELLO_API_SECRET}&`,
-    });
-
-    try {
-        const response = await fetch(`${REQUEST_TOKEN_URL}?${params.toString()}`, { method: 'POST' });
-        const text = await response.text();
-        const responseParams = new URLSearchParams(text);
-
-        const oauth_token = responseParams.get("oauth_token");
-        const oauth_token_secret = responseParams.get("oauth_token_secret");
-
-        if (!oauth_token || !oauth_token_secret) {
-            throw new Error("Failed to get request token from Trello.");
+export const trelloGetRequestToken = onRequest(async (req, res) => {
+    corsHandler(req, res, async () => {
+        // Authentication check for onRequest (callable-like)
+        const authorization = req.headers.authorization;
+        if (!authorization || !authorization.startsWith("Bearer ")) {
+          logger.error("Request is not authenticated.");
+          res.status(401).json({ error: "The function must be called while authenticated."});
+          return;
         }
 
-        await db.collection(`users/${userId}/integrations`).doc('trelloTemp').set({
-            requestTokenSecret: oauth_token_secret,
-            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        const idToken = authorization.split("Bearer ")[1];
+        let decodedToken;
+        try {
+            decodedToken = await admin.auth().verifyIdToken(idToken);
+        } catch(e) {
+            logger.error("Token verification failed", e);
+            res.status(401).json({ error: "Invalid authentication token." });
+            return;
+        }
+        
+        const userId = decodedToken.uid;
+        // The client-side request body is expected to be { data: { origin: '...' } }
+        const clientOrigin = req.body.data.origin || 'https://taskwiseai-v0.web.app';
+        const callbackUrl = `${clientOrigin}/auth/trello/callback`;
+
+        const trelloApiKey = process.env.TRELLO_API_KEY;
+        if (!trelloApiKey) {
+            logger.error("Trello API Key is not configured.");
+            res.status(500).json({ error: "Server configuration error for Trello integration."});
+            return;
+        }
+
+        const params = new URLSearchParams({
+            oauth_consumer_key: trelloApiKey,
+            oauth_signature_method: "PLAINTEXT",
+            oauth_timestamp: Math.floor(Date.now() / 1000).toString(),
+            oauth_nonce: Math.random().toString(36).substring(2, 15),
+            oauth_version: "1.0",
+            oauth_callback: callbackUrl,
+            oauth_signature: `${process.env.TRELLO_API_SECRET}&`,
         });
 
-        const authUrl = `${AUTHORIZE_URL}?oauth_token=${oauth_token}&name=TaskWiseAI&scope=read,write&expiration=never`;
-        res.status(200).json({ data: { authUrl } }); // Wrap response in `data` object to match client expectation
+        try {
+            const response = await fetch(`${REQUEST_TOKEN_URL}?${params.toString()}`, { method: 'POST' });
+            const text = await response.text();
+            const responseParams = new URLSearchParams(text);
 
-    } catch (error: any) {
-        logger.error("Error getting Trello request token:", error);
-        res.status(500).json({ error: "Could not initiate Trello connection." });
-    }
+            const oauth_token = responseParams.get("oauth_token");
+            const oauth_token_secret = responseParams.get("oauth_token_secret");
+
+            if (!oauth_token || !oauth_token_secret) {
+                throw new Error("Failed to get request token from Trello.");
+            }
+
+            await db.collection(`users/${userId}/integrations`).doc('trelloTemp').set({
+                requestTokenSecret: oauth_token_secret,
+                createdAt: admin.firestore.FieldValue.serverTimestamp(),
+            });
+
+            const authUrl = `${AUTHORIZE_URL}?oauth_token=${oauth_token}&name=TaskWiseAI&scope=read,write&expiration=never`;
+            res.status(200).json({ data: { authUrl } }); // Wrap response in `data` object to match client expectation
+
+        } catch (error: any) {
+            logger.error("Error getting Trello request token:", error);
+            res.status(500).json({ error: "Could not initiate Trello connection." });
+        }
+    });
 });
 
 
