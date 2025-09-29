@@ -3,7 +3,6 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.shareTasksToSlack = exports.fetchSlackChannels = exports.slackRevokeTokens = exports.slackOauthCallback = exports.getSlackAuthUrl = void 0;
 const https_1 = require("firebase-functions/v2/https");
-const options_1 = require("firebase-functions/v2/options");
 const firebase_functions_1 = require("firebase-functions");
 const admin = require("firebase-admin");
 const node_fetch_1 = require("node-fetch");
@@ -12,8 +11,6 @@ if (admin.apps.length === 0) {
     admin.initializeApp();
 }
 const db = admin.firestore();
-// Set the region for all functions in this file
-(0, options_1.setGlobalOptions)({ region: "us-central1" });
 const SLACK_CALLBACK_FUNCTION_URL = `https://us-central1-taskwiseai-v0.cloudfunctions.net/slackOauthCallback`;
 /**
  * Retrieves a valid Slack access token for a given team, refreshing it if it has expired.

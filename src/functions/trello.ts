@@ -1,3 +1,4 @@
+
 // src/functions/trello.ts
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
@@ -39,7 +40,7 @@ export const trelloGetRequestToken = onRequest({ secrets: ["TRELLO_API_KEY", "TR
         }
         
         const userId = decodedToken.uid;
-        // The client-side request body is expected to be { data: { origin: '...' } }
+        // The client-side request body is expected to be { data: { origin: '...' } } for onCall, but for fetch it's just the body.
         const clientOrigin = req.body.origin || 'https://taskwiseai-v0.web.app';
         const callbackUrl = `${clientOrigin}/auth/trello/callback`;
 

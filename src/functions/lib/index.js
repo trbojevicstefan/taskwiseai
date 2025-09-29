@@ -3,10 +3,13 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.trelloRevokeToken = exports.trelloGetAccessToken = exports.trelloGetRequestToken = exports.refreshGoogleAccessToken = exports.revokeGoogleUserTokens = exports.googleAuthCallback = exports.getGoogleAuthUrl = exports.shareTasksToSlack = exports.fetchSlackChannels = exports.slackRevokeTokens = exports.slackOauthCallback = exports.getSlackAuthUrl = exports.generateWebhookToken = exports.generalWebhook = void 0;
 // src/functions/index.ts
 const admin = require("firebase-admin");
+const options_1 = require("firebase-functions/v2/options");
 // Initialize Firebase Admin SDK if not already initialized
 if (admin.apps.length === 0) {
     admin.initializeApp();
 }
+// Set the region for all functions in this file
+(0, options_1.setGlobalOptions)({ region: "us-central1" });
 // Export functions from their own files
 var generalWebhook_1 = require("./generalWebhook");
 Object.defineProperty(exports, "generalWebhook", { enumerable: true, get: function () { return generalWebhook_1.generalWebhook; } });

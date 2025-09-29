@@ -3,7 +3,6 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.trelloRevokeToken = exports.trelloGetAccessToken = exports.trelloGetRequestToken = void 0;
 // src/functions/trello.ts
 const https_1 = require("firebase-functions/v2/https");
-const options_1 = require("firebase-functions/v2/options");
 const firebase_functions_1 = require("firebase-functions");
 const admin = require("firebase-admin");
 const node_fetch_1 = require("node-fetch");
@@ -13,14 +12,12 @@ if (admin.apps.length === 0) {
     admin.initializeApp();
 }
 const db = admin.firestore();
-// Set the region for all functions in this file
-(0, options_1.setGlobalOptions)({ region: "us-central1", secrets: ["TRELLO_API_KEY", "TRELLO_API_SECRET"] });
 const REQUEST_TOKEN_URL = "https://trello.com/1/OAuthGetRequestToken";
 const ACCESS_TOKEN_URL = "https://trello.com/1/OAuthGetAccessToken";
 const AUTHORIZE_URL = "https://trello.com/1/OAuthAuthorizeToken";
 // 1. Get a request token and redirect user to Trello for authorization
 // This is now an onRequest function to handle CORS preflight correctly.
-exports.trelloGetRequestToken = (0, https_1.onRequest)(async (req, res) => {
+exports.trelloGetRequestToken = (0, https_1.onRequest)({ secrets: ["TRELLO_API_KEY", "TRELLO_API_SECRET"] }, async (req, res) => {
     corsHandler(req, res, async () => {
         // Authentication check for onRequest (callable-like)
         const authorization = req.headers.authorization;
@@ -41,7 +38,7 @@ exports.trelloGetRequestToken = (0, https_1.onRequest)(async (req, res) => {
         }
         const userId = decodedToken.uid;
         // The client-side request body is expected to be { data: { origin: '...' } }
-        const clientOrigin = req.body.data.origin || 'https://taskwiseai-v0.web.app';
+        const clientOrigin = req.body.origin || 'https://taskwiseai-v0.web.app';
         const callbackUrl = `${clientOrigin}/auth/trello/callback`;
         const trelloApiKey = process.env.TRELLO_API_KEY;
         if (!trelloApiKey) {
@@ -72,7 +69,7 @@ exports.trelloGetRequestToken = (0, https_1.onRequest)(async (req, res) => {
                 createdAt: admin.firestore.FieldValue.serverTimestamp(),
             });
             const authUrl = `${AUTHORIZE_URL}?oauth_token=${oauth_token}&name=TaskWiseAI&scope=read,write&expiration=never`;
-            res.status(200).json({ data: { authUrl } }); // Wrap response in `data` object to match client expectation
+            res.status(200).json({ authUrl });
         }
         catch (error) {
             firebase_functions_1.logger.error("Error getting Trello request token:", error);
@@ -81,7 +78,7 @@ exports.trelloGetRequestToken = (0, https_1.onRequest)(async (req, res) => {
     });
 });
 // 2. Exchange the request token for a long-lived access token
-exports.trelloGetAccessToken = (0, https_1.onCall)({ cors: true }, async (request) => {
+exports.trelloGetAccessToken = (0, https_1.onCall)({ secrets: ["TRELLO_API_KEY", "TRELLO_API_SECRET"], cors: true }, async (request) => {
     if (!request.auth) {
         throw new https_1.HttpsError("unauthenticated", "The function must be called while authenticated.");
     }

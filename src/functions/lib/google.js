@@ -3,7 +3,6 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.refreshGoogleAccessToken = exports.revokeGoogleUserTokens = exports.googleAuthCallback = exports.getGoogleAuthUrl = void 0;
 // src/functions/google.ts
 const https_1 = require("firebase-functions/v2/https");
-const options_1 = require("firebase-functions/v2/options");
 const firebase_functions_1 = require("firebase-functions");
 const admin = require("firebase-admin");
 const node_fetch_1 = require("node-fetch");
@@ -11,11 +10,9 @@ if (admin.apps.length === 0) {
     admin.initializeApp();
 }
 const db = admin.firestore();
-// Set the region for all functions in this file
-(0, options_1.setGlobalOptions)({ region: "us-central1" });
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
-const GOOGLE_TASKS_SCOPE = "https://www.googleapis.com/auth/tasks";
+const GOOGLE_TASKS_SCOPES = "https://www.googleapis.com/auth/tasks https://www.googleapis.com/auth/tasks.readonly";
 const GOOGLE_CALLBACK_FUNCTION_URL = `https://us-central1-taskwiseai-v0.cloudfunctions.net/googleAuthCallback`;
 exports.getGoogleAuthUrl = (0, https_1.onCall)({ secrets: ["GOOGLEOAUTH_CLIENT_ID"], cors: true }, (request) => {
     if (!request.auth) {
@@ -33,7 +30,7 @@ exports.getGoogleAuthUrl = (0, https_1.onCall)({ secrets: ["GOOGLEOAUTH_CLIENT_I
         client_id: googleClientId,
         redirect_uri: GOOGLE_CALLBACK_FUNCTION_URL,
         response_type: 'code',
-        scope: GOOGLE_TASKS_SCOPE,
+        scope: GOOGLE_TASKS_SCOPES,
         access_type: 'offline',
         prompt: 'consent',
         state: state,
