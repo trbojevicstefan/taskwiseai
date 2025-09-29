@@ -18,7 +18,7 @@ env:
   - variable: SLACK_CLIENT_SECRET
     secret: SLACK_CLIENT_SECRET
   - variable: NEXT_PUBLIC_GOOGLE_REDIRECT_URI
-    value: https://app.taskwise.ai/auth/google/callback
+    value: https://us-central1-taskwiseai-v0.cloudfunctions.net/googleAuthCallback
   - variable: NEXT_PUBLIC_FIREBASE_API_KEY
     secret: NEXT_PUBLIC_FIREBASE_API_KEY
   - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN

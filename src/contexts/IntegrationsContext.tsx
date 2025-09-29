@@ -41,10 +41,8 @@ interface IntegrationsContextType {
 
 const IntegrationsContext = createContext<IntegrationsContextType | undefined>(undefined);
 
-const GOOGLE_TASKS_SCOPE = "https://www.googleapis.com/auth/tasks";
-
 export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
-  const { user } = useAuth();
+  const { user, refreshUserProfile } = useAuth();
   const { toast } = useToast();
   // Google State
   const [googleTokenInfo, setGoogleTokenInfo] = useState<ClientSideGoogleTokenInfo | null>(null);
@@ -134,27 +132,25 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       toast({ title: "Authentication Error", description: "You must be logged in.", variant: "destructive" });
       return;
     }
-    const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+    try {
+        const { app } = getFirebaseServices();
+        if (!app) throw new Error("Firebase not initialized");
+        const functions = getFunctions(app, 'us-central1');
+        const getGoogleAuthUrlFn = httpsCallable(functions, 'getGoogleAuthUrl');
+        
+        const result = await getGoogleAuthUrlFn({ origin: window.location.origin });
+        const { authUrl } = result.data as { authUrl: string };
 
-    if (!googleClientId) {
-      console.error("Google Client ID is not configured in .env. Ensure NEXT_PUBLIC_GOOGLE_CLIENT_ID is set.");
-      toast({ title: "Configuration Error", description: "Google integration is not properly configured.", variant: "destructive" });
-      return;
+        if (!authUrl) {
+            throw new Error("Could not get Google authentication URL from server.");
+        }
+        
+        window.location.href = authUrl;
+    } catch (error: any) {
+        console.error("Error initiating Google Tasks connection:", error);
+        const errorMessage = error.details?.message || error.message || "Could not connect to Google Tasks.";
+        toast({ title: "Connection Error", description: errorMessage, variant: "destructive" });
     }
-    
-    const redirectUri = `${window.location.origin}/auth/google/callback`;
-
-    const oauth2Endpoint = 'https://accounts.google.com/o/oauth2/v2/auth';
-    const params = {
-      client_id: googleClientId,
-      redirect_uri: redirectUri,
-      response_type: 'code',
-      scope: GOOGLE_TASKS_SCOPE,
-      access_type: 'offline', 
-      prompt: 'consent', 
-    };
-    const queryString = new URLSearchParams(params).toString();
-    window.location.href = `${oauth2Endpoint}?${queryString}`;
   };
 
 
@@ -168,7 +164,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
     try {
       const { app } = getFirebaseServices();
       if (!app) throw new Error("Firebase not initialized");
-      const functions = getFunctions(app);
+      const functions = getFunctions(app, 'us-central1');
       const revokeGoogleTokensFn = httpsCallable(functions, 'revokeGoogleUserTokens'); 
       await revokeGoogleTokensFn();
       // After backend revokes, trigger a state refresh
@@ -192,7 +188,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       try {
         const { app } = getFirebaseServices();
         if (!app) throw new Error("Firebase not initialized");
-        const functions = getFunctions(app);
+        const functions = getFunctions(app, 'us-central1');
         const refreshGoogleAccessTokenFn = httpsCallable(functions, 'refreshGoogleAccessToken');
         await refreshGoogleAccessTokenFn();
         await fetchGoogleTokens(); 

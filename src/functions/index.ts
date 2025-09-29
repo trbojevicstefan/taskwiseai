@@ -10,4 +10,4 @@ if (admin.apps.length === 0) {
 export { generalWebhook } from "./generalWebhook";
 export { generateWebhookToken } from "./generateWebhookToken";
 export { getSlackAuthUrl, slackOauthCallback, slackRevokeTokens, fetchSlackChannels, shareTasksToSlack } from "./slack";
-export { exchangeAuthCodeForGoogleTokens, revokeGoogleUserTokens, refreshGoogleAccessToken } from "./google";
+export { getGoogleAuthUrl, googleAuthCallback, revokeGoogleUserTokens, refreshGoogleAccessToken } from "./google";
