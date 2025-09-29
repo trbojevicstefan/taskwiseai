@@ -4,6 +4,9 @@ import { setGlobalOptions } from "firebase-functions/v2/options";
 import { logger } from "firebase-functions";
 import * as admin from "firebase-admin";
 import fetch from "node-fetch";
+import * as cors from "cors";
+
+const corsHandler = cors({ origin: true });
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
