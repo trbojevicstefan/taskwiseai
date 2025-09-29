@@ -212,13 +212,29 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
   const connectTrello = async () => {
     if (!user) return;
     try {
-        const { app } = getFirebaseServices();
-        if (!app) throw new Error("Firebase not initialized");
-        const functions = getFunctions(app, 'us-central1');
-        const getTrelloAuthUrlFn = httpsCallable(functions, 'trello-getRequestToken');
-        const result = await getTrelloAuthUrlFn({ origin: window.location.origin });
+        const { app, auth } = getFirebaseServices();
+        if (!app || !auth.currentUser) throw new Error("Firebase not initialized or user not logged in");
+        
+        // This now calls an onRequest function, so we use fetch.
+        const idToken = await auth.currentUser.getIdToken(true);
+        const response = await fetch('https://us-central1-taskwiseai-v0.cloudfunctions.net/trello-getRequestToken', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({ data: { origin: window.location.origin } }),
+        });
+
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.error || 'Failed to get Trello auth URL.');
+        }
+
+        const result = await response.json();
         const { authUrl } = result.data as { authUrl: string };
         window.location.href = authUrl;
+
     } catch (error) {
         console.error("Error getting Trello auth URL", error);
         toast({ title: "Trello Connection Error", description: "Could not initiate connection with Trello.", variant: "destructive" });

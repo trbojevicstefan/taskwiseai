@@ -7,8 +7,6 @@ const options_1 = require("firebase-functions/v2/options");
 const firebase_functions_1 = require("firebase-functions");
 const admin = require("firebase-admin");
 const node_fetch_1 = require("node-fetch");
-const cors = require("cors");
-const corsHandler = cors({ origin: true });
 if (admin.apps.length === 0) {
     admin.initializeApp();
 }
