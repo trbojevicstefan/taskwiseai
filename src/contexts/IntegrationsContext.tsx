@@ -210,24 +210,53 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
     return googleTokenInfo.accessToken;
   }, [user, googleTokenInfo, toast]);
 
-  const connectTrello = async () => {
-    if (!user) return;
+  const connectTrello = useCallback(async () => {
+    if (!user) {
+        toast({ title: "Authentication Error", description: "You must be logged in to connect Trello.", variant: "destructive" });
+        return;
+    }
+    
     try {
-        const { app } = getFirebaseServices();
-        if (!app) throw new Error("Firebase not initialized");
+        const { app, auth } = getFirebaseServices();
+        if (!app || !auth?.currentUser) throw new Error("Firebase not initialized or user not logged in.");
+        
         const functions = getFunctions(app, 'us-central1');
         const trelloGetRequestTokenFn = httpsCallable(functions, 'trelloGetRequestToken');
 
         const result: HttpsCallableResult = await trelloGetRequestTokenFn({ origin: window.location.origin });
-
+        
         const { authUrl } = result.data as { authUrl: string };
-        window.location.href = authUrl;
+
+        if (!authUrl) {
+            throw new Error("Could not get Trello authentication URL from server.");
+        }
+
+        const popup = window.open(authUrl, 'trelloAuth', 'width=600,height=700');
+        
+        const messageListener = async (event: MessageEvent) => {
+            if (event.source !== popup) return;
+
+            if (event.data.type === 'trelloAuthSuccess') {
+                toast({ title: "Trello Connected!", description: "Your Trello account has been successfully linked." });
+                await triggerTokenFetch();
+                window.removeEventListener('message', messageListener);
+                if(popup) popup.close();
+            } else if (event.data.type === 'trelloAuthError') {
+                toast({ title: "Trello Connection Failed", description: event.data.message || "An unknown error occurred.", variant: "destructive" });
+                window.removeEventListener('message', messageListener);
+                if(popup) popup.close();
+            }
+        };
+
+        window.addEventListener('message', messageListener);
 
     } catch (error: any) {
-        console.error("Error getting Trello auth URL", error);
-        toast({ title: "Trello Connection Error", description: error.message || "Could not initiate connection with Trello.", variant: "destructive" });
+        console.error("Error initiating Trello connection:", error);
+        const errorMessage = error.details?.message || error.message || "Could not connect to Trello.";
+        toast({ title: "Connection Error", description: errorMessage, variant: "destructive" });
     }
-  };
+  }, [user, toast, triggerTokenFetch]);
+
 
   const disconnectTrello = async () => {
       if (!user) return;

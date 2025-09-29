@@ -2,29 +2,31 @@
 "use client";
 
 import { useEffect, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useIntegrations } from '@/contexts/IntegrationsContext';
+import { useSearchParams } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getFirebaseServices } from '@/lib/firebase/config';
 import { useAuth } from '@/contexts/AuthContext';
 
 
 function TrelloCallbackContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const { triggerTokenFetch } = useIntegrations();
   const { user } = useAuth();
-  const { toast } = useToast();
 
   useEffect(() => {
+    // This effect runs inside the popup window.
     const oauthToken = searchParams.get('oauth_token');
     const oauthVerifier = searchParams.get('oauth_verifier');
 
+    if (!window.opener) {
+        // This page should only be opened as a popup.
+        // You can show an error or close it.
+        window.close();
+        return;
+    }
+
     if (oauthToken && oauthVerifier && user) {
         const exchangeTokens = async () => {
-            toast({ title: 'Finalizing Trello Connection...', description: 'Please wait while we verify your account.' });
             try {
                 const { app } = getFirebaseServices();
                 const functions = getFunctions(app, 'us-central1');
@@ -32,37 +34,39 @@ function TrelloCallbackContent() {
 
                 await trelloGetAccessTokenFn({ oauth_token: oauthToken, oauth_verifier: oauthVerifier });
 
-                toast({ title: 'Trello Connected!', description: 'Your Trello account has been successfully linked.' });
-                await triggerTokenFetch(); // Refresh integrations context
-                router.replace('/settings');
+                // Send success message to parent window and close self
+                window.opener.postMessage({ type: 'trelloAuthSuccess' }, window.location.origin);
 
             } catch (error: any) {
                 console.error("Error exchanging Trello tokens:", error);
-                const errorMessage = error.details?.message || "Could not connect your Trello account. Please try again from Settings.";
-                toast({
-                    title: 'Trello Connection Failed',
-                    description: errorMessage,
-                    variant: 'destructive'
-                });
-                 router.replace('/settings');
+                const errorMessage = error.details?.message || "Could not connect your Trello account.";
+                
+                // Send error message to parent window
+                window.opener.postMessage({ type: 'trelloAuthError', message: errorMessage }, window.location.origin);
+            } finally {
+                // Always close the popup
+                window.close();
             }
         };
 
         exchangeTokens();
 
-    } else if (!user) {
-        // This case handles when the component loads before the user object is available.
-        // We don't want to show an error immediately, just wait for the user object.
-        // The parent useEffect in AuthProvider will handle redirects if the user is truly not logged in.
+    } else if (user === null) {
+         // If the user context isn't loaded yet, just wait.
+         // This prevents errors on initial load of the popup.
+    } else {
+        // Handle cases where tokens are missing
+        window.opener.postMessage({ type: 'trelloAuthError', message: 'Trello authorization was incomplete. Please try again.' }, window.location.origin);
+        window.close();
     }
 
-  }, [router, searchParams, toast, user, triggerTokenFetch]);
+  }, [searchParams, user]);
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-background p-4">
       <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
-      <p className="text-lg text-muted-foreground">Connecting to Trello...</p>
-      <p className="text-sm text-muted-foreground">Please wait, you will be redirected shortly.</p>
+      <p className="text-lg text-muted-foreground">Finalizing Trello Connection...</p>
+      <p className="text-sm text-muted-foreground">Please wait, this window will close automatically.</p>
     </div>
   );
 }
