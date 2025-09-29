@@ -2,7 +2,6 @@
 // src/functions/slack.ts
 
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
-import { setGlobalOptions } from "firebase-functions/v2/options";
 import { logger } from "firebase-functions";
 import * as admin from "firebase-admin";
 import fetch from "node-fetch";
@@ -12,9 +11,6 @@ if (admin.apps.length === 0) {
   admin.initializeApp();
 }
 const db = admin.firestore();
-
-// Set the region for all functions in this file
-setGlobalOptions({ region: "us-central1" });
 
 const SLACK_CALLBACK_FUNCTION_URL = `https://us-central1-taskwiseai-v0.cloudfunctions.net/slackOauthCallback`;
 

@@ -223,7 +223,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${idToken}`,
             },
-            body: JSON.stringify({ data: { origin: window.location.origin } }),
+            body: JSON.stringify({ origin: window.location.origin }),
         });
 
         if (!response.ok) {
@@ -232,7 +232,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
         }
 
         const result = await response.json();
-        const { authUrl } = result.data as { authUrl: string };
+        const { authUrl } = result as { authUrl: string };
         window.location.href = authUrl;
 
     } catch (error) {

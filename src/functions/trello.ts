@@ -1,6 +1,5 @@
 // src/functions/trello.ts
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
-import { setGlobalOptions } from "firebase-functions/v2/options";
 import { logger } from "firebase-functions";
 import * as admin from "firebase-admin";
 import fetch from "node-fetch";
@@ -13,16 +12,13 @@ if (admin.apps.length === 0) {
 }
 const db = admin.firestore();
 
-// Set the region for all functions in this file
-setGlobalOptions({ region: "us-central1", secrets: ["TRELLO_API_KEY", "TRELLO_API_SECRET"] });
-
 const REQUEST_TOKEN_URL = "https://trello.com/1/OAuthGetRequestToken";
 const ACCESS_TOKEN_URL = "https://trello.com/1/OAuthGetAccessToken";
 const AUTHORIZE_URL = "https://trello.com/1/OAuthAuthorizeToken";
 
 // 1. Get a request token and redirect user to Trello for authorization
 // This is now an onRequest function to handle CORS preflight correctly.
-export const trelloGetRequestToken = onRequest(async (req, res) => {
+export const trelloGetRequestToken = onRequest({ secrets: ["TRELLO_API_KEY", "TRELLO_API_SECRET"] }, async (req, res) => {
     corsHandler(req, res, async () => {
         // Authentication check for onRequest (callable-like)
         const authorization = req.headers.authorization;
@@ -44,7 +40,7 @@ export const trelloGetRequestToken = onRequest(async (req, res) => {
         
         const userId = decodedToken.uid;
         // The client-side request body is expected to be { data: { origin: '...' } }
-        const clientOrigin = req.body.data.origin || 'https://taskwiseai-v0.web.app';
+        const clientOrigin = req.body.origin || 'https://taskwiseai-v0.web.app';
         const callbackUrl = `${clientOrigin}/auth/trello/callback`;
 
         const trelloApiKey = process.env.TRELLO_API_KEY;
@@ -82,7 +78,7 @@ export const trelloGetRequestToken = onRequest(async (req, res) => {
             });
 
             const authUrl = `${AUTHORIZE_URL}?oauth_token=${oauth_token}&name=TaskWiseAI&scope=read,write&expiration=never`;
-            res.status(200).json({ data: { authUrl } }); // Wrap response in `data` object to match client expectation
+            res.status(200).json({ authUrl });
 
         } catch (error: any) {
             logger.error("Error getting Trello request token:", error);
@@ -93,7 +89,7 @@ export const trelloGetRequestToken = onRequest(async (req, res) => {
 
 
 // 2. Exchange the request token for a long-lived access token
-export const trelloGetAccessToken = onCall({ cors: true }, async (request) => {
+export const trelloGetAccessToken = onCall({ secrets: ["TRELLO_API_KEY", "TRELLO_API_SECRET"], cors: true }, async (request) => {
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
     }

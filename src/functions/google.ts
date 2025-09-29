@@ -1,6 +1,5 @@
 // src/functions/google.ts
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
-import { setGlobalOptions } from "firebase-functions/v2/options";
 import { logger } from "firebase-functions";
 import * as admin from "firebase-admin";
 import fetch from "node-fetch";
@@ -10,12 +9,9 @@ if (admin.apps.length === 0) {
 }
 const db = admin.firestore();
 
-// Set the region for all functions in this file
-setGlobalOptions({ region: "us-central1" });
-
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
-const GOOGLE_TASKS_SCOPE = "https://www.googleapis.com/auth/tasks";
+const GOOGLE_TASKS_SCOPES = "https://www.googleapis.com/auth/tasks https://www.googleapis.com/auth/tasks.readonly";
 const GOOGLE_CALLBACK_FUNCTION_URL = `https://us-central1-taskwiseai-v0.cloudfunctions.net/googleAuthCallback`;
 
 export const getGoogleAuthUrl = onCall({ secrets: ["GOOGLEOAUTH_CLIENT_ID"], cors: true }, (request) => {
@@ -37,7 +33,7 @@ export const getGoogleAuthUrl = onCall({ secrets: ["GOOGLEOAUTH_CLIENT_ID"], cor
         client_id: googleClientId,
         redirect_uri: GOOGLE_CALLBACK_FUNCTION_URL,
         response_type: 'code',
-        scope: GOOGLE_TASKS_SCOPE,
+        scope: GOOGLE_TASKS_SCOPES,
         access_type: 'offline',
         prompt: 'consent',
         state: state,
