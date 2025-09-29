@@ -28,7 +28,7 @@ function TrelloCallbackContent() {
             try {
                 const { app } = getFirebaseServices();
                 const functions = getFunctions(app, 'us-central1');
-                const trelloGetAccessTokenFn = httpsCallable(functions, 'trello-getAccessToken');
+                const trelloGetAccessTokenFn = httpsCallable(functions, 'trelloGetAccessToken');
 
                 await trelloGetAccessTokenFn({ oauth_token: oauthToken, oauth_verifier: oauthVerifier });
 
