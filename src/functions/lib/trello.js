@@ -37,7 +37,7 @@ exports.trelloGetRequestToken = (0, https_1.onRequest)({ secrets: ["TRELLO_API_K
             return;
         }
         const userId = decodedToken.uid;
-        // The client-side request body is expected to be { data: { origin: '...' } }
+        // The client-side request body is expected to be { data: { origin: '...' } } for onCall, but for fetch it's just the body.
         const clientOrigin = req.body.origin || 'https://taskwiseai-v0.web.app';
         const callbackUrl = `${clientOrigin}/auth/trello/callback`;
         const trelloApiKey = process.env.TRELLO_API_KEY;
