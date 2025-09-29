@@ -1,4 +1,3 @@
-
 // src/functions/trello.ts
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
@@ -6,7 +5,11 @@ import * as admin from "firebase-admin";
 import fetch from "node-fetch";
 import * as cors from "cors";
 
-const corsHandler = cors({ origin: true });
+// Correctly configure cors to handle preflight requests and required headers
+const corsHandler = cors({
+    origin: true, // This allows all origins, suitable for development. For production, you might restrict this.
+    allowedHeaders: ['Content-Type', 'Authorization'], // Explicitly allow the Authorization header
+});
 
 if (admin.apps.length === 0) {
   admin.initializeApp();
@@ -17,11 +20,15 @@ const REQUEST_TOKEN_URL = "https://trello.com/1/OAuthGetRequestToken";
 const ACCESS_TOKEN_URL = "https://trello.com/1/OAuthGetAccessToken";
 const AUTHORIZE_URL = "https://trello.com/1/OAuthAuthorizeToken";
 
+
 // 1. Get a request token and redirect user to Trello for authorization
-// This is now an onRequest function to handle CORS preflight correctly.
-export const trelloGetRequestToken = onRequest({ secrets: ["TRELLO_API_KEY", "TRELLO_API_SECRET"] }, async (req, res) => {
+export const trelloGetRequestToken = onRequest({ secrets: ["TRELLO_API_KEY", "TRELLO_API_SECRET"] }, (req, res) => {
+    // IMPORTANT: The corsHandler now wraps the entire function logic.
+    // It will automatically handle the OPTIONS preflight request and send a 204 response.
+    // Only if the request is not a preflight (e.g., POST), it will proceed to the async callback.
     corsHandler(req, res, async () => {
-        // Authentication check for onRequest (callable-like)
+
+        // Authentication check. This will now only run for the actual POST request, not the OPTIONS preflight.
         const authorization = req.headers.authorization;
         if (!authorization || !authorization.startsWith("Bearer ")) {
           logger.error("Request is not authenticated.");
@@ -40,7 +47,6 @@ export const trelloGetRequestToken = onRequest({ secrets: ["TRELLO_API_KEY", "TR
         }
         
         const userId = decodedToken.uid;
-        // The client-side request body is expected to be { data: { origin: '...' } } for onCall, but for fetch it's just the body.
         const clientOrigin = req.body.origin || 'https://taskwiseai-v0.web.app';
         const callbackUrl = `${clientOrigin}/auth/trello/callback`;
 
