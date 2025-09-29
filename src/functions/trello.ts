@@ -1,5 +1,6 @@
+
 // src/functions/trello.ts
-import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
 import * as admin from "firebase-admin";
 import fetch from "node-fetch";
@@ -13,7 +14,7 @@ const AUTHORIZE_URL = "https://trello.com/1/OAuthAuthorizeToken";
 
 
 // 1) Get request token - REFACTORED TO onCall to handle CORS automatically
-export const trelloGetRequestToken = onCall({ secrets: ["TRELLO_API_KEY", "TRELLO_API_SECRET"], cors: true }, async (request) => {
+export const trelloGetRequestToken = onCall({ secrets: ["TRELLO_API_KEY", "TRELLO_API_SECRET"] }, async (request) => {
   if (!request.auth) {
     logger.error("Request is not authenticated.");
     throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
@@ -66,7 +67,7 @@ export const trelloGetRequestToken = onCall({ secrets: ["TRELLO_API_KEY", "TRELL
 
 
 // 2. Exchange the request token for a long-lived access token
-export const trelloGetAccessToken = onCall({ secrets: ["TRELLO_API_KEY", "TRELLO_API_SECRET"], cors: true }, async (request) => {
+export const trelloGetAccessToken = onCall({ secrets: ["TRELLO_API_KEY", "TRELLO_API_SECRET"] }, async (request) => {
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
