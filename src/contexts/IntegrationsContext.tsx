@@ -214,9 +214,9 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
     try {
         const { app } = getFirebaseServices();
         if (!app) throw new Error("Firebase not initialized");
-        const functions = getFunctions(app);
-        const getTrelloAuthUrl = httpsCallable(functions, 'trello-getRequestToken');
-        const result = await getTrelloAuthUrl();
+        const functions = getFunctions(app, 'us-central1');
+        const getTrelloAuthUrlFn = httpsCallable(functions, 'trello-getRequestToken');
+        const result = await getTrelloAuthUrlFn({ origin: window.location.origin });
         const { authUrl } = result.data as { authUrl: string };
         window.location.href = authUrl;
     } catch (error) {
@@ -229,8 +229,12 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       if (!user) return;
       setIsLoadingTrelloConnection(true);
       try {
-          await deleteTrelloToken(user.uid);
-          setTrelloToken(null);
+          const { app } = getFirebaseServices();
+          if (!app) throw new Error("Firebase not initialized");
+          const functions = getFunctions(app, 'us-central1');
+          const trelloRevokeTokenFn = httpsCallable(functions, 'trello-revokeToken');
+          await trelloRevokeTokenFn();
+          await triggerTokenFetch();
           toast({ title: "Trello Disconnected", description: "Successfully disconnected from Trello." });
       } catch (error) {
           console.error("Error disconnecting Trello", error);

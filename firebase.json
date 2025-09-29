@@ -38,7 +38,9 @@
         "SLACK_CLIENT_ID",
         "SLACK_CLIENT_SECRET",
         "GOOGLEOAUTH_CLIENT_ID",
-        "GOOGLEOAUTH_CLIENT_SECRET"
+        "GOOGLEOAUTH_CLIENT_SECRET",
+        "TRELLO_API_KEY",
+        "TRELLO_API_SECRET"
       ]
     }
   ],

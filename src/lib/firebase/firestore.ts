@@ -498,21 +498,12 @@ export const deleteGoogleUserTokens = async (userId: string): Promise<void> => {
 };
 
 export const getTrelloToken = async (userId: string): Promise<TrelloTokenInfo | null> => {
-    const { db } = getFirebaseServices();
-    if (!db) return null;
-    const docRef = doc(db, integrationsPath(userId), TRELLO_DOC_ID);
-    const docSnap = await getDoc(docRef);
-    if (docSnap.exists()) {
-        return docSnap.data() as TrelloTokenInfo;
-    }
-    return null;
+    const doc = await getDocument<TrelloTokenInfo>(integrationsPath(userId), TRELLO_DOC_ID);
+    return doc;
 };
 
 export const deleteTrelloToken = async (userId: string): Promise<void> => {
-    const { db } = getFirebaseServices();
-    if (!db) throw new Error("Firestore not initialized.");
-    const docRef = doc(db, integrationsPath(userId), TRELLO_DOC_ID);
-    await deleteDoc(docRef);
+    await deleteDocument(integrationsPath(userId), TRELLO_DOC_ID);
 };
 
 // Slack specific functions

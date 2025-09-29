@@ -1,0 +1,159 @@
+// src/functions/trello.ts
+import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { setGlobalOptions } from "firebase-functions/v2/options";
+import { logger } from "firebase-functions";
+import * as admin from "firebase-admin";
+import fetch from "node-fetch";
+
+if (admin.apps.length === 0) {
+  admin.initializeApp();
+}
+const db = admin.firestore();
+
+// Set the region for all functions in this file
+setGlobalOptions({ region: "us-central1", secrets: ["TRELLO_API_KEY", "TRELLO_API_SECRET"] });
+
+const REQUEST_TOKEN_URL = "https://trello.com/1/OAuthGetRequestToken";
+const ACCESS_TOKEN_URL = "https://trello.com/1/OAuthGetAccessToken";
+const AUTHORIZE_URL = "https://trello.com/1/OAuthAuthorizeToken";
+
+// 1. Get a request token and redirect user to Trello for authorization
+export const trelloGetRequestToken = onCall({ cors: true }, async (request) => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
+    }
+    const userId = request.auth.uid;
+    const clientOrigin = request.data.origin || 'https://taskwiseai-v0.web.app';
+    const callbackUrl = `${clientOrigin}/auth/trello/callback`; // Trello will redirect here
+
+    const trelloApiKey = process.env.TRELLO_API_KEY;
+    if (!trelloApiKey) {
+        logger.error("Trello API Key is not configured.");
+        throw new HttpsError("internal", "Server configuration error for Trello integration.");
+    }
+
+    const params = new URLSearchParams({
+        oauth_consumer_key: trelloApiKey,
+        oauth_signature_method: "PLAINTEXT",
+        oauth_timestamp: Math.floor(Date.now() / 1000).toString(),
+        oauth_nonce: Math.random().toString(36).substring(2, 15),
+        oauth_version: "1.0",
+        oauth_callback: callbackUrl,
+        oauth_signature: `${process.env.TRELLO_API_SECRET}&`,
+    });
+
+    try {
+        const response = await fetch(`${REQUEST_TOKEN_URL}?${params.toString()}`, { method: 'POST' });
+        const text = await response.text();
+        const responseParams = new URLSearchParams(text);
+
+        const oauth_token = responseParams.get("oauth_token");
+        const oauth_token_secret = responseParams.get("oauth_token_secret");
+
+        if (!oauth_token || !oauth_token_secret) {
+            throw new Error("Failed to get request token from Trello.");
+        }
+
+        // Store the temporary secret to verify the callback
+        await db.collection(`users/${userId}/integrations`).doc('trelloTemp').set({
+            requestTokenSecret: oauth_token_secret,
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+
+        const authUrl = `${AUTHORIZE_URL}?oauth_token=${oauth_token}&name=TaskWiseAI&scope=read,write&expiration=never`;
+        return { authUrl };
+
+    } catch (error: any) {
+        logger.error("Error getting Trello request token:", error);
+        throw new HttpsError("internal", "Could not initiate Trello connection.");
+    }
+});
+
+
+// 2. Exchange the request token for a long-lived access token
+export const trelloGetAccessToken = onCall({ cors: true }, async (request) => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
+    }
+
+    const { oauth_token, oauth_verifier } = request.data;
+    if (!oauth_token || !oauth_verifier) {
+        throw new HttpsError("invalid-argument", "Missing oauth_token or oauth_verifier.");
+    }
+    
+    const userId = request.auth.uid;
+    const tempRef = db.collection(`users/${userId}/integrations`).doc('trelloTemp');
+    const tempDoc = await tempRef.get();
+
+    if (!tempDoc.exists) {
+        throw new HttpsError("not-found", "Trello authentication session expired or not found. Please try again.");
+    }
+
+    const { requestTokenSecret } = tempDoc.data() as any;
+
+    const trelloApiKey = process.env.TRELLO_API_KEY;
+    if (!trelloApiKey) {
+        throw new HttpsError("internal", "Server configuration error.");
+    }
+
+    const params = new URLSearchParams({
+        oauth_consumer_key: trelloApiKey,
+        oauth_token: oauth_token,
+        oauth_verifier: oauth_verifier,
+        oauth_signature_method: "PLAINTEXT",
+        oauth_timestamp: Math.floor(Date.now() / 1000).toString(),
+        oauth_nonce: Math.random().toString(36).substring(2, 15),
+        oauth_version: "1.0",
+        oauth_signature: `${process.env.TRELLO_API_SECRET}&${requestTokenSecret}`,
+    });
+
+    try {
+        const response = await fetch(`${ACCESS_TOKEN_URL}?${params.toString()}`, { method: 'POST' });
+        const text = await response.text();
+        const responseParams = new URLSearchParams(text);
+
+        const accessToken = responseParams.get("oauth_token");
+        const tokenSecret = responseParams.get("oauth_token_secret");
+
+        if (!accessToken || !tokenSecret) {
+            throw new Error("Failed to exchange tokens with Trello.");
+        }
+
+        // Store the permanent access token
+        const batch = db.batch();
+        const integrationRef = db.collection(`users/${userId}/integrations`).doc('trello');
+        batch.set(integrationRef, {
+            accessToken,
+            tokenSecret,
+            lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        batch.delete(tempRef); // Clean up the temporary secret
+        await batch.commit();
+        
+        logger.info(`Successfully stored Trello access token for user ${userId}.`);
+        return { success: true, message: "Trello connected successfully." };
+
+    } catch (error: any) {
+        logger.error("Error getting Trello access token:", error);
+        throw new HttpsError("internal", "Could not finalize Trello connection.");
+    }
+});
+
+
+// 3. Revoke Trello access by deleting the token
+export const trelloRevokeToken = onCall({ cors: true }, async (request) => {
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
+    }
+    const userId = request.auth.uid;
+    const integrationRef = db.collection(`users/${userId}/integrations`).doc('trello');
+
+    try {
+        await integrationRef.delete();
+        logger.info(`Successfully revoked Trello access for user ${userId}.`);
+        return { success: true, message: "Trello has been disconnected." };
+    } catch (error: any) {
+        logger.error("Error revoking Trello token:", error);
+        throw new HttpsError("internal", "Could not disconnect Trello.");
+    }
+});
