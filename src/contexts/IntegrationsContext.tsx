@@ -143,7 +143,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
         const functions = getFunctions(app, 'us-central1');
         const getGoogleAuthUrlFn = httpsCallable(functions, 'getGoogleAuthUrl');
         
-        const result = await getGoogleAuthUrlFn({ redirectUri: redirectUri });
+        const result = await getGoogleAuthUrlFn({ redirectUri: redirectUri, origin: window.location.origin });
         const { authUrl } = result.data as { authUrl: string };
 
         if (!authUrl) {

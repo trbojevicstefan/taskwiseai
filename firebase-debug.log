@@ -1,0 +1,37 @@
+[debug] [2025-09-30T14:51:07.261Z] ----------------------------------------------------------------------
+[debug] [2025-09-30T14:51:07.279Z] Command:       /nix/store/ws50yvm6vzlzf7jzz6n7xh4szddrack1-nodejs-20.19.1/bin/node /home/user/.global_modules/bin/firebase deploy --only functions
+[debug] [2025-09-30T14:51:07.280Z] CLI Version:   14.15.2
+[debug] [2025-09-30T14:51:07.283Z] Platform:      linux
+[debug] [2025-09-30T14:51:07.283Z] Node Version:  v20.19.1
+[debug] [2025-09-30T14:51:07.283Z] Time:          Tue Sep 30 2025 14:51:07 GMT+0000 (Coordinated Universal Time)
+[debug] [2025-09-30T14:51:07.284Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2025-09-30T14:51:08.286Z] Field "/functions" in "firebase.json" is possibly invalid: must be object
+[debug] [2025-09-30T14:51:08.287Z] Object "/functions/0" in "firebase.json" has unknown property: {"additionalProperty":"secrets"}
+[debug] [2025-09-30T14:51:08.287Z] Field "/functions" in "firebase.json" is possibly invalid: must match a schema in anyOf
+[debug] [2025-09-30T14:51:08.292Z] Checked if tokens are valid: true, expires at: 1759245641457
+[debug] [2025-09-30T14:51:08.292Z] Checked if tokens are valid: true, expires at: 1759245641457
+[debug] [2025-09-30T14:51:08.298Z] >>> [apiv2][query] GET https://monospace-pa.googleapis.com/v1/workspaces/taskwiseai-v0-60219571 [none]
+[debug] [2025-09-30T14:51:09.302Z] <<< [apiv2][status] GET https://monospace-pa.googleapis.com/v1/workspaces/taskwiseai-v0-60219571 200
+[debug] [2025-09-30T14:51:09.303Z] <<< [apiv2][body] GET https://monospace-pa.googleapis.com/v1/workspaces/taskwiseai-v0-60219571 {"workspaceId":"taskwiseai-v0-60219571","name":"TaskWiseAI V0","workspaceRedirectUrl":"firebase-taskwiseai-v0-1756991125526.cluster-jbb3mjctu5cbgsi6hwq6u4btwe.cloudworkstations.dev","status":"WORKSPACE_STATUS_RUNNING","lastAccessDatetime":"2025-09-30T14:18:34.012853Z","workspaceTemplate":"WORKSPACE_TEMPLATE_CAPRA_BUILDER","owner":"SELF","serviceAccountEmail":"msp-3484769012403280639@monospace-1.iam.gserviceaccount.com","ownerEmail":"trbojevic.stefan@gmail.com","workspaceImageUrl":"https://www.gstatic.com/monospace/250314/workspace-prototype-192.png","templateArgs":"{}","templateRepoUrl":"file:///usr/local/monospace/templates/private/_capra_next","workstationAccessToken":"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL2Nsb3VkLmdvb2dsZS5jb20vd29ya3N0YXRpb25zIiwiYXVkIjoiZmlyZWJhc2UtdGFza3dpc2VhaS12MC0xNzU2OTkxMTI1NTI2LmNsdXN0ZXItamJiM21qY3R1NWNiZ3NpNmh3cTZ1NGJ0d2UuY2xvdWR3b3Jrc3RhdGlvbnMuZGV2IiwiaWF0IjoxNzU5MjQzODY5LCJleHAiOjE3NTkzMzAyNjh9.3jbngacovcvhMu71GHwXDVDhh0ZDLznyFK4VG_-vifWep7_wp33kPUl9JerK18WIrdYDEhEzlfzl1XnN1XbAAhE4s3k0xzxWCqTlsBZrzUECwv50IGzqgIEeDY9Mt6YM7Zry-mvMn6C1MS2yq5MRqLJirwn8UK9Q_F11skcRWasEa1p9aODppODNMIbj4HsNlVPvmxOAVCBaZUpNKwPNfh1ZK0WzI6XAmvoobvvqJiksr_q7-Aw9AbrAv0gi5EY7CO9nceKHVpB3wipSAPGpQlUItPTXWuCfyN_HfkGEvjF29M7Fv4Xhm9y_X29DQaYqbxJMXf7Drd7RBCSnFBKXNA","firebaseProjectId":"taskwiseai-v0"}
+[debug] [2025-09-30T14:51:09.309Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform","https://www.googleapis.com/auth/userinfo.email"]
+[debug] [2025-09-30T14:51:09.310Z] > authorizing via signed-in user (trbojevic.stefan@gmail.com)
+[debug] [2025-09-30T14:51:09.310Z] [iam] checking project taskwiseai-v0 for permissions ["cloudfunctions.functions.create","cloudfunctions.functions.delete","cloudfunctions.functions.get","cloudfunctions.functions.list","cloudfunctions.functions.update","cloudfunctions.operations.get","firebase.projects.get"]
+[debug] [2025-09-30T14:51:09.311Z] Checked if tokens are valid: true, expires at: 1759245641457
+[debug] [2025-09-30T14:51:09.311Z] Checked if tokens are valid: true, expires at: 1759245641457
+[debug] [2025-09-30T14:51:09.311Z] >>> [apiv2][query] POST https://cloudresourcemanager.googleapis.com/v1/projects/taskwiseai-v0:testIamPermissions [none]
+[debug] [2025-09-30T14:51:09.311Z] >>> [apiv2][(partial)header] POST https://cloudresourcemanager.googleapis.com/v1/projects/taskwiseai-v0:testIamPermissions x-goog-quota-user=projects/taskwiseai-v0
+[debug] [2025-09-30T14:51:09.311Z] >>> [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/taskwiseai-v0:testIamPermissions {"permissions":["cloudfunctions.functions.create","cloudfunctions.functions.delete","cloudfunctions.functions.get","cloudfunctions.functions.list","cloudfunctions.functions.update","cloudfunctions.operations.get","firebase.projects.get"]}
+[debug] [2025-09-30T14:51:09.962Z] <<< [apiv2][status] POST https://cloudresourcemanager.googleapis.com/v1/projects/taskwiseai-v0:testIamPermissions 200
+[debug] [2025-09-30T14:51:09.964Z] <<< [apiv2][body] POST https://cloudresourcemanager.googleapis.com/v1/projects/taskwiseai-v0:testIamPermissions {"permissions":["cloudfunctions.functions.create","cloudfunctions.functions.delete","cloudfunctions.functions.get","cloudfunctions.functions.list","cloudfunctions.functions.update","cloudfunctions.operations.get","firebase.projects.get"]}
+[debug] [2025-09-30T14:51:09.970Z] Checked if tokens are valid: true, expires at: 1759245641457
+[debug] [2025-09-30T14:51:09.970Z] Checked if tokens are valid: true, expires at: 1759245641457
+[debug] [2025-09-30T14:51:09.971Z] >>> [apiv2][query] POST https://iam.googleapis.com/v1/projects/taskwiseai-v0/serviceAccounts/taskwiseai-v0@appspot.gserviceaccount.com:testIamPermissions [none]
+[debug] [2025-09-30T14:51:09.971Z] >>> [apiv2][body] POST https://iam.googleapis.com/v1/projects/taskwiseai-v0/serviceAccounts/taskwiseai-v0@appspot.gserviceaccount.com:testIamPermissions {"permissions":["iam.serviceAccounts.actAs"]}
+[debug] [2025-09-30T14:51:10.636Z] <<< [apiv2][status] POST https://iam.googleapis.com/v1/projects/taskwiseai-v0/serviceAccounts/taskwiseai-v0@appspot.gserviceaccount.com:testIamPermissions 200
+[debug] [2025-09-30T14:51:10.637Z] <<< [apiv2][body] POST https://iam.googleapis.com/v1/projects/taskwiseai-v0/serviceAccounts/taskwiseai-v0@appspot.gserviceaccount.com:testIamPermissions {"permissions":["iam.serviceAccounts.actAs"]}
+[info] 
+[info] === Deploying to 'taskwiseai-v0'...
+[info] 
+[info] i  deploying functions 
+[info] Running command: npm --prefix "$RESOURCE_DIR" install
