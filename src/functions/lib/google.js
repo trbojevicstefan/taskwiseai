@@ -21,7 +21,7 @@ exports.getGoogleAuthUrl = (0, https_1.onCall)({ secrets: ["GOOGLEOAUTH_CLIENT_I
     const redirectUri = request.data.redirectUri;
     if (!redirectUri) {
         firebase_functions_1.logger.error("Request received without a redirectUri for Google Auth.");
-        throw new https_1.HttpsError("invalid-argument", "The 'redirectUri' must be provided.");
+        throw new https_1.HttpsError("invalid-argument", "Server configuration error: Missing redirect URI.");
     }
     const state = Buffer.from(JSON.stringify({ userId })).toString('base64');
     const googleClientId = process.env.GOOGLEOAUTH_CLIENT_ID;

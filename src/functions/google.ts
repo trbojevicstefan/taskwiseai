@@ -1,5 +1,5 @@
 // src/functions/google.ts
-import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
 import * as admin from "firebase-admin";
 import fetch from "node-fetch";
@@ -26,7 +26,7 @@ export const getGoogleAuthUrl = onCall({ secrets: ["GOOGLEOAUTH_CLIENT_ID"], cor
         throw new HttpsError("invalid-argument", "Server configuration error: Missing redirect URI.");
     }
     
-    const state = Buffer.from(JSON.stringify({ userId })).toString('base64');
+    const state = Buffer.from(JSON.stringify({ userId, origin: request.data.origin })).toString('base64');
     
     const googleClientId = process.env.GOOGLEOAUTH_CLIENT_ID;
     if (!googleClientId) {
@@ -49,23 +49,48 @@ export const getGoogleAuthUrl = onCall({ secrets: ["GOOGLEOAUTH_CLIENT_ID"], cor
 });
 
 
-export const googleAuthCallback = onCall({ secrets: ["GOOGLEOAUTH_CLIENT_ID", "GOOGLEOAUTH_CLIENT_SECRET"], cors: true }, async (request) => {
-    if (!request.auth) {
-        throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
-    }
-    const userId = request.auth.uid;
-    const { code, redirectUri } = request.data;
-    
-    if (!code || !redirectUri) {
-        throw new HttpsError("invalid-argument", "Missing 'code' or 'redirectUri'.");
+export const googleAuthCallback = onRequest({ secrets: ["GOOGLEOAUTH_CLIENT_ID", "GOOGLEOAUTH_CLIENT_SECRET"] }, async (req, res) => {
+    // Handle CORS preflight requests
+    res.set('Access-Control-Allow-Origin', '*');
+    if (req.method === 'OPTIONS') {
+        res.set('Access-Control-Allow-Methods', 'GET');
+        res.set('Access-Control-Allow-Headers', 'Content-Type');
+        res.set('Access-Control-Max-Age', '3600');
+        res.status(204).send('');
+        return;
     }
 
+    const { code, state: encodedState } = req.query;
+
+    if (!code || typeof code !== 'string') {
+        logger.error("Callback received without a 'code'.");
+        res.status(400).send("Bad Request: Missing authorization code.");
+        return;
+    }
+     if (!encodedState || typeof encodedState !== 'string') {
+        logger.error("Callback received without a 'state' parameter.");
+        res.status(400).send("Bad Request: Missing state parameter.");
+        return;
+    }
+
+    let decodedState;
+    try {
+        decodedState = JSON.parse(Buffer.from(encodedState, 'base64').toString('utf-8'));
+    } catch (error) {
+        logger.error("Failed to decode state parameter:", error);
+        res.status(400).send("Bad Request: Invalid state parameter.");
+        return;
+    }
+    const { userId, origin } = decodedState;
+    
+    const redirectUri = process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_URI;
     const clientId = process.env.GOOGLEOAUTH_CLIENT_ID;
     const clientSecret = process.env.GOOGLEOAUTH_CLIENT_SECRET;
 
-    if (!clientId || !clientSecret) {
-        logger.error("Google OAuth client ID or secret is not configured.");
-        throw new HttpsError("internal", "Server configuration error.");
+    if (!clientId || !clientSecret || !redirectUri) {
+        logger.error("Google OAuth client ID, secret, or redirect URI is not configured.");
+        res.status(500).send("Server configuration error.");
+        return;
     }
 
     const body = new URLSearchParams({
@@ -86,7 +111,8 @@ export const googleAuthCallback = onCall({ secrets: ["GOOGLEOAUTH_CLIENT_ID", "G
         const tokens: any = await response.json();
         if (!response.ok || tokens.error) {
             logger.error("Error exchanging auth code for tokens:", tokens.error_description);
-            throw new HttpsError('internal', tokens.error_description || 'Failed to exchange code');
+            res.redirect(`${origin}/settings?error=google_token_exchange_failed&message=${tokens.error_description || 'Failed to exchange code'}`);
+            return;
         }
 
         const userIntegrationsRef = db.collection(`users/${userId}/integrations`).doc('googleTasks');
@@ -101,12 +127,11 @@ export const googleAuthCallback = onCall({ secrets: ["GOOGLEOAUTH_CLIENT_ID", "G
         }, { merge: true });
 
         logger.info(`Successfully stored Google tokens for user ${userId}.`);
-        return { success: true };
+        res.redirect(`${origin}/settings?google_success=true`);
 
     } catch (error: any) {
         logger.error("Exception in googleAuthCallback:", error);
-        if (error instanceof HttpsError) throw error;
-        throw new HttpsError("internal", "An unexpected error occurred during Google auth callback.");
+        res.redirect(`${origin}/settings?error=google_callback_failed&message=An unexpected error occurred`);
     }
 });
 
