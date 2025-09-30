@@ -1,7 +1,7 @@
 
 // src/functions/slack.ts
 
-import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
 import * as admin from "firebase-admin";
 import fetch from "node-fetch";
@@ -114,7 +114,7 @@ export const getSlackAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true
 
 // 2. Handle the OAuth callback from Slack (Callable)
 export const slackOauthCallback = onCall({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"], cors: true }, async (request) => {
-    const { code, state } = request.data;
+    const { code } = request.data;
 
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
