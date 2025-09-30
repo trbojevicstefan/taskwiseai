@@ -11,13 +11,7 @@
     "frameworksBackend": {
       "region": "us-central1"
     },
-    "i18n": {},
-    "rewrites": [
-      {
-        "source": "/slack-oauth-callback",
-        "function": "slackOauthCallback"
-      }
-    ]
+    "i18n": {}
   },
   "functions": [
     {

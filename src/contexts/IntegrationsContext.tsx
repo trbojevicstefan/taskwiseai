@@ -146,7 +146,25 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
             throw new Error("Could not get Google authentication URL from server.");
         }
         
-        window.location.href = authUrl;
+        const popup = window.open(authUrl, 'googleAuth', 'width=600,height=700');
+
+        const messageListener = async (event: MessageEvent) => {
+            if (event.source !== popup) return;
+
+            if (event.data.type === 'googleAuthSuccess') {
+                toast({ title: "Google Connected!", description: "Your Google account is now linked." });
+                await triggerTokenFetch();
+                window.removeEventListener('message', messageListener);
+                if(popup) popup.close();
+            } else if (event.data.type === 'googleAuthError') {
+                toast({ title: "Google Connection Failed", description: event.data.message || "An unknown error occurred.", variant: "destructive" });
+                window.removeEventListener('message', messageListener);
+                if(popup) popup.close();
+            }
+        };
+
+        window.addEventListener('message', messageListener);
+
     } catch (error: any) {
         console.error("Error initiating Google Tasks connection:", error);
         const errorMessage = error.details?.message || error.message || "Could not connect to Google Tasks.";
@@ -299,14 +317,32 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
           throw new Error("Auth URL not found in server response.");
       }
 
-      window.location.href = authUrl;
+      const popup = window.open(authUrl, 'slackAuth', 'width=600,height=700');
+        
+      const messageListener = async (event: MessageEvent) => {
+          if (event.source !== popup) return;
+
+          if (event.data.type === 'slackAuthSuccess') {
+              toast({ title: "Slack Connected!", description: "Your Slack workspace is now linked." });
+              await refreshUserProfile();
+              await triggerTokenFetch();
+              window.removeEventListener('message', messageListener);
+              if(popup) popup.close();
+          } else if (event.data.type === 'slackAuthError') {
+              toast({ title: "Slack Connection Failed", description: event.data.message || "An unknown error occurred.", variant: "destructive" });
+              window.removeEventListener('message', messageListener);
+              if(popup) popup.close();
+          }
+      };
+
+      window.addEventListener('message', messageListener);
 
     } catch (error) {
       console.error("Error getting Slack auth URL", error);
       const errorMessage = error instanceof Error ? error.message : "Could not initiate connection with Slack.";
       toast({ title: "Slack Connection Error", description: errorMessage, variant: "destructive" });
     }
-  }, [user, toast]);
+  }, [user, toast, refreshUserProfile, triggerTokenFetch]);
   
   const disconnectSlack = useCallback(async () => {
     if (!user || !slackInstallation) return;
@@ -317,9 +353,8 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       const revokeSlackTokensFn = httpsCallable(functions, 'slackRevokeTokens');
       await revokeSlackTokensFn({ teamId: slackInstallation.teamId });
       
-      // After successfully unlinking on the backend, clear the local state
-      setSlackInstallation(null);
-      await triggerTokenFetch(); // This will re-fetch and confirm the disconnected state
+      await refreshUserProfile();
+      await triggerTokenFetch();
       toast({ title: "Slack Disconnected", description: "Successfully disconnected from Slack." });
     } catch (error) {
       console.error("Error disconnecting Slack:", error);
@@ -327,7 +362,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
     } finally {
       setIsLoadingSlackConnection(false);
     }
-  }, [user, slackInstallation, toast, triggerTokenFetch]);
+  }, [user, slackInstallation, toast, triggerTokenFetch, refreshUserProfile]);
 
 
   return (

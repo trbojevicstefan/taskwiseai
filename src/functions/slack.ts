@@ -12,8 +12,6 @@ if (admin.apps.length === 0) {
 }
 const db = admin.firestore();
 
-const SLACK_CALLBACK_FUNCTION_URL = `https://us-central1-taskwiseai-v0.cloudfunctions.net/slackOauthCallback`;
-
 /**
  * Retrieves a valid Slack access token for a given team, refreshing it if it has expired.
  * @param teamId The ID of the Slack team.
@@ -92,6 +90,7 @@ export const getSlackAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true
   }
   const userId = req.auth.uid;
   const clientOrigin = req.data.origin || 'https://taskwiseai-v0.web.app';
+  const callbackUrl = `${clientOrigin}/auth/slack/callback`;
 
   const state = Buffer.from(JSON.stringify({ userId, origin: clientOrigin })).toString('base64');
   
@@ -104,7 +103,7 @@ export const getSlackAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true
     client_id: process.env.SLACK_CLIENT_ID,
     scope: ['chat:write', 'im:write', 'users:read', 'users:read.email', 'chat:write.public', 'channels:read'].join(','),
     user_scope: '',
-    redirect_uri: SLACK_CALLBACK_FUNCTION_URL,
+    redirect_uri: callbackUrl,
     state: state,
   });
 
@@ -113,44 +112,30 @@ export const getSlackAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true
   return { authUrl };
 });
 
-// 2. Handle the OAuth callback from Slack (Public HTTPS Request)
-export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"], invoker: "public" }, async (req, res) => {
-    const { code, state } = req.query;
+// 2. Handle the OAuth callback from Slack (Callable)
+export const slackOauthCallback = onCall({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"], cors: true }, async (request) => {
+    const { code, state } = request.data;
 
-    let clientOrigin = 'https://taskwiseai-v0.web.app';
-    let userId: string | null = null;
-  
-    if (typeof state === 'string') {
-        try {
-            const decodedState = JSON.parse(Buffer.from(state, 'base64').toString('utf8'));
-            clientOrigin = decodedState.origin || clientOrigin;
-            userId = decodedState.userId || null;
-        } catch (e) {
-            logger.warn("Invalid or malformed state parameter received:", state);
-        }
+    if (!request.auth) {
+        throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
-  
-    if (!userId) {
-      logger.error("OAuth callback is missing user context in state parameter.");
-      res.redirect(`${clientOrigin}/settings?error=slack_missing_context`);
-      return;
-    }
-  
+    const userId = request.auth.uid;
+    const clientOrigin = request.data.origin || 'https://taskwiseai-v0.web.app';
+    const callbackUrl = `${clientOrigin}/auth/slack/callback`;
+
     if (!code || typeof code !== 'string') {
-      res.redirect(`${clientOrigin}/settings?error=slack_missing_code`);
-      return;
+        throw new HttpsError("invalid-argument", "Missing 'code' parameter.");
     }
     if (!process.env.SLACK_CLIENT_ID || !process.env.SLACK_CLIENT_SECRET) {
         logger.error("Slack Client ID or Secret is not configured.");
-        res.redirect(`${clientOrigin}/settings?error=slack_server_config`);
-        return;
+        throw new HttpsError("internal", "Server configuration error.");
     }
   
     const body = new URLSearchParams({
       client_id: process.env.SLACK_CLIENT_ID,
       client_secret: process.env.SLACK_CLIENT_SECRET,
       code: code,
-      redirect_uri: SLACK_CALLBACK_FUNCTION_URL,
+      redirect_uri: callbackUrl,
     });
   
     try {
@@ -163,14 +148,12 @@ export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLAC
   
       if (!data.ok) {
         logger.error("Slack OAuth Error:", data.error);
-        res.redirect(`${clientOrigin}/settings?error=slack_oauth_failed&message=${data.error}`);
-        return;
+        throw new HttpsError("internal", `Failed to exchange code: ${data.error}`);
       }
   
       const teamId = data.team?.id;
       if (!teamId) {
-        res.redirect(`${clientOrigin}/settings?error=slack_no_team_id`);
-        return;
+        throw new HttpsError("internal", "No Team ID returned from Slack.");
       }
       
       const installationData = {
@@ -192,15 +175,17 @@ export const slackOauthCallback = onRequest({ secrets: ["SLACK_CLIENT_ID", "SLAC
       await batch.commit();
   
       logger.info(`Successfully installed and associated Slack app for team: ${teamId} with user: ${userId}`);
-      res.redirect(`${clientOrigin}/settings?slack_success=true`);
+      return { status: "success" };
+
     } catch (error) {
       logger.error("Error during Slack OAuth callback:", error);
-      res.redirect(`${clientOrigin}/settings?error=slack_callback_failed`);
+      if (error instanceof HttpsError) throw error;
+      throw new HttpsError("internal", "An unexpected error occurred during Slack authentication.");
     }
 });
 
 // 3. Function to revoke Slack tokens
-export const slackRevokeTokens = onCall({ secrets: ["SLACK_CLIENT_SECRET"], cors: true }, async (req) => {
+export const slackRevokeTokens = onCall({ cors: true }, async (req) => {
     const { teamId } = req.data;
     if (!req.auth) {
         throw new HttpsError("unauthenticated", "User must be authenticated to revoke tokens.");
@@ -213,9 +198,14 @@ export const slackRevokeTokens = onCall({ secrets: ["SLACK_CLIENT_SECRET"], cors
     const userRef = db.collection('users').doc(userId);
   
     try {
-      const batch = db.batch();
-      batch.update(userRef, { slackTeamId: admin.firestore.FieldValue.delete() });
-      await batch.commit();
+      const userDoc = await userRef.get();
+      if(userDoc.data()?.slackTeamId === teamId) {
+        await userRef.update({ slackTeamId: admin.firestore.FieldValue.delete() });
+      }
+  
+      // Note: We don't delete the installation itself, as other users might be using it.
+      // A more complex system would track all users for an installation.
+      // For this app's logic, simply unlinking the user is sufficient.
   
       logger.info(`Successfully disassociated Slack for user: ${userId}`);
       return { success: true };
