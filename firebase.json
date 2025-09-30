@@ -34,8 +34,7 @@
         "GOOGLEOAUTH_CLIENT_ID",
         "GOOGLEOAUTH_CLIENT_SECRET",
         "TRELLO_API_KEY",
-        "TRELLO_API_SECRET",
-        "NEXT_PUBLIC_GOOGLE_REDIRECT_URI"
+        "TRELLO_API_SECRET"
       ]
     }
   ],

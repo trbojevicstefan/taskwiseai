@@ -1,3 +1,4 @@
+
 // src/functions/google.ts
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
@@ -21,11 +22,7 @@ export const getGoogleAuthUrl = onCall({ secrets: ["GOOGLEOAUTH_CLIENT_ID"], cor
     const userId = request.auth.uid;
     
     // This is the static, authorized Redirect URI for the production Cloud Function.
-    const callbackUrl = process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_URI;
-    if (!callbackUrl) {
-        logger.error("NEXT_PUBLIC_GOOGLE_REDIRECT_URI environment variable not set.");
-        throw new HttpsError("internal", "Server configuration error: Missing redirect URI.");
-    }
+    const callbackUrl = "https://us-central1-taskwiseai-v0.cloudfunctions.net/googleAuthCallback";
     
     const state = Buffer.from(JSON.stringify({ userId })).toString('base64');
     
@@ -61,11 +58,7 @@ export const googleAuthCallback = onCall({ secrets: ["GOOGLEOAUTH_CLIENT_ID", "G
         throw new HttpsError("invalid-argument", "Missing or invalid 'code' parameter.");
     }
 
-    const callbackUrl = process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_URI;
-    if (!callbackUrl) {
-        logger.error("NEXT_PUBLIC_GOOGLE_REDIRECT_URI environment variable not set for callback.");
-        throw new HttpsError("internal", "Server configuration error.");
-    }
+    const callbackUrl = "https://us-central1-taskwiseai-v0.cloudfunctions.net/googleAuthCallback";
     
     const clientId = process.env.GOOGLEOAUTH_CLIENT_ID;
     const clientSecret = process.env.GOOGLEOAUTH_CLIENT_SECRET;
