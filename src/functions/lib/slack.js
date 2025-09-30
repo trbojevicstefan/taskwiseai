@@ -90,7 +90,7 @@ exports.getSlackAuthUrl = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_ID"], co
 // 2. Handle the OAuth callback from Slack (Callable)
 exports.slackOauthCallback = (0, https_1.onCall)({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"], cors: true }, async (request) => {
     var _a, _b;
-    const { code, state } = request.data;
+    const { code } = request.data;
     if (!request.auth) {
         throw new https_1.HttpsError("unauthenticated", "The function must be called while authenticated.");
     }

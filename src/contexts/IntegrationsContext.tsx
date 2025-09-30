@@ -54,9 +54,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
   const [slackInstallation, setSlackInstallation] = useState<SlackInstallation | null>(null);
   const [isLoadingSlackConnection, setIsLoadingSlackConnection] = useState(true);
 
-  // A user is considered connected to Google Tasks if we have a refresh token we can use,
-  // even if the access token is expired.
-  const isGoogleTasksConnected = !!googleTokenInfo && !!googleTokenInfo.refreshToken;
+  const isGoogleTasksConnected = !!googleTokenInfo?.refreshToken;
   const isTrelloConnected = !!trelloToken;
   const isSlackConnected = !!slackInstallation;
 
@@ -98,7 +96,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
   }, [user]);
 
   const fetchSlackInstallation = useCallback(async () => {
-    if (user?.slackTeamId) { // CRITICAL CHANGE: Check for the team ID on the user profile
+    if (user?.slackTeamId) {
       setIsLoadingSlackConnection(true);
       try {
         const installation = await getSlackInstallation(user.slackTeamId);
@@ -149,13 +147,25 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
         const popup = window.open(authUrl, 'googleAuth', 'width=600,height=700');
 
         const messageListener = async (event: MessageEvent) => {
-            if (event.source !== popup) return;
+            if (event.origin !== window.location.origin || event.source !== popup) {
+                return;
+            }
 
-            if (event.data.type === 'googleAuthSuccess') {
-                toast({ title: "Google Connected!", description: "Your Google account is now linked." });
-                await triggerTokenFetch();
-                window.removeEventListener('message', messageListener);
-                if(popup) popup.close();
+            if (event.data.type === 'googleAuthSuccess' && event.data.code) {
+                 window.removeEventListener('message', messageListener);
+                 if(popup) popup.close();
+
+                 toast({ title: "Finalizing Connection...", description: "Securely exchanging authorization code." });
+                 
+                 const googleAuthCallbackFn = httpsCallable(functions, 'googleAuthCallback');
+                 try {
+                    await googleAuthCallbackFn({ code: event.data.code, origin: window.location.origin });
+                    toast({ title: "Google Connected!", description: "Your Google account is now linked." });
+                    await triggerTokenFetch();
+                 } catch (error: any) {
+                    console.error("Error finalizing Google connection:", error);
+                    toast({ title: "Google Connection Failed", description: error.details?.message || "Could not finalize connection.", variant: "destructive" });
+                 }
             } else if (event.data.type === 'googleAuthError') {
                 toast({ title: "Google Connection Failed", description: event.data.message || "An unknown error occurred.", variant: "destructive" });
                 window.removeEventListener('message', messageListener);
@@ -172,7 +182,6 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-
   const disconnectGoogleTasks = async () => {
     if (!user?.uid) {
       toast({ title: "Authentication Error", description: "User not logged in.", variant: "destructive" });
@@ -186,23 +195,22 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       const functions = getFunctions(app, 'us-central1');
       const revokeGoogleTokensFn = httpsCallable(functions, 'revokeGoogleUserTokens'); 
       await revokeGoogleTokensFn();
-      // After backend revokes, trigger a state refresh
       await triggerTokenFetch(); 
       toast({ title: "Google Tasks Disconnected", description: "Successfully disconnected from Google Tasks." });
     } catch (error: any) {
       console.error("Error disconnecting Google Tasks:", error);
-      toast({ title: "Disconnection Error", description: "Could not disconnect Google Tasks.", variant: "destructive" });
+      toast({ title: "Disconnection Error", description: error.message || "Could not disconnect Google Tasks.", variant: "destructive" });
     } finally {
       setIsLoadingGoogleConnection(false);
     }
   };
 
   const getValidGoogleAccessToken = useCallback(async (): Promise<string | null> => {
-    if (!user || !googleTokenInfo || !googleTokenInfo.accessToken) {
+    if (!user || !googleTokenInfo || !googleTokenInfo.refreshToken) {
       return null;
     }
 
-    if (new Date() >= googleTokenInfo.expiryDate) {
+    if (new Date() >= new Date(googleTokenInfo.expiryDate)) {
       toast({ title: "Google Token Expired", description: "Attempting to refresh...", variant: "default" });
       try {
         const { app } = getFirebaseServices();
@@ -211,7 +219,6 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
         const refreshGoogleAccessTokenFn = httpsCallable(functions, 'refreshGoogleAccessToken');
         await refreshGoogleAccessTokenFn();
         
-        // After successful refresh, get the new tokens from Firestore
         const updatedTokens = await getGoogleUserTokens(user.uid); 
         if (updatedTokens) {
           setGoogleTokenInfo(updatedTokens); 
@@ -220,7 +227,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
         return null;
       } catch (error: any) {
         console.error("Error refreshing Google token via Cloud Function:", error);
-        toast({ title: "Token Refresh Failed", description: "Please try reconnecting Google Tasks in settings.", variant: "destructive" });
+        toast({ title: "Token Refresh Failed", description: error.message || "Please try reconnecting Google Tasks in settings.", variant: "destructive" });
         await deleteGoogleUserTokens(user.uid);
         setGoogleTokenInfo(null); 
         return null;
@@ -236,8 +243,8 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
     }
     
     try {
-        const { app, auth } = getFirebaseServices();
-        if (!app || !auth?.currentUser) throw new Error("Firebase not initialized or user not logged in.");
+        const { app } = getFirebaseServices();
+        if (!app) throw new Error("Firebase not initialized.");
         
         const functions = getFunctions(app, 'us-central1');
         const trelloGetRequestTokenFn = httpsCallable(functions, 'trelloGetRequestToken');
@@ -253,7 +260,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
         const popup = window.open(authUrl, 'trelloAuth', 'width=600,height=700');
         
         const messageListener = async (event: MessageEvent) => {
-            if (event.source !== popup) return;
+            if (event.origin !== window.location.origin || event.source !== popup) return;
 
             if (event.data.type === 'trelloAuthSuccess') {
                 toast({ title: "Trello Connected!", description: "Your Trello account has been successfully linked." });
@@ -288,9 +295,9 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
           await trelloRevokeTokenFn();
           await triggerTokenFetch();
           toast({ title: "Trello Disconnected", description: "Successfully disconnected from Trello." });
-      } catch (error) {
+      } catch (error: any) {
           console.error("Error disconnecting Trello", error);
-          toast({ title: "Disconnection Error", description: "Could not disconnect Trello.", variant: "destructive" });
+          toast({ title: "Disconnection Error", description: error.message || "Could not disconnect Trello.", variant: "destructive" });
       } finally {
           setIsLoadingTrelloConnection(false);
       }
@@ -320,12 +327,12 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       const popup = window.open(authUrl, 'slackAuth', 'width=600,height=700');
         
       const messageListener = async (event: MessageEvent) => {
-          if (event.source !== popup) return;
+          if (event.origin !== window.location.origin || event.source !== popup) return;
 
           if (event.data.type === 'slackAuthSuccess') {
               toast({ title: "Slack Connected!", description: "Your Slack workspace is now linked." });
-              await refreshUserProfile();
-              await triggerTokenFetch();
+              await refreshUserProfile(); // Critical: Refresh user profile to get new slackTeamId
+              await triggerTokenFetch(); // Then fetch new integration data
               window.removeEventListener('message', messageListener);
               if(popup) popup.close();
           } else if (event.data.type === 'slackAuthError') {
@@ -337,9 +344,9 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
 
       window.addEventListener('message', messageListener);
 
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error getting Slack auth URL", error);
-      const errorMessage = error instanceof Error ? error.message : "Could not initiate connection with Slack.";
+      const errorMessage = error.details?.message || "Could not initiate connection with Slack.";
       toast({ title: "Slack Connection Error", description: errorMessage, variant: "destructive" });
     }
   }, [user, toast, refreshUserProfile, triggerTokenFetch]);
@@ -356,9 +363,9 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       await refreshUserProfile();
       await triggerTokenFetch();
       toast({ title: "Slack Disconnected", description: "Successfully disconnected from Slack." });
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error disconnecting Slack:", error);
-      toast({ title: "Disconnection Failed", variant: "destructive" });
+      toast({ title: "Disconnection Failed", description: error.message || "Could not disconnect.", variant: "destructive" });
     } finally {
       setIsLoadingSlackConnection(false);
     }

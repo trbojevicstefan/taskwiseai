@@ -185,7 +185,7 @@ export const slackOauthCallback = onCall({ secrets: ["SLACK_CLIENT_ID", "SLACK_C
 });
 
 // 3. Function to revoke Slack tokens
-export const slackRevokeTokens = onCall({ cors: true }, async (req) => {
+export const slackRevokeTokens = onCall({ secrets: ["SLACK_CLIENT_SECRET"] , cors: true }, async (req) => {
     const { teamId } = req.data;
     if (!req.auth) {
         throw new HttpsError("unauthenticated", "User must be authenticated to revoke tokens.");
@@ -203,9 +203,9 @@ export const slackRevokeTokens = onCall({ cors: true }, async (req) => {
         await userRef.update({ slackTeamId: admin.firestore.FieldValue.delete() });
       }
   
-      // Note: We don't delete the installation itself, as other users might be using it.
-      // A more complex system would track all users for an installation.
-      // For this app's logic, simply unlinking the user is sufficient.
+      // The installation document in `slackInstallations` is left intact in case other users from the same workspace are using the app.
+      // A more complex cleanup (e.g., with cron jobs) could remove unused installations later.
+      // For now, simply unlinking the user is the main goal.
   
       logger.info(`Successfully disassociated Slack for user: ${userId}`);
       return { success: true };
