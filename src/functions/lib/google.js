@@ -13,15 +13,17 @@ const db = admin.firestore();
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 const GOOGLE_TASKS_SCOPES = "https://www.googleapis.com/auth/tasks https://www.googleapis.com/auth/tasks.readonly";
-exports.getGoogleAuthUrl = (0, https_1.onCall)({ secrets: ["GOOGLEOAUTH_CLIENT_ID"], cors: true }, (request) => {
+exports.getGoogleAuthUrl = (0, https_1.onCall)({ secrets: ["GOOGLEOAUTH_CLIENT_ID", "NEXT_PUBLIC_GOOGLE_REDIRECT_URI"], cors: true }, (request) => {
     if (!request.auth) {
         throw new https_1.HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
     const userId = request.auth.uid;
-    const clientOrigin = request.data.origin || 'https://taskwiseai-v0.web.app';
-    // This is the static, authorized Redirect URI for the production Cloud Function.
-    const callbackUrl = "https://us-central1-taskwiseai-v0.cloudfunctions.net/googleAuthCallback";
-    const state = Buffer.from(JSON.stringify({ userId, origin: clientOrigin })).toString('base64');
+    const callbackUrl = process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_URI;
+    if (!callbackUrl) {
+        firebase_functions_1.logger.error("Google Redirect URI is not configured in environment variables.");
+        throw new https_1.HttpsError("internal", "Server configuration error: Missing redirect URI.");
+    }
+    const state = Buffer.from(JSON.stringify({ userId })).toString('base64');
     const googleClientId = process.env.GOOGLEOAUTH_CLIENT_ID;
     if (!googleClientId) {
         firebase_functions_1.logger.error("Google Client ID is not configured.");
@@ -39,19 +41,16 @@ exports.getGoogleAuthUrl = (0, https_1.onCall)({ secrets: ["GOOGLEOAUTH_CLIENT_I
     const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
     return { authUrl };
 });
-exports.googleAuthCallback = (0, https_1.onRequest)({ secrets: ["GOOGLEOAUTH_CLIENT_ID", "GOOGLEOAUTH_CLIENT_SECRET"], cors: true }, async (req, res) => {
+exports.googleAuthCallback = (0, https_1.onRequest)({ secrets: ["GOOGLEOAUTH_CLIENT_ID", "GOOGLEOAUTH_CLIENT_SECRET", "NEXT_PUBLIC_GOOGLE_REDIRECT_URI"], cors: true }, async (req, res) => {
     // Handle CORS preflight requests
     if (req.method === 'OPTIONS') {
         res.status(204).send('');
         return;
     }
-    if (req.method !== 'GET') {
-        res.status(405).send('Method Not Allowed');
-        return;
-    }
     const { code, state } = req.query;
     if (!state || typeof state !== 'string') {
-        return res.status(400).send("Invalid 'state' parameter.");
+        res.status(400).send("Invalid 'state' parameter.");
+        return;
     }
     let decodedState;
     try {
@@ -59,21 +58,21 @@ exports.googleAuthCallback = (0, https_1.onRequest)({ secrets: ["GOOGLEOAUTH_CLI
     }
     catch (error) {
         firebase_functions_1.logger.error("Failed to decode state:", error);
-        return res.status(400).send("Invalid state parameter format.");
-    }
-    const { userId, origin } = decodedState;
-    const finalRedirectUrl = `${origin}/settings`;
-    if (!code || typeof code !== 'string') {
-        firebase_functions_1.logger.error("Missing or invalid 'code' in query.");
-        res.redirect(`${finalRedirectUrl}?error=google_auth_failed&message=Missing_authorization_code`);
+        res.status(400).send("Invalid state parameter format.");
         return;
     }
-    const callbackUrl = "https://us-central1-taskwiseai-v0.cloudfunctions.net/googleAuthCallback";
+    const { userId } = decodedState;
+    if (!code || typeof code !== 'string') {
+        firebase_functions_1.logger.error("Missing or invalid 'code' in query for user:", userId);
+        res.status(400).send("Missing authorization code.");
+        return;
+    }
+    const callbackUrl = process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_URI;
     const clientId = process.env.GOOGLEOAUTH_CLIENT_ID;
     const clientSecret = process.env.GOOGLEOAUTH_CLIENT_SECRET;
-    if (!clientId || !clientSecret) {
-        firebase_functions_1.logger.error("Google OAuth client ID or secret is not configured.");
-        res.redirect(`${finalRedirectUrl}?error=google_config_error&message=Server_configuration_error`);
+    if (!clientId || !clientSecret || !callbackUrl) {
+        firebase_functions_1.logger.error("Google OAuth client ID, secret, or redirect URI is not configured.");
+        res.status(500).send("Server configuration error.");
         return;
     }
     const body = new URLSearchParams({
@@ -105,11 +104,11 @@ exports.googleAuthCallback = (0, https_1.onRequest)({ secrets: ["GOOGLEOAUTH_CLI
             userId,
         }, { merge: true });
         firebase_functions_1.logger.info(`Successfully stored Google tokens for user ${userId}.`);
-        res.send(`<script>window.close();</script>`);
+        res.send(`<script>window.opener.postMessage({ type: 'googleAuthSuccess' }, '*'); window.close();</script>`);
     }
     catch (error) {
         firebase_functions_1.logger.error("Exception in googleAuthCallback:", error);
-        res.redirect(`${finalRedirectUrl}?error=google_callback_failed&message=${encodeURIComponent(error.message)}`);
+        res.send(`<script>window.opener.postMessage({ type: 'googleAuthError', message: 'Failed to connect' }, '*'); window.close();</script>`);
     }
 });
 /**

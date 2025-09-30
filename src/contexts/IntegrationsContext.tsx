@@ -1,4 +1,3 @@
-
 // src/contexts/IntegrationsContext.tsx
 "use client";
 
@@ -131,23 +130,52 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       toast({ title: "Authentication Error", description: "You must be logged in.", variant: "destructive" });
       return;
     }
+
+    const redirectUri = process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_URI;
+    if (!redirectUri) {
+        toast({ title: "Configuration Error", description: "Google redirect URI is not configured in the application.", variant: "destructive" });
+        return;
+    }
+
     try {
         const { app } = getFirebaseServices();
         if (!app) throw new Error("Firebase not initialized");
         const functions = getFunctions(app, 'us-central1');
         const getGoogleAuthUrlFn = httpsCallable(functions, 'getGoogleAuthUrl');
         
-        const result = await getGoogleAuthUrlFn({ origin: window.location.origin });
+        const result = await getGoogleAuthUrlFn({ redirectUri: redirectUri });
         const { authUrl } = result.data as { authUrl: string };
 
         if (!authUrl) {
             throw new Error("Could not get Google authentication URL from server.");
         }
         
-        // This flow no longer uses a popup + message passing. 
-        // The Cloud Function now redirects back to the settings page with query params.
-        window.open(authUrl, 'googleAuth', 'width=600,height=700');
+        const popup = window.open(authUrl, 'googleAuth', 'width=600,height=700');
 
+        const messageListener = async (event: MessageEvent) => {
+            if (event.origin !== window.location.origin || event.source !== popup) return;
+
+            if (event.data.type === 'googleAuthSuccess' && event.data.code) {
+                const exchangeCodeFn = httpsCallable(functions, 'googleAuthCallback');
+                try {
+                    await exchangeCodeFn({ code: event.data.code, redirectUri: redirectUri });
+                    toast({ title: "Google Tasks Connected!", description: "Successfully linked your account." });
+                    await triggerTokenFetch();
+                } catch(e: any) {
+                    console.error("Error exchanging google code", e);
+                    toast({ title: "Google Connection Failed", description: e.message || "Could not finalize connection.", variant: "destructive"});
+                } finally {
+                    window.removeEventListener('message', messageListener);
+                    if (popup) popup.close();
+                }
+
+            } else if (event.data.type === 'googleAuthError') {
+                toast({ title: "Google Connection Failed", description: event.data.message || "An unknown error occurred.", variant: "destructive" });
+                window.removeEventListener('message', messageListener);
+                if (popup) popup.close();
+            }
+        };
+        window.addEventListener('message', messageListener);
 
     } catch (error: any) {
         console.error("Error initiating Google Tasks connection:", error);
@@ -378,4 +406,3 @@ export const useIntegrations = () => {
   }
   return context;
 };
-
