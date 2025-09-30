@@ -18,9 +18,13 @@ exports.getGoogleAuthUrl = (0, https_1.onCall)({ secrets: ["GOOGLEOAUTH_CLIENT_I
         throw new https_1.HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
     const userId = request.auth.uid;
-    const clientOrigin = request.data.origin || 'https://taskwiseai-v0.web.app';
-    const callbackUrl = `${clientOrigin}/auth/google/callback`;
-    const state = Buffer.from(JSON.stringify({ userId, origin: clientOrigin })).toString('base64');
+    // This is the static, authorized Redirect URI for the production Cloud Function.
+    const callbackUrl = process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_URI;
+    if (!callbackUrl) {
+        firebase_functions_1.logger.error("NEXT_PUBLIC_GOOGLE_REDIRECT_URI environment variable not set.");
+        throw new https_1.HttpsError("internal", "Server configuration error: Missing redirect URI.");
+    }
+    const state = Buffer.from(JSON.stringify({ userId })).toString('base64');
     const googleClientId = process.env.GOOGLEOAUTH_CLIENT_ID;
     if (!googleClientId) {
         firebase_functions_1.logger.error("Google Client ID is not configured.");
@@ -43,9 +47,14 @@ exports.googleAuthCallback = (0, https_1.onCall)({ secrets: ["GOOGLEOAUTH_CLIENT
         throw new https_1.HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
     const userId = request.auth.uid;
-    const { code, origin } = request.data;
+    const { code } = request.data;
     if (!code || typeof code !== 'string') {
         throw new https_1.HttpsError("invalid-argument", "Missing or invalid 'code' parameter.");
+    }
+    const callbackUrl = process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_URI;
+    if (!callbackUrl) {
+        firebase_functions_1.logger.error("NEXT_PUBLIC_GOOGLE_REDIRECT_URI environment variable not set for callback.");
+        throw new https_1.HttpsError("internal", "Server configuration error.");
     }
     const clientId = process.env.GOOGLEOAUTH_CLIENT_ID;
     const clientSecret = process.env.GOOGLEOAUTH_CLIENT_SECRET;
@@ -58,7 +67,7 @@ exports.googleAuthCallback = (0, https_1.onCall)({ secrets: ["GOOGLEOAUTH_CLIENT
         client_secret: clientSecret,
         code: code,
         grant_type: "authorization_code",
-        redirect_uri: `${origin}/auth/google/callback`,
+        redirect_uri: callbackUrl,
     });
     try {
         const response = await (0, node_fetch_1.default)(GOOGLE_TOKEN_URL, {
