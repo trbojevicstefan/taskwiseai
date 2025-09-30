@@ -54,7 +54,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
   const [slackInstallation, setSlackInstallation] = useState<SlackInstallation | null>(null);
   const [isLoadingSlackConnection, setIsLoadingSlackConnection] = useState(true);
 
-  const isGoogleTasksConnected = !!googleTokenInfo?.refreshToken;
+  const isGoogleTasksConnected = !!googleTokenInfo?.accessToken;
   const isTrelloConnected = !!trelloToken;
   const isSlackConnected = !!slackInstallation;
 
@@ -144,36 +144,10 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
             throw new Error("Could not get Google authentication URL from server.");
         }
         
-        const popup = window.open(authUrl, 'googleAuth', 'width=600,height=700');
+        // This flow no longer uses a popup + message passing. 
+        // The Cloud Function now redirects back to the settings page with query params.
+        window.open(authUrl, 'googleAuth', 'width=600,height=700');
 
-        const messageListener = async (event: MessageEvent) => {
-            if (event.origin !== window.location.origin || event.source !== popup) {
-                return;
-            }
-
-            if (event.data.type === 'googleAuthSuccess' && event.data.code) {
-                 window.removeEventListener('message', messageListener);
-                 if(popup) popup.close();
-
-                 toast({ title: "Finalizing Connection...", description: "Securely exchanging authorization code." });
-                 
-                 const googleAuthCallbackFn = httpsCallable(functions, 'googleAuthCallback');
-                 try {
-                    await googleAuthCallbackFn({ code: event.data.code, origin: window.location.origin });
-                    toast({ title: "Google Connected!", description: "Your Google account is now linked." });
-                    await triggerTokenFetch();
-                 } catch (error: any) {
-                    console.error("Error finalizing Google connection:", error);
-                    toast({ title: "Google Connection Failed", description: error.details?.message || "Could not finalize connection.", variant: "destructive" });
-                 }
-            } else if (event.data.type === 'googleAuthError') {
-                toast({ title: "Google Connection Failed", description: event.data.message || "An unknown error occurred.", variant: "destructive" });
-                window.removeEventListener('message', messageListener);
-                if(popup) popup.close();
-            }
-        };
-
-        window.addEventListener('message', messageListener);
 
     } catch (error: any) {
         console.error("Error initiating Google Tasks connection:", error);
@@ -206,7 +180,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const getValidGoogleAccessToken = useCallback(async (): Promise<string | null> => {
-    if (!user || !googleTokenInfo || !googleTokenInfo.refreshToken) {
+    if (!user || !googleTokenInfo || !googleTokenInfo.accessToken) {
       return null;
     }
 
@@ -404,3 +378,4 @@ export const useIntegrations = () => {
   }
   return context;
 };
+
