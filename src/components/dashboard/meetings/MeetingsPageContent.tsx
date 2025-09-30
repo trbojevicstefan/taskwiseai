@@ -1,3 +1,4 @@
+
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
@@ -74,6 +75,7 @@ import {
   CalendarDays,
   Edit3,
   Slack,
+  Info,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -86,12 +88,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import {
-  AreaChart,
-  Area,
-  ResponsiveContainer,
-  Tooltip as RechartsTooltip,
-} from "recharts";
+import { isValid } from 'date-fns';
 import DashboardHeader from "../DashboardHeader";
 import { useMeetingHistory } from "@/contexts/MeetingHistoryContext";
 import { useChatHistory } from "@/contexts/ChatHistoryContext";
@@ -324,13 +321,16 @@ function PersonRow({ p }: { p: { name: string; role?: string; email?: string; sp
             <p className="text-xs text-muted-foreground truncate">{p.role}{p.email ? ` · ${p.email}` : ""}</p>
           </div>
         </div>
-        {speakingPercentage !== null && (
-          <div className="flex items-center gap-2 w-24">
-            <div className="w-full h-1 bg-muted rounded-full overflow-hidden">
-                <div className="h-full bg-primary" style={{ width: `${speakingPercentage}%` }}/>
+        {typeof speakingPercentage === "number" && (
+            <div className="flex flex-col w-24">
+                <div className="h-1 bg-muted rounded-full overflow-hidden">
+                    <div 
+                        className="h-full bg-primary" 
+                        style={{ width: `${speakingPercentage}%` }}
+                    />
+                </div>
+                <span className="text-xs text-right text-muted-foreground tabular-nums">{speakingPercentage}%</span>
             </div>
-            <span className="text-xs text-right text-muted-foreground tabular-nums w-8">{speakingPercentage}%</span>
-          </div>
         )}
       </div>
     );
@@ -1076,4 +1076,3 @@ export default function MeetingsPageContent() {
     </div>
   );
 }
-```
