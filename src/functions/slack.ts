@@ -227,7 +227,7 @@ export const slackRevokeTokens = onCall({ secrets: ["SLACK_CLIENT_SECRET"], cors
 
 
 // 4. Function to fetch Slack channels
-export const fetchSlackChannels = onCall({ cors: true }, async (request) => {
+export const fetchSlackChannels = onCall({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"], cors: true }, async (request) => {
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
       }
@@ -334,7 +334,7 @@ const formatTasksToSlackBlocks = (tasks: any[], sourceTitle: string, customMessa
 
 
 // 5. Function to share tasks to Slack
-export const shareTasksToSlack = onCall({ cors: true }, async (request) => {
+export const shareTasksToSlack = onCall({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"], cors: true }, async (request) => {
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "User must be authenticated to share tasks.");
     }

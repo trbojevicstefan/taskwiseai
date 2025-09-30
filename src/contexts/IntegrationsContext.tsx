@@ -54,8 +54,9 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
   const [slackInstallation, setSlackInstallation] = useState<SlackInstallation | null>(null);
   const [isLoadingSlackConnection, setIsLoadingSlackConnection] = useState(true);
 
-
-  const isGoogleTasksConnected = !!googleTokenInfo && !!googleTokenInfo.accessToken && googleTokenInfo.expiryDate > new Date();
+  // A user is considered connected to Google Tasks if we have a refresh token we can use,
+  // even if the access token is expired.
+  const isGoogleTasksConnected = !!googleTokenInfo && !!googleTokenInfo.refreshToken;
   const isTrelloConnected = !!trelloToken;
   const isSlackConnected = !!slackInstallation;
 
