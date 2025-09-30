@@ -42,19 +42,16 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  CalendarClock,
   Users,
   MessageSquareText,
   ListTodo,
   Brain,
-  TrendingUp,
   Clock,
   ChevronDown,
   PlayCircle,
   ClipboardCheck,
   Search,
   Filter,
-  Tag,
   Sparkles,
   CheckCircle2,
   FileText,
@@ -98,7 +95,7 @@ import {
 import DashboardHeader from "../DashboardHeader";
 import { useMeetingHistory } from "@/contexts/MeetingHistoryContext";
 import { useChatHistory } from "@/contexts/ChatHistoryContext";
-import { formatDistanceToNow, format, isValid } from 'date-fns';
+import { format, formatDistanceToNow, isSameDay, isSameWeek, isToday, isYesterday, startOfWeek } from 'date-fns';
 import { useRouter } from 'next/navigation';
 import { useToast } from "@/hooks/use-toast";
 import Link from 'next/link';
@@ -115,53 +112,21 @@ import TaskDetailDialog from '../planning/TaskDetailDialog';
 import ShareToSlackDialog from '../common/ShareToSlackDialog';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
 import PushToGoogleTasksDialog from '../common/PushToGoogleTasksDialog';
-import { SiGoogletasks, SiTrello } from "@icons-pack/react-simple-icons";
 import PushToTrelloDialog from "../common/PushToTrelloDialog";
 
 
 const flavorMap: Record<string, { name: string; color: string; icon: React.ReactNode }> = {
-  sales: { name: "Sales", color: "bg-rose-500", icon: <TrendingUp className="h-4 w-4" /> },
-  ai: { name: "AI", color: "bg-fuchsia-500", icon: <Brain className="h-4 w-4" /> },
-  ops: { name: "Ops", color: "bg-emerald-500", icon: <ClipboardCheck className="h-4 w-4" /> },
-  data: { name: "Data", color: "bg-sky-500", icon: <FileText className="h-4 w-4" /> },
-  product: { name: "Product", color: "bg-amber-500", icon: <Sparkles className="h-4 w-4" /> },
-  marketing: { name: "Mktg", color: "bg-lime-500", icon: <Tag className="h-4 w-4" /> },
-  client: { name: "Client", color: "bg-blue-500", icon: <Users className="h-4 w-4" /> },
-  support: { name: "Support", color: "bg-slate-500", icon: <MessageSquareText className="h-4 w-4" /> },
-  default: { name: "General", color: "bg-gray-500", icon: <MessageSquareText className="h-4 w-4" /> },
+  sales: { name: "Sales", color: "bg-rose-500/80", icon: <FileText className="h-4 w-4" /> },
+  ai: { name: "AI", color: "bg-fuchsia-500/80", icon: <Brain className="h-4 w-4" /> },
+  ops: { name: "Ops", color: "bg-emerald-500/80", icon: <ClipboardCheck className="h-4 w-4" /> },
+  data: { name: "Data", color: "bg-sky-500/80", icon: <FileText className="h-4 w-4" /> },
+  product: { name: "Product", color: "bg-amber-500/80", icon: <Sparkles className="h-4 w-4" /> },
+  marketing: { name: "Mktg", color: "bg-lime-500/80", icon: <FileText className="h-4 w-4" /> },
+  client: { name: "Client", color: "bg-blue-500/80", icon: <Users className="h-4 w-4" /> },
+  support: { name: "Support", color: "bg-slate-500/80", icon: <MessageSquareText className="h-4 w-4" /> },
+  default: { name: "General", color: "bg-gray-500/80", icon: <MessageSquareText className="h-4 w-4" /> },
 };
 
-
-function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-      <div className="h-6 w-6 inline-flex items-center justify-center rounded-lg bg-muted/60 border border-border/50">
-        {icon}
-      </div>
-      <span>
-        <span className="font-medium text-foreground mr-1">{value}</span>
-        {label}
-      </span>
-    </div>
-  );
-}
-
-function AvatarGroup({ people }: { people: { name: string; avatarUrl?: string }[] }) {
-    const size = 7;
-    return (
-        <div className="flex -space-x-2">
-        {(people || []).slice(0, 5).map((p, i) => (
-            <Avatar key={p.name + i} className={`h-${size} w-${size} ring-2 ring-background border border-border`}> 
-            <AvatarImage src={p.avatarUrl || `https://api.dicebear.com/8.x/initials/svg?seed=${p.name}`} alt={p.name} />
-            <AvatarFallback className="text-xs">{p.name.slice(0,2)}</AvatarFallback>
-            </Avatar>
-        ))}
-        {people.length > 5 && (
-            <div className={`h-${size} w-${size} rounded-full bg-muted text-xs grid place-content-center ring-2 ring-background`}>+{people.length-5}</div>
-        )}
-        </div>
-    );
-}
 
 function MeetingListItem({ m, onOpen, onChat }: { m: Meeting; onOpen: (id: string) => void; onChat: (meeting: Meeting) => void; }) {
   const router = useRouter();
@@ -174,6 +139,7 @@ function MeetingListItem({ m, onOpen, onChat }: { m: Meeting; onOpen: (id: strin
   
   return (
     <motion.div 
+      layout
       initial={{ opacity: 0, y: 8 }} 
       animate={{ opacity: 1, y: 0 }} 
       transition={{ duration: 0.25 }} 
@@ -181,7 +147,7 @@ function MeetingListItem({ m, onOpen, onChat }: { m: Meeting; onOpen: (id: strin
     >
       <div
         onClick={() => onOpen(m.id)}
-        className="cursor-pointer relative rounded-xl border border-border/20 shadow-sm hover:border-primary/40 hover:shadow-md transition-all h-full flex items-center p-3 gap-4 bg-card/60 dark:bg-black/30 backdrop-blur-sm"
+        className="cursor-pointer relative rounded-xl border border-border/20 shadow-sm hover:border-primary/40 hover:shadow-lg transition-all h-full flex items-center p-3 gap-4 bg-card/60 dark:bg-black/30 hover:bg-card/90"
       >
         <div className={cn("w-1 self-stretch rounded-full", flavor.color)} />
         <div className="flex-1 grid grid-cols-12 gap-4 items-center">
@@ -217,17 +183,29 @@ function MeetingStatsBar({ meetings }: { meetings: any[] }) {
   const avgSent = total > 0 ? Math.round((meetings.reduce((s, m) => s + (m.overallSentiment || 0), 0) / total) * 100) : 0;
   
   const StatPill = ({ label, value }: { label: string; value: string | number }) => (
-    <div className="flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium bg-card/60 border border-border/30 backdrop-blur-sm">
+    <div className="flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium bg-card/80 border border-border/30 shadow-sm">
         <span className="text-muted-foreground">{label}</span>
         <span className="font-semibold text-foreground">{value}</span>
     </div>
   );
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-3">
         <StatPill label="Total Meetings" value={total} />
         <StatPill label="Open Actions" value={actions} />
         {avgSent > 0 && <StatPill label="Avg. Sentiment" value={`${avgSent}%`} />}
+    </div>
+  );
+}
+
+function DateSeparator({ label }: { label: string }) {
+  return (
+    <div className="flex items-center my-6" aria-label={`Date group: ${label}`}>
+      <Separator className="flex-1" />
+      <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mx-4">
+        {label}
+      </h2>
+      <Separator className="flex-1" />
     </div>
   );
 }
@@ -318,9 +296,25 @@ const TaskRow: React.FC<{
     );
 };
 
-  
+function AvatarGroup({ people }: { people: { name: string; avatarUrl?: string }[] }) {
+    const size = 6; // Smaller avatars for a denser list
+    return (
+        <div className="flex -space-x-2">
+        {(people || []).slice(0, 3).map((p, i) => (
+            <Avatar key={p.name + i} className={`h-${size} w-${size} ring-2 ring-background border border-border`}> 
+            <AvatarImage src={p.avatarUrl || `https://api.dicebear.com/8.x/initials/svg?seed=${p.name}`} alt={p.name} />
+            <AvatarFallback className="text-[10px]">{p.name.slice(0,2)}</AvatarFallback>
+            </Avatar>
+        ))}
+        {people.length > 3 && (
+            <div className={`h-${size} w-${size} rounded-full bg-muted text-[10px] grid place-content-center ring-2 ring-background`}>+{people.length-3}</div>
+        )}
+        </div>
+    );
+}
+
 function PersonRow({ p }: { p: { name: string; role?: string; email?: string; speakingPct?: number; sentiment?: number; avatar?: string } }) {
-    const sentimentValue = p.sentiment ? Math.round(p.sentiment * 100) : null;
+    const speakingPercentage = p.speakingPct ? Math.round(p.speakingPct * 100) : null;
     return (
       <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2">
         <div className="flex items-center gap-3 min-w-0">
@@ -330,14 +324,14 @@ function PersonRow({ p }: { p: { name: string; role?: string; email?: string; sp
             <p className="text-xs text-muted-foreground truncate">{p.role}{p.email ? ` · ${p.email}` : ""}</p>
           </div>
         </div>
-        <div className="flex items-center gap-4">
-          {typeof p.speakingPct === "number" && (
-            <div className="hidden md:flex items-center gap-2 text-xs text-muted-foreground">
-              <Mic2 className="h-4 w-4" />
-              <span className="tabular-nums">{Math.round((p.speakingPct || 0) * 100)}%</span>
+        {speakingPercentage !== null && (
+          <div className="flex items-center gap-2 w-24">
+            <div className="w-full h-1 bg-muted rounded-full overflow-hidden">
+                <div className="h-full bg-primary" style={{ width: `${speakingPercentage}%` }}/>
             </div>
-          )}
-        </div>
+            <span className="text-xs text-right text-muted-foreground tabular-nums w-8">{speakingPercentage}%</span>
+          </div>
+        )}
       </div>
     );
 }
@@ -372,22 +366,6 @@ function TranscriptSection({ transcript }: { transcript: string }) {
     );
 }
   
-function FilesSection({ files }: { files: { id: string; name: string; kind: string; size: string }[] }) {
-    return (
-      <div className="space-y-2">
-        {files.map((f) => (
-          <div key={f.id} className="flex items-center justify-between rounded-xl border bg-card px-3 py-2">
-            <div className="flex items-center gap-2 text-sm"><FileText className="h-4 w-4"/><span className="font-medium">{f.name}</span><span className="text-muted-foreground">· {f.kind} · {f.size}</span></div>
-            <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" className="h-8 gap-1"><Link2 className="h-4 w-4"/>Open</Button>
-              <Button variant="ghost" size="sm" className="h-8 gap-1"><Download className="h-4 w-4"/>Download</Button>
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-}
-
 function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | null; onClose: () => void; onNavigateToChat: (meeting: Meeting) => void; }) {
     const { user } = useAuth();
     const { meetings, isLoadingMeetingHistory, updateMeeting, deleteMeeting } = useMeetingHistory();
@@ -742,7 +720,6 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
             <>
             <div className="h-full grid grid-rows-[auto,1fr,auto]">
                 <div className="relative px-6 pt-6 pb-4 border-b">
-                <div className={`absolute inset-x-0 -top-24 h-32 ${flavor.color} opacity-25 blur-2xl`} />
                 <SheetHeader>
                     <div className="flex items-center gap-2">
                         {isEditingTitle ? (
@@ -969,6 +946,53 @@ export default function MeetingsPageContent() {
     }
   };
 
+  const groupedMeetings = useMemo(() => {
+    if (!meetings) return [];
+
+    const groupMeetingsByDate = (meetingsToSort: Meeting[]) => {
+      const groups: { [key: string]: Meeting[] } = {};
+      
+      meetingsToSort.forEach(meeting => {
+        if (!meeting.lastActivityAt?.toDate) return;
+        const date = meeting.lastActivityAt.toDate();
+        
+        if (isToday(date)) {
+          groups['Today'] = groups['Today'] || [];
+          groups['Today'].push(meeting);
+        } else if (isYesterday(date)) {
+          groups['Yesterday'] = groups['Yesterday'] || [];
+          groups['Yesterday'].push(meeting);
+        } else if (isSameWeek(date, new Date(), { weekStartsOn: 1 })) {
+          groups['This Week'] = groups['This Week'] || [];
+          groups['This Week'].push(meeting);
+        } else if (isSameWeek(date, new Date(Date.now() - 7 * 24 * 60 * 60 * 1000), { weekStartsOn: 1 })) {
+          groups['Last Week'] = groups['Last Week'] || [];
+          groups['Last Week'].push(meeting);
+        } else {
+          const key = format(date, 'MMMM yyyy');
+          groups[key] = groups[key] || [];
+          groups[key].push(meeting);
+        }
+      });
+      
+      const groupOrder = ['Today', 'Yesterday', 'This Week', 'Last Week'];
+      const sortedGroupedMeetings = groupOrder
+        .filter(key => groups[key])
+        .map(key => ({ label: key, meetings: groups[key] }));
+
+      Object.keys(groups)
+        .filter(key => !groupOrder.includes(key))
+        .sort((a,b) => new Date(b).getTime() - new Date(a).getTime())
+        .forEach(key => {
+            sortedGroupedMeetings.push({ label: key, meetings: groups[key] });
+        });
+
+      return sortedGroupedMeetings;
+    };
+
+    return groupMeetingsByDate(meetings);
+  }, [meetings]);
+
   if (isLoadingMeetingHistory) {
     return (
       <div className="flex items-center justify-center h-full">
@@ -1018,9 +1042,12 @@ export default function MeetingsPageContent() {
   return (
     <div className="flex flex-col h-full bg-background">
       <DashboardHeader pageIcon={Video} pageTitle={<h1 className="text-2xl font-bold font-headline">Meetings</h1>}>
-        <div className="flex items-center gap-1">
-            <Input placeholder="Search meetings..." className="w-48 h-8"/>
-            <Button variant="outline" size="sm" className="h-8"><Filter className="mr-2 h-4 w-4" />Filters</Button>
+        <div className="flex items-center gap-2">
+            <div className="relative w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"/>
+                <Input placeholder="Search meetings..." className="pl-9 h-9"/>
+            </div>
+            <Button variant="outline" size="icon" className="h-9 w-9"><Filter className="h-4 w-4" /></Button>
         </div>
       </DashboardHeader>
       
@@ -1028,9 +1055,16 @@ export default function MeetingsPageContent() {
         <div className="p-4 sm:p-6 lg:p-8 space-y-6">
             <MeetingStatsBar meetings={meetings} />
             
-            <div className="mt-6 space-y-4">
-              {meetings.map((m) => (
-                <MeetingListItem key={m.id} m={m} onOpen={(id) => setOpenId(id)} onChat={handleChatNavigation} />
+            <div className="mt-6">
+              {groupedMeetings.map((group) => (
+                <React.Fragment key={group.label}>
+                  <DateSeparator label={group.label} />
+                  <div className="space-y-4">
+                    {group.meetings.map((m) => (
+                      <MeetingListItem key={m.id} m={m} onOpen={(id) => setOpenId(id)} onChat={handleChatNavigation} />
+                    ))}
+                  </div>
+                </React.Fragment>
               ))}
             </div>
 
@@ -1042,3 +1076,4 @@ export default function MeetingsPageContent() {
     </div>
   );
 }
+```
