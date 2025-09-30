@@ -18,12 +18,12 @@ exports.getGoogleAuthUrl = (0, https_1.onCall)({ secrets: ["GOOGLEOAUTH_CLIENT_I
         throw new https_1.HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
     const userId = request.auth.uid;
-    const redirectUri = request.data.redirectUri;
-    if (!redirectUri) {
-        firebase_functions_1.logger.error("Request received without a redirectUri for Google Auth.");
-        throw new https_1.HttpsError("invalid-argument", "Server configuration error: Missing redirect URI.");
+    const { redirectUri, origin } = request.data;
+    if (!redirectUri || !origin) {
+        firebase_functions_1.logger.error("Request received without a redirectUri or origin for Google Auth.");
+        throw new https_1.HttpsError("invalid-argument", "Server configuration error: Missing redirect URI or origin.");
     }
-    const state = Buffer.from(JSON.stringify({ userId, origin: request.data.origin })).toString('base64');
+    const state = Buffer.from(JSON.stringify({ userId, origin, redirectUri })).toString('base64');
     const googleClientId = process.env.GOOGLEOAUTH_CLIENT_ID;
     if (!googleClientId) {
         firebase_functions_1.logger.error("Google Client ID is not configured.");
@@ -45,8 +45,8 @@ exports.googleAuthCallback = (0, https_1.onRequest)({ secrets: ["GOOGLEOAUTH_CLI
     // Handle CORS preflight requests
     res.set('Access-Control-Allow-Origin', '*');
     if (req.method === 'OPTIONS') {
-        res.set('Access-Control-Allow-Methods', 'GET');
-        res.set('Access-Control-Allow-Headers', 'Content-Type');
+        res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+        res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
         res.set('Access-Control-Max-Age', '3600');
         res.status(204).send('');
         return;
@@ -71,12 +71,16 @@ exports.googleAuthCallback = (0, https_1.onRequest)({ secrets: ["GOOGLEOAUTH_CLI
         res.status(400).send("Bad Request: Invalid state parameter.");
         return;
     }
-    const { userId, origin } = decodedState;
-    const redirectUri = process.env.NEXT_PUBLIC_GOOGLE_REDIRECT_URI;
+    const { userId, origin, redirectUri } = decodedState;
+    if (!userId || !origin || !redirectUri) {
+        firebase_functions_1.logger.error("Decoded state is missing userId, origin, or redirectUri.");
+        res.status(400).send("Bad Request: Invalid state payload.");
+        return;
+    }
     const clientId = process.env.GOOGLEOAUTH_CLIENT_ID;
     const clientSecret = process.env.GOOGLEOAUTH_CLIENT_SECRET;
-    if (!clientId || !clientSecret || !redirectUri) {
-        firebase_functions_1.logger.error("Google OAuth client ID, secret, or redirect URI is not configured.");
+    if (!clientId || !clientSecret) {
+        firebase_functions_1.logger.error("Google OAuth client ID or secret is not configured.");
         res.status(500).send("Server configuration error.");
         return;
     }
@@ -110,11 +114,11 @@ exports.googleAuthCallback = (0, https_1.onRequest)({ secrets: ["GOOGLEOAUTH_CLI
             userId,
         }, { merge: true });
         firebase_functions_1.logger.info(`Successfully stored Google tokens for user ${userId}.`);
-        res.redirect(`${origin}/settings?google_success=true`);
+        res.status(200).send(`<script>window.opener.postMessage({ type: 'googleAuthSuccess', code: '${code}' }, '${origin}'); window.close();</script>`);
     }
     catch (error) {
         firebase_functions_1.logger.error("Exception in googleAuthCallback:", error);
-        res.redirect(`${origin}/settings?error=google_callback_failed&message=An unexpected error occurred`);
+        res.status(500).send(`<script>window.opener.postMessage({ type: 'googleAuthError', message: 'An unexpected error occurred.' }, '${origin}'); window.close();</script>`);
     }
 });
 /**

@@ -1,3 +1,4 @@
+
 // src/contexts/IntegrationsContext.tsx
 "use client";
 
@@ -156,18 +157,11 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
             if (event.origin !== window.location.origin || event.source !== popup) return;
 
             if (event.data.type === 'googleAuthSuccess' && event.data.code) {
-                const exchangeCodeFn = httpsCallable(functions, 'googleAuthCallback');
-                try {
-                    await exchangeCodeFn({ code: event.data.code, redirectUri: redirectUri });
-                    toast({ title: "Google Tasks Connected!", description: "Successfully linked your account." });
-                    await triggerTokenFetch();
-                } catch(e: any) {
-                    console.error("Error exchanging google code", e);
-                    toast({ title: "Google Connection Failed", description: e.message || "Could not finalize connection.", variant: "destructive"});
-                } finally {
-                    window.removeEventListener('message', messageListener);
-                    if (popup) popup.close();
-                }
+                toast({ title: "Google Tasks Connected!", description: "Successfully linked your account." });
+                await triggerTokenFetch(); // This refreshes the state
+                
+                window.removeEventListener('message', messageListener);
+                if (popup) popup.close();
 
             } else if (event.data.type === 'googleAuthError') {
                 toast({ title: "Google Connection Failed", description: event.data.message || "An unknown error occurred.", variant: "destructive" });

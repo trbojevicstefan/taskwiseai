@@ -1,3 +1,4 @@
+
 // src/app/auth/google/callback/page.tsx
 "use client";
 
@@ -21,9 +22,9 @@ function GoogleCallbackContent() {
             // Send an error message to the parent window
             window.opener.postMessage({ type: 'googleAuthError', message: error }, window.location.origin);
         }
-        // The parent window is now responsible for closing the popup,
+        // The parent window is responsible for closing the popup,
         // but we can add a fallback close for safety.
-         setTimeout(() => window.close(), 1000);
+         setTimeout(() => window.close(), 500);
     }
 
   }, [searchParams]);
