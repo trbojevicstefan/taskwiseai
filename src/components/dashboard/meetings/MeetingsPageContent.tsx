@@ -119,28 +119,18 @@ import { SiGoogletasks, SiTrello } from "@icons-pack/react-simple-icons";
 import PushToTrelloDialog from "../common/PushToTrelloDialog";
 
 
-const flavorMap: Record<string, { name: string; gradient: string; soft: string; chartColor: string; icon: React.ReactNode }> = {
-  sales: { name: "Sales", gradient: "from-rose-500 via-orange-500 to-yellow-500", soft: "bg-rose-950/40", chartColor: 'hsl(var(--chart-2))', icon: <TrendingUp className="h-4 w-4" /> },
-  ai: { name: "AI", gradient: "from-indigo-500 via-violet-500 to-fuchsia-500", soft: "bg-fuchsia-950/40", chartColor: 'hsl(var(--chart-3))', icon: <Brain className="h-4 w-4" /> },
-  ops: { name: "Ops", gradient: "from-cyan-500 via-teal-500 to-emerald-500", soft: "bg-emerald-950/40", chartColor: 'hsl(var(--chart-4))', icon: <ClipboardCheck className="h-4 w-4" /> },
-  data: { name: "Data", gradient: "from-sky-500 via-blue-500 to-indigo-500", soft: "bg-sky-950/40", chartColor: 'hsl(var(--chart-1))', icon: <FileText className="h-4 w-4" /> },
-  product: { name: "Product", gradient: "from-amber-500 via-pink-500 to-purple-500", soft: "bg-amber-950/40", chartColor: 'hsl(var(--chart-3))', icon: <Sparkles className="h-4 w-4" /> },
-  marketing: { name: "Mktg", gradient: "from-lime-500 via-emerald-500 to-teal-500", soft: "bg-lime-950/40", chartColor: 'hsl(var(--chart-4))', icon: <Tag className="h-4 w-4" /> },
-  client: { name: "Client", gradient: "from-blue-500 via-cyan-500 to-sky-500", soft: "bg-blue-950/40", chartColor: 'hsl(var(--chart-1))', icon: <Users className="h-4 w-4" /> },
-  support: { name: "Support", gradient: "from-slate-500 via-zinc-500 to-neutral-500", soft: "bg-slate-900/40", chartColor: 'hsl(var(--foreground))', icon: <MessageSquareText className="h-4 w-4" /> },
-  default: { name: "General", gradient: "from-gray-500 to-gray-600", soft: "bg-gray-900/40", chartColor: 'hsl(var(--foreground))', icon: <MessageSquareText className="h-4 w-4" /> },
+const flavorMap: Record<string, { name: string; color: string; icon: React.ReactNode }> = {
+  sales: { name: "Sales", color: "bg-rose-500", icon: <TrendingUp className="h-4 w-4" /> },
+  ai: { name: "AI", color: "bg-fuchsia-500", icon: <Brain className="h-4 w-4" /> },
+  ops: { name: "Ops", color: "bg-emerald-500", icon: <ClipboardCheck className="h-4 w-4" /> },
+  data: { name: "Data", color: "bg-sky-500", icon: <FileText className="h-4 w-4" /> },
+  product: { name: "Product", color: "bg-amber-500", icon: <Sparkles className="h-4 w-4" /> },
+  marketing: { name: "Mktg", color: "bg-lime-500", icon: <Tag className="h-4 w-4" /> },
+  client: { name: "Client", color: "bg-blue-500", icon: <Users className="h-4 w-4" /> },
+  support: { name: "Support", color: "bg-slate-500", icon: <MessageSquareText className="h-4 w-4" /> },
+  default: { name: "General", color: "bg-gray-500", icon: <MessageSquareText className="h-4 w-4" /> },
 };
 
-
-function FlavorBadge({ flavor }: { flavor: keyof typeof flavorMap }) {
-  const f = flavorMap[flavor] ?? flavorMap["default"];
-  return (
-    <div className={`inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-medium shadow-sm border border-border/60 ${f.soft}`}>
-      <div className={`h-3 w-3 rounded-full bg-gradient-to-r ${f.gradient}`} />
-      <span className="flex items-center gap-1 text-muted-foreground">{f.icon}{f.name}</span>
-    </div>
-  );
-}
 
 function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: React.ReactNode }) {
   return (
@@ -173,9 +163,9 @@ function AvatarGroup({ people }: { people: { name: string; avatarUrl?: string }[
     );
 }
 
-function MeetingCard({ m, onOpen, onChat }: { m: Meeting; onOpen: (id: string) => void; onChat: (meeting: Meeting) => void; }) {
+function MeetingListItem({ m, onOpen, onChat }: { m: Meeting; onOpen: (id: string) => void; onChat: (meeting: Meeting) => void; }) {
   const router = useRouter();
-  const f = flavorMap[(m.tags?.[0] || 'default').toLowerCase() as keyof typeof flavorMap] || flavorMap["default"];
+  const flavor = flavorMap[(m.tags?.[0] || 'default').toLowerCase() as keyof typeof flavorMap] || flavorMap.default;
 
   const handleNavigation = (e: React.MouseEvent, path: string) => {
     e.stopPropagation();
@@ -183,78 +173,61 @@ function MeetingCard({ m, onOpen, onChat }: { m: Meeting; onOpen: (id: string) =
   };
   
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="text-left h-full group/card">
+    <motion.div 
+      initial={{ opacity: 0, y: 8 }} 
+      animate={{ opacity: 1, y: 0 }} 
+      transition={{ duration: 0.25 }} 
+      className="text-left w-full group/item"
+    >
       <div
         onClick={() => onOpen(m.id)}
-        className="cursor-pointer group-hover/card:border-primary/50 relative overflow-hidden rounded-2xl border-border/20 shadow-sm hover:shadow-md transition-shadow h-full flex flex-col bg-card/60 dark:bg-black/30 backdrop-blur-sm"
+        className="cursor-pointer relative rounded-xl border border-border/20 shadow-sm hover:border-primary/40 hover:shadow-md transition-all h-full flex items-center p-3 gap-4 bg-card/60 dark:bg-black/30 backdrop-blur-sm"
       >
-        <div
-            className={`absolute inset-0 bg-gradient-to-br ${f.gradient} opacity-0 group-hover/card:opacity-20 transition-opacity duration-300`}
-        />
-
-        <CardHeader className="relative p-4">
-            <div className={`absolute -top-12 -left-12 w-48 h-48 bg-gradient-to-br ${f.gradient} opacity-20 dark:opacity-10 blur-3xl rounded-full`} />
-            <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <CardTitle className="text-base font-semibold tracking-[-0.01em] line-clamp-2 text-foreground">{m.title}</CardTitle>
-                </div>
-                <div className="text-right shrink-0">
-                    <p className="font-semibold text-foreground text-lg">{m.lastActivityAt?.toDate ? format(m.lastActivityAt.toDate(), 'MMM d') : ''}</p>
-                    <p className="text-[11px] text-muted-foreground">{m.lastActivityAt?.toDate ? formatDistanceToNow(m.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}</p>
-                </div>
+        <div className={cn("w-1 self-stretch rounded-full", flavor.color)} />
+        <div className="flex-1 grid grid-cols-12 gap-4 items-center">
+            <div className="col-span-5 min-w-0">
+                <p className="font-semibold text-foreground truncate">{m.title}</p>
+                <p className="text-sm text-muted-foreground truncate">{m.summary || 'No summary available.'}</p>
             </div>
-        </CardHeader>
-        <CardContent className="relative flex-grow flex flex-col p-4 pt-0">
-          <div className="grid grid-cols-5 gap-4 items-center">
-            <div className="col-span-3">
-              <div className="text-xs text-muted-foreground mb-1">Summary</div>
-              <p className="text-sm text-foreground/80 line-clamp-3">{m.summary || "No summary available."}</p>
+            <div className="col-span-2">
+                <AvatarGroup people={m.attendees || []} />
             </div>
-            <div className="col-span-2 flex flex-col gap-3 text-foreground">
-              <Stat icon={<Users className="h-4 w-4" />} label="attendees" value={m.attendees?.length || 0} />
-              <Stat icon={<ListTodo className="h-4 w-4" />} label="actions" value={(m.extractedTasks || []).length} />
+            <div className="col-span-2 flex items-center gap-2 text-sm text-muted-foreground">
+                <ListTodo size={16} />
+                <span>{(m.extractedTasks || []).length} Actions</span>
             </div>
-          </div>
-          <Separator className="my-4 bg-border/20" />
-          <div className="flex flex-wrap items-center justify-between gap-3 mt-auto">
-             <AvatarGroup people={m.attendees || []} />
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="col-span-2 text-sm text-muted-foreground">
+                {m.lastActivityAt?.toDate ? formatDistanceToNow(m.lastActivityAt.toDate(), { addSuffix: true }) : 'Just now'}
+            </div>
+            <div className="col-span-1 flex justify-end opacity-0 group-hover/item:opacity-100 transition-opacity">
                 <TooltipProvider>
-                    <Tooltip><TooltipTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7 rounded-full bg-white/5 hover:bg-white/10" onClick={(e) => handleNavigation(e, `/planning?fromMeeting=${m.id}`)}><Brain className="h-4 w-4 text-white/70"/></Button></TooltipTrigger><TooltipContent><p>Go to Plan</p></TooltipContent></Tooltip>
-                    <Tooltip><TooltipTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7 rounded-full bg-white/5 hover:bg-white/10" onClick={(e) => onChat(m)}><MessageSquareText className="h-4 w-4 text-white/70"/></Button></TooltipTrigger><TooltipContent><p>Go to Chat</p></TooltipContent></Tooltip>
+                    <Tooltip><TooltipTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7 rounded-full" onClick={(e) => handleNavigation(e, `/planning?fromMeeting=${m.id}`)}><Brain className="h-4 w-4 text-white/70"/></Button></TooltipTrigger><TooltipContent><p>Go to Plan</p></TooltipContent></Tooltip>
+                    <Tooltip><TooltipTrigger asChild><Button size="icon" variant="ghost" className="h-7 w-7 rounded-full" onClick={(e) => onChat(m)}><MessageSquareText className="h-4 w-4 text-white/70"/></Button></TooltipTrigger><TooltipContent><p>Go to Chat</p></TooltipContent></Tooltip>
                 </TooltipProvider>
             </div>
-          </div>
-        </CardContent>
+        </div>
       </div>
     </motion.div>
   );
 }
 
-function SummaryHeader({ meetings }: { meetings: any[] }) {
+function MeetingStatsBar({ meetings }: { meetings: any[] }) {
   const total = meetings.length;
   const actions = meetings.reduce((s, m) => s + (m.extractedTasks?.length || 0), 0);
   const avgSent = total > 0 ? Math.round((meetings.reduce((s, m) => s + (m.overallSentiment || 0), 0) / total) * 100) : 0;
+  
+  const StatPill = ({ label, value }: { label: string; value: string | number }) => (
+    <div className="flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium bg-card/60 border border-border/30 backdrop-blur-sm">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="font-semibold text-foreground">{value}</span>
+    </div>
+  );
+
   return (
-    <div className="grid gap-4 md:grid-cols-3">
-        <Card className="rounded-2xl bg-card/50 backdrop-blur-sm border-border/20">
-            <CardContent className="p-5">
-                <p className="text-sm text-muted-foreground mb-1">Total Meetings</p>
-                <p className="text-4xl font-bold tracking-tight text-primary">{total}</p>
-            </CardContent>
-        </Card>
-        <Card className="rounded-2xl bg-card/50 backdrop-blur-sm border-border/20">
-            <CardContent className="p-5">
-                <p className="text-sm text-muted-foreground mb-1">Open Actions</p>
-                <p className="text-4xl font-bold tracking-tight text-emerald-400">{actions}</p>
-            </CardContent>
-        </Card>
-        <Card className="rounded-2xl bg-card/50 backdrop-blur-sm border-border/20">
-            <CardContent className="p-5">
-                <p className="text-sm text-muted-foreground mb-1">Avg. Sentiment</p>
-                <p className="text-4xl font-bold tracking-tight text-rose-400">{avgSent > 0 ? `${avgSent}%` : 'N/A'}</p>
-            </CardContent>
-        </Card>
+    <div className="flex flex-wrap items-center gap-2">
+        <StatPill label="Total Meetings" value={total} />
+        <StatPill label="Open Actions" value={actions} />
+        {avgSent > 0 && <StatPill label="Avg. Sentiment" value={`${avgSent}%`} />}
     </div>
   );
 }
@@ -592,7 +565,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
       toast({ title: "Task Updated" });
     };
     
-    const f = meeting ? flavorMap[meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'] : null;
+    const flavor = meeting ? flavorMap[meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'] : null;
 
     const filteredTasks = useMemo(() => {
         if (!meeting) return [];
@@ -765,11 +738,11 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
       <>
         <Sheet open={!!id} onOpenChange={(open) => { if (!open) onClose(); }}>
             <SheetContent side="right" className="w-full sm:max-w-3xl p-0">
-            {meeting && f && (
+            {meeting && flavor && (
             <>
             <div className="h-full grid grid-rows-[auto,1fr,auto]">
                 <div className="relative px-6 pt-6 pb-4 border-b">
-                <div className={`absolute inset-x-0 -top-24 h-32 bg-gradient-to-r ${f.gradient} opacity-25 blur-2xl`} />
+                <div className={`absolute inset-x-0 -top-24 h-32 ${flavor.color} opacity-25 blur-2xl`} />
                 <SheetHeader>
                     <div className="flex items-center gap-2">
                         {isEditingTitle ? (
@@ -791,7 +764,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
 
                     <SheetDescription asChild>
                     <div className="text-muted-foreground flex items-center gap-2 text-xs">
-                        <FlavorBadge flavor={meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'} />
+                        {/* <FlavorBadge flavor={meeting.tags?.[0].toLowerCase() as keyof typeof flavorMap || 'default'} /> */}
                         <span>{meeting.lastActivityAt?.toDate ? formatDistanceToNow(meeting.lastActivityAt.toDate(), { addSuffix: true }) : "Just now"}</span>
                         <span>•</span>
                         <span>{meeting.duration || "N/A"} min</span>
@@ -966,7 +939,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
     );
 }
 
-export default function MeetingsGallery() {
+export default function MeetingsPageContent() {
   const { meetings, isLoadingMeetingHistory, updateMeeting, deleteMeeting } = useMeetingHistory();
   const { createNewSession, setActiveSessionId } = useChatHistory();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -1051,17 +1024,19 @@ export default function MeetingsGallery() {
         </div>
       </DashboardHeader>
       
-      <div className="flex-grow p-4 sm:p-6 lg:p-8 space-y-6 overflow-auto">
-        <SummaryHeader meetings={meetings} />
-        
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 md:gap-6" style={{ gridAutoRows: '1fr' }}>
-          {meetings.map((m) => (
-            <MeetingCard key={m.id} m={m} onOpen={(id) => setOpenId(id)} onChat={handleChatNavigation} />
-          ))}
-        </div>
+      <ScrollArea className="flex-grow">
+        <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+            <MeetingStatsBar meetings={meetings} />
+            
+            <div className="mt-6 space-y-4">
+              {meetings.map((m) => (
+                <MeetingListItem key={m.id} m={m} onOpen={(id) => setOpenId(id)} onChat={handleChatNavigation} />
+              ))}
+            </div>
 
-        <div className="h-10" />
-      </div>
+            <div className="h-10" />
+        </div>
+      </ScrollArea>
 
       <MeetingDetailSheet id={openId} onClose={() => setOpenId(null)} onNavigateToChat={handleChatNavigation} />
     </div>
