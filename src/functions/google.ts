@@ -49,13 +49,19 @@ export const getGoogleAuthUrl = onCall({ secrets: ["GOOGLEOAUTH_CLIENT_ID"], cor
 
 
 export const googleAuthCallback = onRequest({ secrets: ["GOOGLEOAUTH_CLIENT_ID", "GOOGLEOAUTH_CLIENT_SECRET"], cors: true }, async (req, res) => {
-    const { code, state } = req.query;
+    // Handle CORS preflight requests
+    if (req.method === 'OPTIONS') {
+        res.status(204).send('');
+        return;
+    }
 
     if (req.method !== 'GET') {
         res.status(405).send('Method Not Allowed');
         return;
     }
 
+    const { code, state } = req.query;
+    
     if (!state || typeof state !== 'string') {
         return res.status(400).send("Invalid 'state' parameter.");
     }
@@ -121,7 +127,7 @@ export const googleAuthCallback = onRequest({ secrets: ["GOOGLEOAUTH_CLIENT_ID",
         }, { merge: true });
 
         logger.info(`Successfully stored Google tokens for user ${userId}.`);
-        res.redirect(`${finalRedirectUrl}?google_success=true`);
+        res.send(`<script>window.close();</script>`);
 
     } catch (error: any) {
         logger.error("Exception in googleAuthCallback:", error);
@@ -226,4 +232,5 @@ export const refreshGoogleAccessToken = onCall({ secrets: ["GOOGLEOAUTH_CLIENT_I
         throw new HttpsError("internal", "An unexpected error occurred while refreshing the token.");
     }
 });
+
 
