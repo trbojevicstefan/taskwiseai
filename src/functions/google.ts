@@ -1,5 +1,5 @@
 // src/functions/google.ts
-import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
 import * as admin from "firebase-admin";
 import fetch from "node-fetch";
@@ -23,7 +23,7 @@ export const getGoogleAuthUrl = onCall({ secrets: ["GOOGLEOAUTH_CLIENT_ID"], cor
     
     if (!redirectUri) {
         logger.error("Request received without a redirectUri for Google Auth.");
-        throw new HttpsError("invalid-argument", "The 'redirectUri' must be provided.");
+        throw new HttpsError("invalid-argument", "Server configuration error: Missing redirect URI.");
     }
     
     const state = Buffer.from(JSON.stringify({ userId })).toString('base64');
