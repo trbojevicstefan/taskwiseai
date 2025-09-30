@@ -18,9 +18,10 @@ exports.getGoogleAuthUrl = (0, https_1.onCall)({ secrets: ["GOOGLEOAUTH_CLIENT_I
         throw new https_1.HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
     const userId = request.auth.uid;
+    const clientOrigin = request.data.origin || 'https://taskwiseai-v0.web.app';
     // This is the static, authorized Redirect URI for the production Cloud Function.
     const callbackUrl = "https://us-central1-taskwiseai-v0.cloudfunctions.net/googleAuthCallback";
-    const state = Buffer.from(JSON.stringify({ userId })).toString('base64');
+    const state = Buffer.from(JSON.stringify({ userId, origin: clientOrigin })).toString('base64');
     const googleClientId = process.env.GOOGLEOAUTH_CLIENT_ID;
     if (!googleClientId) {
         firebase_functions_1.logger.error("Google Client ID is not configured.");
@@ -38,21 +39,42 @@ exports.getGoogleAuthUrl = (0, https_1.onCall)({ secrets: ["GOOGLEOAUTH_CLIENT_I
     const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
     return { authUrl };
 });
-exports.googleAuthCallback = (0, https_1.onCall)({ secrets: ["GOOGLEOAUTH_CLIENT_ID", "GOOGLEOAUTH_CLIENT_SECRET"], cors: true }, async (request) => {
-    if (!request.auth) {
-        throw new https_1.HttpsError("unauthenticated", "The function must be called while authenticated.");
+exports.googleAuthCallback = (0, https_1.onRequest)({ secrets: ["GOOGLEOAUTH_CLIENT_ID", "GOOGLEOAUTH_CLIENT_SECRET"], cors: true }, async (req, res) => {
+    // Handle CORS preflight requests
+    if (req.method === 'OPTIONS') {
+        res.status(204).send('');
+        return;
     }
-    const userId = request.auth.uid;
-    const { code } = request.data;
+    if (req.method !== 'GET') {
+        res.status(405).send('Method Not Allowed');
+        return;
+    }
+    const { code, state } = req.query;
+    if (!state || typeof state !== 'string') {
+        return res.status(400).send("Invalid 'state' parameter.");
+    }
+    let decodedState;
+    try {
+        decodedState = JSON.parse(Buffer.from(state, 'base64').toString('utf8'));
+    }
+    catch (error) {
+        firebase_functions_1.logger.error("Failed to decode state:", error);
+        return res.status(400).send("Invalid state parameter format.");
+    }
+    const { userId, origin } = decodedState;
+    const finalRedirectUrl = `${origin}/settings`;
     if (!code || typeof code !== 'string') {
-        throw new https_1.HttpsError("invalid-argument", "Missing or invalid 'code' parameter.");
+        firebase_functions_1.logger.error("Missing or invalid 'code' in query.");
+        res.redirect(`${finalRedirectUrl}?error=google_auth_failed&message=Missing_authorization_code`);
+        return;
     }
     const callbackUrl = "https://us-central1-taskwiseai-v0.cloudfunctions.net/googleAuthCallback";
     const clientId = process.env.GOOGLEOAUTH_CLIENT_ID;
     const clientSecret = process.env.GOOGLEOAUTH_CLIENT_SECRET;
     if (!clientId || !clientSecret) {
         firebase_functions_1.logger.error("Google OAuth client ID or secret is not configured.");
-        throw new https_1.HttpsError("internal", "Server configuration error.");
+        res.redirect(`${finalRedirectUrl}?error=google_config_error&message=Server_configuration_error`);
+        return;
     }
     const body = new URLSearchParams({
         client_id: clientId,
@@ -70,7 +92,7 @@ exports.googleAuthCallback = (0, https_1.onCall)({ secrets: ["GOOGLEOAUTH_CLIENT
         const tokens = await response.json();
         if (!response.ok || tokens.error) {
             firebase_functions_1.logger.error("Error exchanging auth code for tokens:", tokens.error_description);
-            throw new https_1.HttpsError("internal", `Failed to exchange code: ${tokens.error_description}`);
+            throw new Error(tokens.error_description || 'Failed to exchange code');
         }
         const userIntegrationsRef = db.collection(`users/${userId}/integrations`).doc('googleTasks');
         await userIntegrationsRef.set({
@@ -83,13 +105,11 @@ exports.googleAuthCallback = (0, https_1.onCall)({ secrets: ["GOOGLEOAUTH_CLIENT
             userId,
         }, { merge: true });
         firebase_functions_1.logger.info(`Successfully stored Google tokens for user ${userId}.`);
-        return { status: "success" };
+        res.send(`<script>window.close();</script>`);
     }
     catch (error) {
         firebase_functions_1.logger.error("Exception in googleAuthCallback:", error);
-        if (error instanceof https_1.HttpsError)
-            throw error;
-        throw new https_1.HttpsError("internal", "An unexpected error occurred during Google authentication.");
+        res.redirect(`${finalRedirectUrl}?error=google_callback_failed&message=${encodeURIComponent(error.message)}`);
     }
 });
 /**
