@@ -1,5 +1,5 @@
 // src/functions/google.ts
-import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
 import * as admin from "firebase-admin";
 import fetch from "node-fetch";
@@ -11,7 +11,15 @@ const db = admin.firestore();
 
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
-const GOOGLE_TASKS_SCOPES = "https://www.googleapis.com/auth/tasks https://www.googleapis.com/auth/tasks.readonly";
+
+// Updated scopes to include Calendar, Meet, and Drive for the ingestion pipeline
+const GOOGLE_API_SCOPES = [
+    "https://www.googleapis.com/auth/tasks", // Original scope for Google Tasks
+    "https://www.googleapis.com/auth/tasks.readonly",
+    "https://www.googleapis.com/auth/calendar.readonly", // For reading calendar events
+    "https://www.googleapis.com/auth/meetings.space.readonly", // For reading Meet artifacts
+    "https://www.googleapis.com/auth/drive.readonly", // For downloading artifacts from Drive
+].join(" ");
 
 
 export const getGoogleAuthUrl = onCall({ secrets: ["GOOGLEOAUTH_CLIENT_ID"], cors: true }, (request) => {
@@ -38,7 +46,7 @@ export const getGoogleAuthUrl = onCall({ secrets: ["GOOGLEOAUTH_CLIENT_ID"], cor
         client_id: googleClientId,
         redirect_uri: redirectUri,
         response_type: 'code',
-        scope: GOOGLE_TASKS_SCOPES,
+        scope: GOOGLE_API_SCOPES, // Use the updated, broader scopes
         access_type: 'offline',
         prompt: 'consent',
         state: state,
@@ -49,28 +57,14 @@ export const getGoogleAuthUrl = onCall({ secrets: ["GOOGLEOAUTH_CLIENT_ID"], cor
 });
 
 
-export const googleAuthCallback = onRequest({ secrets: ["GOOGLEOAUTH_CLIENT_ID", "GOOGLEOAUTH_CLIENT_SECRET"] }, async (req, res) => {
-    // Handle CORS preflight requests
-    res.set('Access-Control-Allow-Origin', '*');
-    if (req.method === 'OPTIONS') {
-        res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-        res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-        res.set('Access-Control-Max-Age', '3600');
-        res.status(204).send('');
-        return;
-    }
-
-    const { code, state: encodedState } = req.query;
-
+export const googleAuthCallback = onCall({ secrets: ["GOOGLEOAUTH_CLIENT_ID", "GOOGLEOAUTH_CLIENT_SECRET"], cors: true }, async (request) => {
+    const { code, state: encodedState } = request.data;
+    
     if (!code || typeof code !== 'string') {
-        logger.error("Callback received without a 'code'.");
-        res.status(400).send("Bad Request: Missing authorization code.");
-        return;
+        throw new HttpsError("invalid-argument", "Missing or invalid 'code' parameter.");
     }
      if (!encodedState || typeof encodedState !== 'string') {
-        logger.error("Callback received without a 'state' parameter.");
-        res.status(400).send("Bad Request: Missing state parameter.");
-        return;
+        throw new HttpsError("invalid-argument", "Missing or invalid 'state' parameter.");
     }
 
     let decodedState;
@@ -78,15 +72,14 @@ export const googleAuthCallback = onRequest({ secrets: ["GOOGLEOAUTH_CLIENT_ID",
         decodedState = JSON.parse(Buffer.from(encodedState, 'base64').toString('utf-8'));
     } catch (error) {
         logger.error("Failed to decode state parameter:", error);
-        res.status(400).send("Bad Request: Invalid state parameter.");
-        return;
+        throw new HttpsError("invalid-argument", "Invalid state parameter.");
     }
+
     const { userId, origin, redirectUri } = decodedState;
 
     if (!userId || !origin || !redirectUri) {
         logger.error("Decoded state is missing userId, origin, or redirectUri.");
-        res.status(400).send("Bad Request: Invalid state payload.");
-        return;
+        throw new HttpsError("invalid-argument", "Invalid state payload.");
     }
     
     const clientId = process.env.GOOGLEOAUTH_CLIENT_ID;
@@ -94,8 +87,7 @@ export const googleAuthCallback = onRequest({ secrets: ["GOOGLEOAUTH_CLIENT_ID",
 
     if (!clientId || !clientSecret) {
         logger.error("Google OAuth client ID or secret is not configured.");
-        res.status(500).send("Server configuration error.");
-        return;
+        throw new HttpsError("internal", "Server configuration error.");
     }
 
     const body = new URLSearchParams({
@@ -116,8 +108,7 @@ export const googleAuthCallback = onRequest({ secrets: ["GOOGLEOAUTH_CLIENT_ID",
         const tokens: any = await response.json();
         if (!response.ok || tokens.error) {
             logger.error("Error exchanging auth code for tokens:", tokens.error_description);
-            res.redirect(`${origin}/settings?error=google_token_exchange_failed&message=${tokens.error_description || 'Failed to exchange code'}`);
-            return;
+            throw new HttpsError("permission-denied", `Failed to exchange auth code: ${tokens.error_description || 'Unknown error'}`);
         }
 
         const userIntegrationsRef = db.collection(`users/${userId}/integrations`).doc('googleTasks');
@@ -132,12 +123,13 @@ export const googleAuthCallback = onRequest({ secrets: ["GOOGLEOAUTH_CLIENT_ID",
         }, { merge: true });
 
         logger.info(`Successfully stored Google tokens for user ${userId}.`);
-        
-        res.status(200).send(`<script>window.opener.postMessage({ type: 'googleAuthSuccess', code: '${code}' }, '${origin}'); window.close();</script>`);
-
+        return { success: true };
     } catch (error: any) {
         logger.error("Exception in googleAuthCallback:", error);
-        res.status(500).send(`<script>window.opener.postMessage({ type: 'googleAuthError', message: 'An unexpected error occurred.' }, '${origin}'); window.close();</script>`);
+        if (error instanceof HttpsError) {
+          throw error;
+        }
+        throw new HttpsError("internal", "An unexpected error occurred during Google authentication callback.");
     }
 });
 

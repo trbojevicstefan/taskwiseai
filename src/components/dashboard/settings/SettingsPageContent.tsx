@@ -118,6 +118,7 @@ export default function SettingsPageContent() {
     const handleRedirect = async () => {
       const slackSuccess = searchParams.get('slack_success');
       const trelloSuccess = searchParams.get('trello_success');
+      const googleSuccess = searchParams.get('google_success');
       const error = searchParams.get('error');
       const message = searchParams.get('message');
       
@@ -135,7 +136,14 @@ export default function SettingsPageContent() {
             description: "You can now create Trello cards from your tasks.",
         });
         needsRefresh = true;
-      } else if (error) {
+      } else if (googleSuccess === 'true') {
+         toast({
+            title: "Google Workspace Connected!",
+            description: "Meeting ingestion and task syncing are now active.",
+        });
+        needsRefresh = true;
+      }
+      else if (error) {
         toast({
             title: `Connection Failed: ${error}`,
             description: message || "Please try again or contact support.",
@@ -149,7 +157,7 @@ export default function SettingsPageContent() {
       }
 
       // Clean the URL if any of our params were present
-      if(slackSuccess || trelloSuccess || error) {
+      if(slackSuccess || trelloSuccess || googleSuccess || error) {
         router.replace('/settings', { scroll: false });
       }
     };
@@ -331,8 +339,8 @@ export default function SettingsPageContent() {
                   <CardContent className="space-y-4">
                       <IntegrationCard 
                             icon={Bot}
-                            title="Google Tasks"
-                            description="Sync your tasks with your Google account."
+                            title="Google Workspace"
+                            description="Connect Meet, Calendar, and Drive for meeting ingestion."
                             isConnected={isGoogleTasksConnected}
                             isLoading={isLoadingGoogleConnection}
                             onConnect={connectGoogleTasks}
