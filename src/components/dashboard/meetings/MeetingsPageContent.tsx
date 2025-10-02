@@ -1,4 +1,3 @@
-
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
@@ -60,7 +59,7 @@ import {
   Share2,
   Link2,
   MoreHorizontal,
-  Mic2,
+  Mic,
   FileDown,
   Loader2,
   ChevronLeft,
@@ -76,6 +75,9 @@ import {
   Edit3,
   Slack,
   Info,
+  Paperclip,
+  Check,
+  RefreshCw,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -344,24 +346,42 @@ function MomentRow({ m }: { m: { timestamp: string; description: string } }) {
     );
 }
 
-function TranscriptSection({ transcript }: { transcript: string }) {
-    const download = () => {
-      const blob = new Blob([transcript], { type: "text/plain;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url; a.download = "transcript.txt"; a.click();
-      URL.revokeObjectURL(url);
+function ArtifactsSection({ artifacts }: { artifacts?: Meeting['artifacts'] }) {
+    if (!artifacts || artifacts.length === 0) {
+        return (
+            <div className="text-center py-8">
+                <p className="text-muted-foreground">No artifacts found for this meeting.</p>
+            </div>
+        );
+    }
+    const getIconForType = (type: string) => {
+        switch (type) {
+            case 'transcript': return <FileText className="h-5 w-5 text-blue-500" />;
+            case 'recording': return <Mic className="h-5 w-5 text-red-500" />;
+            case 'chat': return <MessageSquareText className="h-5 w-5 text-green-500" />;
+            default: return <Paperclip className="h-5 w-5 text-muted-foreground" />;
+        }
     };
     return (
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">Original Meeting Transcript</p>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" className="gap-1" onClick={download}><FileDown className="h-4 w-4"/>Download TXT</Button>
-            <Button variant="outline" size="sm" className="gap-1"><Share2 className="h-4 w-4"/>Share</Button>
-          </div>
-        </div>
-        <div className="space-y-2 rounded-xl border bg-card p-3 text-sm leading-relaxed whitespace-pre-wrap">{transcript}</div>
+        {artifacts.map((artifact, index) => (
+            <a 
+                key={index}
+                href={artifact.storagePath}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between p-3 rounded-lg border bg-muted/30 hover:bg-muted/50 transition-colors"
+            >
+                <div className="flex items-center gap-3">
+                    {getIconForType(artifact.type)}
+                    <div className="flex flex-col">
+                        <span className="font-semibold text-sm capitalize">{artifact.type}</span>
+                        <span className="text-xs text-muted-foreground">{artifact.driveFileId}</span>
+                    </div>
+                </div>
+                <Download className="h-4 w-4 text-muted-foreground" />
+            </a>
+        ))}
       </div>
     );
 }
@@ -777,8 +797,8 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                         <TabsList>
                         <TabsTrigger value="summary">Summary</TabsTrigger>
                         <TabsTrigger value="tasks">Tasks</TabsTrigger>
+                        <TabsTrigger value="artifacts">Artifacts</TabsTrigger>
                         <TabsTrigger value="attendees">Attendees</TabsTrigger>
-                        <TabsTrigger value="transcript">Transcript</TabsTrigger>
                         </TabsList>
                         
                     </div>
@@ -825,10 +845,12 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                         <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
                     </TabsContent>
 
-                    <TabsContent value="attendees" className="space-y-2 pt-3">{(meeting.attendees || []).map((p: any, i) => (<PersonRow key={i} p={p} />))}</TabsContent>
-                    <TabsContent value="transcript" className="pt-3">
-                        <TranscriptSection transcript={meeting.originalTranscript} />
+                    <TabsContent value="artifacts" className="space-y-2 pt-3">
+                        <ArtifactsSection artifacts={meeting.artifacts} />
                     </TabsContent>
+
+                    <TabsContent value="attendees" className="space-y-2 pt-3">{(meeting.attendees || []).map((p: any, i) => (<PersonRow key={i} p={p} />))}</TabsContent>
+
                     </Tabs>
                 </div>
                 </ScrollArea>
