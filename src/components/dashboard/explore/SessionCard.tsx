@@ -1,12 +1,13 @@
 // src/components/dashboard/explore/SessionCard.tsx
 import React, { useState } from 'react';
-import type { ChatSession, ExtractedTaskSchema } from '@/types/chat';
+import type { Meeting, ExtractedTaskSchema } from '@/types/chat';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { AnimatePresence, motion } from 'framer-motion';
 import TaskItem from './TaskItem';
-import { ChevronDown, Flame } from 'lucide-react';
+import { ChevronDown, Flame, Video } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 
 const getTaskAndAllDescendantIds = (task: any): string[] => {
   const ids = [task.id];
@@ -17,18 +18,18 @@ const getTaskAndAllDescendantIds = (task: any): string[] => {
 };
 
 interface SessionCardProps {
-  session: ChatSession;
+  session: Meeting; // Changed from ChatSession to Meeting
   selectedTaskIds: Set<string>;
-  onToggleSession: (session: ChatSession, isSelected: boolean) => void;
+  onToggleSession: (session: Meeting, isSelected: boolean) => void;
   onToggleTask: (taskId: string, isSelected: boolean) => void;
-  onViewDetails: (task: ExtractedTaskSchema, session: ChatSession) => void;
+  onViewDetails: (task: ExtractedTaskSchema, session: Meeting) => void;
   isExpanded: boolean;
 }
 
 const SessionCard: React.FC<SessionCardProps> = ({ session, selectedTaskIds, onToggleSession, onToggleTask, onViewDetails, isExpanded }) => {
   const [isTasksVisible, setIsTasksVisible] = useState(true);
 
-  const allTaskIdsInSession = session.suggestedTasks.flatMap(getTaskAndAllDescendantIds);
+  const allTaskIdsInSession = (session.extractedTasks || []).flatMap(getTaskAndAllDescendantIds);
   const selectedTaskCount = allTaskIdsInSession.filter(id => selectedTaskIds.has(id)).length;
   
   const areAllTasksInSessionSelected = allTaskIdsInSession.length > 0 && selectedTaskCount === allTaskIdsInSession.length;
@@ -39,7 +40,7 @@ const SessionCard: React.FC<SessionCardProps> = ({ session, selectedTaskIds, onT
   };
   
   return (
-     <Card className="shadow-md bg-neutral-800/50 border border-neutral-700/80 flex flex-col text-white">
+     <Card className="shadow-md bg-card/80 dark:bg-black/30 border border-border/50 flex flex-col text-foreground">
       <CardHeader 
         className="p-3 flex flex-row items-center justify-between space-y-0 cursor-pointer"
         onClick={() => setIsTasksVisible(!isTasksVisible)}
@@ -47,11 +48,17 @@ const SessionCard: React.FC<SessionCardProps> = ({ session, selectedTaskIds, onT
         <div className={cn("flex items-center gap-2 min-w-0 flex-1")}>
             <div className="flex items-center gap-2">
                 <ChevronDown className={cn("h-4 w-4 transition-transform text-muted-foreground", !isTasksVisible && "-rotate-90")} />
-                <CardTitle className={cn("text-sm font-semibold truncate")} title={session.title}>
-                  {`Chat: ${session.title}`}
-                </CardTitle>
+                <div className="flex items-center gap-2 min-w-0">
+                    <Video size={14} className="text-primary flex-shrink-0"/>
+                    <CardTitle className={cn("text-sm font-semibold truncate")} title={session.title}>
+                      {session.title}
+                    </CardTitle>
+                </div>
             </div>
-            <Badge variant="secondary" className="font-mono text-xs bg-neutral-700 text-neutral-300">
+            {session.startTime?.toDate && (
+                <Badge variant="outline" className="text-xs font-mono">{format(session.startTime.toDate(), 'h:mm a')}</Badge>
+            )}
+            <Badge variant="secondary" className="font-mono text-xs">
               {selectedTaskCount > 0
                 ? `${selectedTaskCount}/${allTaskIdsInSession.length}`
                 : allTaskIdsInSession.length}
@@ -65,7 +72,7 @@ const SessionCard: React.FC<SessionCardProps> = ({ session, selectedTaskIds, onT
               )}
               aria-label='Select all tasks in session'
           >
-              <Flame className="flame-icon text-neutral-400" />
+              <Flame className="flame-icon text-muted-foreground" />
           </button>
         </div>
       </CardHeader>
@@ -83,10 +90,10 @@ const SessionCard: React.FC<SessionCardProps> = ({ session, selectedTaskIds, onT
             transition={{ duration: 0.3, ease: "easeInOut" }}
             className="overflow-hidden"
           >
-            {session.suggestedTasks && session.suggestedTasks.length > 0 && (
-              <CardContent className="p-3 border-t border-neutral-700/80">
+            {session.extractedTasks && session.extractedTasks.length > 0 && (
+              <CardContent className="p-3 border-t">
                 <div className="space-y-1 text-sm">
-                  {session.suggestedTasks.map((task: ExtractedTaskSchema) => (
+                  {session.extractedTasks.map((task: ExtractedTaskSchema) => (
                     <TaskItem key={task.id} task={task} selectedIds={selectedTaskIds} onToggle={onToggleTask} onViewDetails={(task) => onViewDetails(task, session)} />
                   ))}
                 </div>

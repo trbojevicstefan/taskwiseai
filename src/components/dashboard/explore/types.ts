@@ -1,12 +1,12 @@
 // src/components/dashboard/explore/types.ts
 
-import type { ChatSession, ExtractedTaskSchema } from '@/types/chat';
+import type { Meeting, ExtractedTaskSchema } from '@/types/chat';
 
 export interface DayData {
   date: Date;
-  sessions: ChatSession[];
-  sessionCount: number;
+  meetings: Meeting[];
+  meetingCount: number;
   isEmpty: boolean;
 }
 
-export type { ChatSession, ExtractedTaskSchema };
+export type { Meeting, ExtractedTaskSchema };
