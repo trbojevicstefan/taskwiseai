@@ -113,7 +113,7 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
           requestedDetailLevel: input.requestedDetailLevel,
       });
 
-      const primaryTasks = analysisResult.allTaskLevels[analysisResult.allTaskLevels ? input.requestedDetailLevel : 'medium'] || [];
+      const primaryTasks = analysisResult.allTaskLevels[input.requestedDetailLevel] || [];
 
       return {
           tasks: await assignStableIds(primaryTasks),
@@ -162,7 +162,7 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
       return {
           tasks: existingTasks, // CRITICAL: Return tasks unchanged
           chatResponseText: qaResult.answerText, // The primary output is the answer
-          qaAnswer: qaResult,
+          qaAnswer: qa.result,
       };
   }
   

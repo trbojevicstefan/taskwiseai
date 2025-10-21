@@ -117,21 +117,25 @@ const processPastedContentFlow = ai.defineFlow(
             throw new Error("AI failed to process the pasted content.");
         }
 
-        if (isMeeting) {
+        if (isMeeting && taskResult.allTaskLevels) {
             const meetingTitle =
                 taskResult.sessionTitle ||
                 `Meeting: ${input.pastedText.substring(0, 50)}...`;
+
+            // The main tasks are now correctly selected based on the requested detail level
+            const primaryTasks = taskResult.allTaskLevels[input.requestedDetailLevel] || [];
+
             return {
                 isMeeting: true,
                 titleSuggestion: meetingTitle,
                 people: taskResult.people || [],
-                tasks: taskResult.tasks || [], // This list is now correctly based on granularity
+                tasks: primaryTasks, // Use the correct task list here
                 allTaskLevels: taskResult.allTaskLevels,
                 meeting: {
                     originalTranscript: input.pastedText,
-                    summary: taskResult.meetingSummary || taskResult.chatResponseText || '', // Prioritize the real summary
+                    summary: taskResult.meetingSummary || taskResult.chatResponseText || '',
                     attendees: taskResult.people || [],
-                    extractedTasks: taskResult.tasks || [], // This list is also based on granularity
+                    extractedTasks: primaryTasks, // Ensure meeting object also gets the correct list
                     title: meetingTitle,
                     allTaskLevels: taskResult.allTaskLevels, // Store all levels
                 }
