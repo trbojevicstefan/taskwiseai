@@ -20,6 +20,7 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
+  TabsContent,
 } from "@/components/ui/tabs";
 import {
   Sheet,
@@ -105,7 +106,7 @@ import { onPeopleSnapshot, type Person, addPerson } from '@/lib/firebase/firesto
 import { cn } from "@/lib/utils";
 import SelectionToolbar from '../common/SelectionToolbar';
 import SetDueDateDialog from '../planning/SetDueDateDialog';
-import { exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF, copyTextToClipboard } from '@/lib/exportUtils';
+import { exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF, copyTextToClipboard, formatTasksToText } from '@/lib/exportUtils';
 import TaskDetailDialog from '../planning/TaskDetailDialog';
 import ShareToSlackDialog from '../common/ShareToSlackDialog';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
