@@ -1,3 +1,4 @@
+
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -481,13 +482,50 @@ export default function ChatPageContent() {
     const tasksToCopy = getSelectedTasks();
     const textToCopy = formatTasksToText(tasksToCopy);
     
-    navigator.clipboard.writeText(textToCopy).then(() => {
-      toast({ title: "Copied!", description: `${tasksToCopy.length} task branch(es) copied to clipboard.` });
-    }).catch(err => {
-      console.error('Failed to copy tasks: ', err);
-      toast({ title: "Copy Failed", variant: "destructive" });
-    });
+    // Attempt modern clipboard API with fallback
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(textToCopy).then(() => {
+        toast({ title: "Copied!", description: `${tasksToCopy.length} task branch(es) copied to clipboard.` });
+      }).catch(err => {
+        console.error('Failed to copy tasks with modern API, trying fallback:', err);
+        fallbackCopyTextToClipboard(textToCopy);
+      });
+    } else {
+        // Fallback for non-secure contexts or older browsers
+        fallbackCopyTextToClipboard(textToCopy);
+    }
   };
+
+  const fallbackCopyTextToClipboard = (text: string) => {
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    textArea.style.position = "fixed";
+    textArea.style.top = "0";
+    textArea.style.left = "0";
+    textArea.style.width = "2em";
+    textArea.style.height = "2em";
+    textArea.style.padding = "0";
+    textArea.style.border = "none";
+    textArea.style.outline = "none";
+    textArea.style.boxShadow = "none";
+    textArea.style.background = "transparent";
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    try {
+      const successful = document.execCommand('copy');
+      if (successful) {
+        toast({ title: "Copied!", description: "Tasks copied to clipboard using fallback." });
+      } else {
+        throw new Error('Fallback copy command failed');
+      }
+    } catch (err) {
+      console.error('Fallback copy error:', err);
+      toast({ title: "Copy Failed", description: "Could not copy text.", variant: "destructive" });
+    }
+    document.body.removeChild(textArea);
+  };
+
 
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
@@ -1166,7 +1204,7 @@ export default function ChatPageContent() {
                         allDisplayTasks={suggestedTasks}
                         onBreakDown={handleBreakDownTask}
                         onViewDetails={handleViewDetails}
-                        onDeleteTask={dismissSuggestion}
+                        onDeleteTask={() => dismissSuggestion(task.id)}
                         onSimplifyTask={() => setIsSimplifyConfirmOpen(true)}
                         onAssignPerson={() => {
                         }}
