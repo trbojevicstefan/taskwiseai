@@ -1,3 +1,4 @@
+
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
@@ -346,14 +347,10 @@ function MomentRow({ m }: { m: { timestamp: string; description: string } }) {
     );
 }
 
-function ArtifactsSection({ artifacts }: { artifacts?: Meeting['artifacts'] }) {
-    if (!artifacts || artifacts.length === 0) {
-        return (
-            <div className="text-center py-8">
-                <p className="text-muted-foreground">No artifacts found for this meeting.</p>
-            </div>
-        );
-    }
+function ArtifactsSection({ meeting }: { meeting: Meeting }) {
+    const { artifacts, originalTranscript } = meeting;
+    const hasArtifacts = artifacts && artifacts.length > 0;
+
     const getIconForType = (type: string) => {
         switch (type) {
             case 'transcript': return <FileText className="h-5 w-5 text-blue-500" />;
@@ -362,27 +359,52 @@ function ArtifactsSection({ artifacts }: { artifacts?: Meeting['artifacts'] }) {
             default: return <Paperclip className="h-5 w-5 text-muted-foreground" />;
         }
     };
+    
     return (
-      <div className="space-y-3">
-        {artifacts.map((artifact, index) => (
-            <a 
-                key={index}
-                href={artifact.storagePath}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between p-3 rounded-lg border bg-muted/30 hover:bg-muted/50 transition-colors"
-            >
-                <div className="flex items-center gap-3">
-                    {getIconForType(artifact.type)}
-                    <div className="flex flex-col">
-                        <span className="font-semibold text-sm capitalize">{artifact.type}</span>
-                        <span className="text-xs text-muted-foreground">{artifact.driveFileId}</span>
+        <div className="space-y-4">
+            {originalTranscript && (
+                 <Card>
+                    <CardHeader>
+                        <CardTitle className="text-sm flex items-center gap-2">
+                           <FileText className="h-4 w-4" />
+                           Full Transcript
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <ScrollArea className="h-48">
+                             <pre className="text-xs whitespace-pre-wrap font-mono text-muted-foreground">
+                                {originalTranscript}
+                             </pre>
+                        </ScrollArea>
+                    </CardContent>
+                </Card>
+            )}
+
+            {hasArtifacts && artifacts.map((artifact, index) => (
+                <a 
+                    key={index}
+                    href={artifact.storagePath}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between p-3 rounded-lg border bg-muted/30 hover:bg-muted/50 transition-colors"
+                >
+                    <div className="flex items-center gap-3">
+                        {getIconForType(artifact.type)}
+                        <div className="flex flex-col">
+                            <span className="font-semibold text-sm capitalize">{artifact.type}</span>
+                            <span className="text-xs text-muted-foreground">{artifact.driveFileId}</span>
+                        </div>
                     </div>
+                    <Download className="h-4 w-4 text-muted-foreground" />
+                </a>
+            ))}
+
+            {!hasArtifacts && !originalTranscript && (
+                <div className="text-center py-8">
+                    <p className="text-muted-foreground">No artifacts or transcript found for this meeting.</p>
                 </div>
-                <Download className="h-4 w-4 text-muted-foreground" />
-            </a>
-        ))}
-      </div>
+            )}
+        </div>
     );
 }
   
@@ -557,7 +579,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
           return t;
         });
       };
-      const updatedTasks = updateRecursively(meeting.extractedTasks);
+      const updatedTasks = updateRecursively(meeting.extractedTasks || []);
       updateMeeting(meeting.id, { extractedTasks: updatedTasks });
       setIsTaskDetailDialogVisible(false);
       toast({ title: "Task Updated" });
@@ -660,7 +682,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
             return;
         }
 
-        const tasksToExport = getSelectedTasksRecursive(meeting.extractedTasks);
+        const tasksToExport = getSelectedTasksRecursive(meeting.extractedTasks || []);
         const filename = `${meeting.title.replace(/\s+/g, '_')}_export`;
 
         if (format === 'csv') exportTasksToCSV(tasksToExport, `${filename}.csv`);
@@ -675,7 +697,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
             toast({ title: "No tasks selected", description: "Please select tasks to copy.", variant: "destructive" });
             return;
         }
-        const tasksToCopy = getSelectedTasksRecursive(meeting.extractedTasks);
+        const tasksToCopy = getSelectedTasksRecursive(meeting.extractedTasks || []);
         const textToCopy = formatTasksToText(tasksToCopy);
         const { success, method } = await copyTextToClipboard(textToCopy);
         if (success) {
@@ -701,7 +723,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                 return acc;
             }, [] as ExtractedTaskSchema[]);
         };
-        return getSelected(meeting.extractedTasks);
+        return getSelected(meeting.extractedTasks || []);
     };
 
     const handleShareToSlack = () => {
@@ -855,7 +877,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                         </TabsContent>
 
                         <TabsContent value="artifacts" className="space-y-2 m-0">
-                            <ArtifactsSection artifacts={meeting.artifacts} />
+                            <ArtifactsSection meeting={meeting} />
                         </TabsContent>
 
                         <TabsContent value="attendees" className="space-y-2 m-0">{(meeting.attendees || []).map((p: any, i) => (<PersonRow key={i} p={p} />))}</TabsContent>
