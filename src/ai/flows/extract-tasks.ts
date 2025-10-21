@@ -106,8 +106,8 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
 
   // --- ROUTING LOGIC ---
   
-  // 1. INITIAL MEETING ANALYSIS: If the message is the same as the transcript, it's the first pass.
-  if (sourceMeetingTranscript && message === sourceMeetingTranscript) {
+  // 1. INITIAL MEETING ANALYSIS: A transcript is provided and it's the main subject of the message.
+  if (sourceMeetingTranscript && (message === sourceMeetingTranscript || input.isFirstMessage)) {
       const analysisResult: AnalyzeMeetingOutput = await analyzeMeeting({
           transcript: sourceMeetingTranscript,
           requestedDetailLevel: input.requestedDetailLevel,
@@ -132,7 +132,7 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
       };
   }
   
-  // 2. CHAT ABOUT A MEETING (Q&A): If a transcript is present but the message is different, it's a follow-up question.
+  // 2. CHAT ABOUT A MEETING (Q&A): If a transcript is present but the message is different and not the first, it's a follow-up.
   if (sourceMeetingTranscript) {
       const qaResult: TranscriptQAOutput = await answerFromTranscript({
           transcript: sourceMeetingTranscript,

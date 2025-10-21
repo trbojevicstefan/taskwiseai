@@ -101,14 +101,17 @@ const processPastedContentFlow = ai.defineFlow(
         
         const isMeeting = classification?.contentType === 'meeting_transcript';
 
-        // ALWAYS use the powerful extractTasksFromChat flow.
-        // This is the unified entry point.
-        const taskResult: OrchestratorOutput = await extractTasksFromChat({
+        // This is the unified entry point. It's safe to always provide a sourceMeetingTranscript
+        // because the orchestrator inside extractTasksFromChat will correctly route the request
+        // based on this context.
+        const orchestratorInput: OrchestratorInput = {
             message: input.pastedText,
-            isFirstMessage: true, // Assume pasted content starts a new "session"
-            sourceMeetingTranscript: isMeeting ? input.pastedText : undefined, // Provide transcript if it is a meeting
-            requestedDetailLevel: input.requestedDetailLevel, // Pass through the requested granularity
-        });
+            isFirstMessage: true, // This is key for triggering the right logic path
+            sourceMeetingTranscript: input.pastedText, // Always provide the text as potential transcript
+            requestedDetailLevel: input.requestedDetailLevel,
+        };
+        
+        const taskResult: OrchestratorOutput = await extractTasksFromChat(orchestratorInput);
         
         if (!taskResult) {
             throw new Error("AI failed to process the pasted content.");
@@ -135,7 +138,7 @@ const processPastedContentFlow = ai.defineFlow(
             };
         }
 
-        // For general text
+        // For general text, the orchestrator would have taken the non-meeting path.
         return {
             isMeeting: false,
             tasks: taskResult.tasks,
