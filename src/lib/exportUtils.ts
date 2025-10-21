@@ -233,29 +233,10 @@ export const formatTasksToText = (tasks: ExtractedTaskSchema[], level = 0): stri
   const indent = '  '.repeat(level);
 
   tasks.forEach(task => {
-    // Main task item
-    text += `${indent}• ${task.title}\n`; // Use a standard bullet character
-    
-    // Nested details with proper indentation
-    const detailIndent = '  '.repeat(level + 1);
-
+    text += `${indent}• ${task.title}\n`;
     if (task.description) {
-      // Indent every line of the description
-      const indentedDescription = task.description.replace(/^/gm, `${detailIndent}  `);
-      text += `${detailIndent}• Description:\n${indentedDescription}\n`;
+      text += `${indent}  - ${task.description.replace(/\n/g, `\n${indent}    `)}\n`;
     }
-    
-    // Format AI content to be clean and readable
-    if (task.researchBrief) {
-      const formattedBrief = task.researchBrief.replace(/^/gm, `${detailIndent}  > `);
-      text += `${detailIndent}• Research Brief:\n${formattedBrief}\n`;
-    }
-    if (task.aiAssistanceText) {
-        const formattedAssistance = task.aiAssistanceText.replace(/^/gm, `${detailIndent}  > `);
-        text += `${detailIndent}• AI Assistance:\n${formattedAssistance}\n`;
-    }
-    
-    // Recursively add subtasks
     if (task.subtasks) {
       text += formatTasksToText(task.subtasks, level + 1);
     }

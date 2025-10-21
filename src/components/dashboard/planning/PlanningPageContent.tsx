@@ -299,33 +299,36 @@ export default function PlanningPageContent() {
     }
   }, [selectedTaskIds, setShowCopyHint]);
   
-  const handleCopySelected = () => {
-    if (selectedTaskIds.size === 0) return;
-    
-    const getSelectedTasksRecursive = (tasks: DisplayTask[]): DisplayTask[] => {
-        return tasks.reduce((acc, task) => {
-            if (selectedTaskIds.has(task.id)) {
-                acc.push(task);
-            } else if (task.subtasks) {
-                const selectedSubtasks = getSelectedTasksRecursive(task.subtasks);
-                if (selectedSubtasks.length > 0) {
-                    acc.push({ ...task, subtasks: selectedSubtasks });
-                }
-            }
-            return acc;
-        }, [] as DisplayTask[]);
+  const getSelectedTasks = (): DisplayTask[] => {
+    const buildHierarchy = (tasks: DisplayTask[]): DisplayTask[] => {
+      return tasks.map(task => {
+        const isSelected = selectedTaskIds.has(task.id);
+        const selectedSubtasks = task.subtasks ? buildHierarchy(task.subtasks) : [];
+        if (isSelected || selectedSubtasks.length > 0) {
+          return { ...task, subtasks: selectedSubtasks };
+        }
+        return null;
+      }).filter((t): t is DisplayTask => t !== null);
     };
-    
-    const tasksToCopy = getSelectedTasksRecursive(extractedTasks);
+    return buildHierarchy(extractedTasks);
+  };
+  
+  const handleCopySelected = () => {
+    if (selectedTaskIds.size === 0) {
+      toast({ title: "No tasks selected", description: "Please select tasks to copy.", variant: "destructive" });
+      return;
+    }
+  
+    const tasksToCopy = getSelectedTasks();
     const textToCopy = formatTasksToText(tasksToCopy);
     
     navigator.clipboard.writeText(textToCopy).then(() => {
-        toast({ title: "Copied!", description: `${selectedTaskIds.size} tasks copied to clipboard.` });
+      toast({ title: "Copied!", description: `${tasksToCopy.length} task branch(es) copied to clipboard.` });
     }).catch(err => {
-        console.error('Failed to copy tasks: ', err);
-        toast({ title: "Copy Failed", variant: "destructive" });
+      console.error('Failed to copy tasks: ', err);
+      toast({ title: "Copy Failed", variant: "destructive" });
     });
-  }
+  };
 
   // Keyboard shortcut for copying selected tasks
   useEffect(() => {

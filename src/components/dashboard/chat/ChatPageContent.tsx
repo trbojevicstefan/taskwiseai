@@ -458,37 +458,37 @@ export default function ChatPageContent() {
       return count;
   };
 
+  const getSelectedTasks = (): ExtractedTaskSchema[] => {
+    const buildHierarchy = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+      return tasks.map(task => {
+        const isSelected = selectedTaskIds.has(task.id);
+        const selectedSubtasks = task.subtasks ? buildHierarchy(task.subtasks) : [];
+        if (isSelected || selectedSubtasks.length > 0) {
+          return { ...task, subtasks: selectedSubtasks };
+        }
+        return null;
+      }).filter((t): t is ExtractedTaskSchema => t !== null);
+    };
+    return buildHierarchy(suggestedTasks);
+  };
+  
   const handleCopySelected = () => {
     if (selectedTaskIds.size === 0) {
-        toast({ title: "No tasks selected", description: "Please select tasks to copy.", variant: "destructive" });
-        return;
+      toast({ title: "No tasks selected", description: "Please select tasks to copy.", variant: "destructive" });
+      return;
     }
-    
-    const getSelectedTasksRecursive = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
-        return tasks.reduce((acc, task) => {
-            if (selectedTaskIds.has(task.id)) {
-                acc.push(task);
-            } else if (task.subtasks) {
-                const selectedSubtasks = getSelectedTasksRecursive(task.subtasks);
-                if (selectedSubtasks.length > 0) {
-                    acc.push({ ...task, subtasks: selectedSubtasks });
-                }
-            }
-            return acc;
-        }, [] as ExtractedTaskSchema[]);
-    };
-
-    const tasksToCopy = getSelectedTasksRecursive(suggestedTasks);
+  
+    const tasksToCopy = getSelectedTasks();
     const textToCopy = formatTasksToText(tasksToCopy);
     
     navigator.clipboard.writeText(textToCopy).then(() => {
-        toast({ title: "Copied!", description: `${selectedTaskIds.size} tasks copied to clipboard.` });
+      toast({ title: "Copied!", description: `${tasksToCopy.length} task branch(es) copied to clipboard.` });
     }).catch(err => {
-        console.error('Failed to copy tasks: ', err);
-        toast({ title: "Copy Failed", variant: "destructive" });
+      console.error('Failed to copy tasks: ', err);
+      toast({ title: "Copy Failed", variant: "destructive" });
     });
-};
-  
+  };
+
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
             if ((event.ctrlKey || event.metaKey) && event.key === 'c') {
@@ -504,23 +504,6 @@ export default function ChatPageContent() {
             window.removeEventListener('keydown', handleKeyDown);
         };
     }, [selectedTaskIds, suggestedTasks, toast]);
-
-    const getSelectedTasks = (): ExtractedTaskSchema[] => {
-        const getSelectedTasksRecursive = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
-            return tasks.reduce((acc, task) => {
-                if (selectedTaskIds.has(task.id)) {
-                    acc.push(task); 
-                } else if (task.subtasks) {
-                    const selectedSubtasks = getSelectedTasksRecursive(task.subtasks);
-                    if (selectedSubtasks.length > 0) {
-                        acc.push({ ...task, subtasks: selectedSubtasks });
-                    }
-                }
-                return acc;
-            }, [] as ExtractedTaskSchema[]);
-        };
-        return getSelectedTasksRecursive(suggestedTasks);
-    };
 
 
     const handleShareSelected = async () => {
