@@ -3,7 +3,7 @@
 
 import React, { useState, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { startOfWeek, endOfWeek, eachDayOfInterval, format, isSameDay, addWeeks, subWeeks, isToday } from 'date-fns';
+import { startOfWeek, endOfWeek, eachDayOfInterval, format, isSameDay, addWeeks, subWeeks, isToday, getDay } from 'date-fns';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { Loader2, Calendar, ChevronLeft, ChevronRight, ListFilter, Users, Video } from 'lucide-react';
@@ -20,6 +20,8 @@ import TaskDetailDialog from '@/components/dashboard/planning/TaskDetailDialog';
 import { useIsMobile } from '@/hooks/use-mobile';
 import SelectionViewDialog from './SelectionViewDialog';
 import { useUIState } from '@/contexts/UIStateContext';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 
 
 const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
@@ -45,6 +47,7 @@ export default function ExplorePageContent() {
   const [taskForDetailView, setTaskForDetailView] = useState<ExtractedTaskSchema | null>(null);
   const { toast } = useToast();
   const isMobile = useIsMobile();
+  const { showWeekends, setShowWeekends } = useUIState();
 
 
   const weekData: DayData[] = useMemo(() => {
@@ -52,11 +55,20 @@ export default function ExplorePageContent() {
     
     const start = startOfWeek(currentDate, { weekStartsOn: 1 }); // Monday start
     const end = endOfWeek(currentDate, { weekStartsOn: 1 });
-    const weekDays = eachDayOfInterval({ start, end });
+    let weekDays = eachDayOfInterval({ start, end });
+
+    if (!showWeekends) {
+        weekDays = weekDays.filter(day => {
+            const dayOfWeek = getDay(day);
+            return dayOfWeek !== 0 && dayOfWeek !== 6; // 0 = Sunday, 6 = Saturday
+        });
+    }
 
     return weekDays.map(day => {
       const meetingsForDay = allMeetings.filter(meeting => {
-        const meetingDate = meeting.startTime?.toDate ? meeting.startTime.toDate() : null;
+        // Use startTime if available, otherwise fall back to createdAt
+        const meetingDate = meeting.startTime?.toDate ? meeting.startTime.toDate() : meeting.createdAt?.toDate ? meeting.createdAt.toDate() : null;
+        
         if (!meetingDate || !isSameDay(meetingDate, day)) {
             return false;
         }
@@ -73,13 +85,13 @@ export default function ExplorePageContent() {
 
       return {
         date: day,
-        meetings: meetingsForDay,
+        meetings: meetingsForDay.sort((a,b) => (b.lastActivityAt?.toMillis() || 0) - (a.lastActivityAt?.toMillis() || 0)),
         meetingCount: meetingsForDay.length,
         isEmpty: meetingsForDay.length === 0,
       };
     });
 
-  }, [allMeetings, currentDate, contentFilter]);
+  }, [allMeetings, currentDate, contentFilter, showWeekends]);
 
   const handleWeekChange = (direction: 'next' | 'prev') => {
       setCurrentDate(prev => direction === 'next' ? addWeeks(prev, 1) : subWeeks(prev, 1));
@@ -210,7 +222,17 @@ export default function ExplorePageContent() {
                   </DropdownMenuContent>
                 </DropdownMenu>
 
-                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleWeekChange('prev')}>
+                <div className="flex items-center gap-2 border-l pl-2 ml-2">
+                    <Label htmlFor="show-weekends" className="text-sm">Weekends</Label>
+                    <Switch
+                        id="show-weekends"
+                        checked={showWeekends}
+                        onCheckedChange={setShowWeekends}
+                    />
+                </div>
+
+
+                <Button variant="outline" size="icon" className="h-8 w-8 ml-2" onClick={() => handleWeekChange('prev')}>
                     <ChevronLeft size={16} />
                 </Button>
                 <Button variant="outline" className="h-8 px-3 text-xs" onClick={() => setCurrentDate(new Date())}>Today</Button>
