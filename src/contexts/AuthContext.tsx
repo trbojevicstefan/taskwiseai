@@ -1,4 +1,3 @@
-
 // src/contexts/AuthContext.tsx
 "use client";
 
@@ -13,17 +12,16 @@ import {
   FonAuthStateChanged,
   getUserProfile,
   createUserProfile,
-  FupdateUserProfile, // Import the update function
-  FupdateFirebaseAuthProfile, // Import the new specific function
+  FupdateUserProfile,
+  FupdateFirebaseAuthProfile,
 } from '@/lib/firebase/auth';
-import type { Person } from '@/types/person'; // Import Person
+import type { Person } from '@/types/person';
 import OnboardingWizard from "@/components/auth/OnboardingWizard";
 
 export interface Workspace {
   name: string;
 }
 
-// Combine AppUser with Person to include all fields
 export interface AppUser extends Person {
   plan?: string;
   orgId?: string;
@@ -31,9 +29,8 @@ export interface AppUser extends Person {
   firefliesWebhookToken?: string | null;
   workspace?: Workspace;
   onboardingCompleted?: boolean;
-  slackTeamId?: string | null; // Add slackTeamId
+  slackTeamId?: string | null;
 }
-
 
 interface AuthContextType {
   user: AppUser | null;
@@ -53,110 +50,97 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<AppUser | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUserType | null>(null);
-  const [loading, setLoading] = useState(true); // Start with loading true
+  const [loading, setLoading] = useState(true);
   const router = useRouter();
   const pathname = usePathname();
 
   const refreshUserProfile = async () => {
     if (firebaseUser) {
-        const updatedProfile = await getUserProfile(firebaseUser.uid);
-        setUser(updatedProfile as AppUser);
+      const updatedProfile = await getUserProfile(firebaseUser.uid);
+      setUser(updatedProfile as AppUser);
     }
   };
 
   useEffect(() => {
     const unsubscribe = FonAuthStateChanged(async (fbUser) => {
-      // On any auth change, reset state and set loading to true. This prevents using stale data.
-      setUser(null);
-      setFirebaseUser(fbUser);
       setLoading(true);
+      setFirebaseUser(fbUser);
 
       if (fbUser) {
         try {
           let profile = await getUserProfile(fbUser.uid);
 
-          // If profile doesn't exist, it's a new sign-up.
-          // Create it, then fetch it again to ensure we have server-generated fields.
           if (!profile) {
             console.log("No profile found for new user, creating one...");
-            await createUserProfile(fbUser, { 
-              name: fbUser.displayName, 
-              email: fbUser.email, 
+            await createUserProfile(fbUser, {
+              name: fbUser.displayName,
+              email: fbUser.email,
               avatarUrl: fbUser.photoURL,
               workspace: { name: `${fbUser.displayName || fbUser.email?.split('@')[0]}'s Workspace` },
               onboardingCompleted: false,
             });
-            // CRITICAL: Re-fetch the profile after creation.
-            profile = await getUserProfile(fbUser.uid);
+            console.log("User profile created in Firestore for", fbUser.uid);
+            profile = await getUserProfile(fbUser.uid); // Re-fetch the profile
             console.log("Profile created and re-fetched.");
           }
 
           if (profile) {
             setUser(profile as AppUser);
-            const isAuthPage = pathname === '/login' || pathname === '/signup' || pathname === '/';
-            if (profile.onboardingCompleted && isAuthPage) {
-              router.push('/chat');
-            }
+            // Redirection logic is now handled in a separate effect that depends on the final state
           } else {
-            // This case should ideally not be reached after the fix.
-            // It's a safeguard.
             console.error("Failed to load user profile even after creation attempt.");
-            await Flogout(); // Log out to prevent being stuck.
+            await Flogout();
           }
         } catch (error) {
-          console.error("Error during authentication process:", error);
-          setUser(null);
-          await Flogout(); // Log out on error
+          console.error("Error during authentication state change:", error);
+          await Flogout(); // Log out on error to prevent being stuck
         } finally {
-          // Only set loading to false AFTER all profile operations are complete.
-          setLoading(false);
+          setLoading(false); // Set loading to false after all profile operations are complete
         }
       } else {
-        // No user is authenticated, finish loading.
+        setUser(null);
         setLoading(false);
       }
     });
 
     return () => unsubscribe();
-  }, [router, pathname]);
+  }, []); // This effect runs only once on mount
 
+  // This separate effect handles redirection based on the final, stable state of `user` and `loading`.
+  useEffect(() => {
+    // Do not redirect while the initial auth check is running.
+    if (loading) {
+      return;
+    }
+
+    const isAuthPage = pathname === '/login' || pathname === '/signup' || pathname === '/';
+
+    if (user && isAuthPage) {
+      // If user is logged in and on an auth page, redirect them away.
+      // We don't check for onboarding here to let the DashboardPageLayout handle it,
+      // which simplifies logic and prevents race conditions.
+      router.push('/chat');
+    } else if (!user && !isAuthPage) {
+      // If user is not logged in and not on an auth page, redirect to login.
+      router.push('/login');
+    }
+  }, [user, loading, pathname, router]);
 
   const login = async (email?: string, password?: string) => {
     if (!email || !password) throw new Error("Email and password are required.");
-    setLoading(true);
-    try {
-      await FloginWithEmail(email, password);
-      // The onAuthStateChanged listener will handle the rest.
-    } catch (error) {
-      console.error("Login error:", error);
-      setLoading(false);
-      throw error;
-    }
+    // Let onAuthStateChanged handle the loading state and redirection
+    await FloginWithEmail(email, password);
   };
 
   const signup = async (email?: string, password?: string, displayName?: string) => {
     if (!email || !password) throw new Error("Email and password are required.");
-    setLoading(true);
-    try {
-      await FsignUpWithEmail(email, password, displayName);
-      // The onAuthStateChanged listener will handle the rest.
-    } catch (error) {
-      console.error("Signup error:", error);
-      setLoading(false);
-      throw error;
-    }
+    // Let onAuthStateChanged handle the loading state and redirection
+    await FsignUpWithEmail(email, password, displayName);
   };
 
   const loginWithGoogle = async () => {
-    setLoading(true);
-    try {
-      await FloginWithGoogle();
-      // The onAuthStateChanged listener will handle the rest.
-    } catch (error) {
-      console.error("Google login error:", error);
-      setLoading(false);
-      throw error;
-    }
+    // Let onAuthStateChanged handle the loading state and redirection
+    await FloginWithGoogle();
   };
 
   const logout = async () => {
@@ -164,7 +148,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       await Flogout();
       setUser(null);
       setFirebaseUser(null);
-      router.push('/');
+      // The redirection is now handled by the useEffect hook above
     } catch (error) {
       console.error("Logout error:", error);
     }
@@ -176,23 +160,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setLoading(true);
     }
     try {
-      // 1. Update Firestore document
       await FupdateUserProfile(firebaseUser.uid, data);
-
-      // 2. Update Firebase Auth profile if name or photoURL are present
       const authUpdateData: { displayName?: string | null; photoURL?: string | null } = {};
-      if (data.name !== undefined) {
-        authUpdateData.displayName = data.name;
-      }
-      if (data.avatarUrl !== undefined) {
-        authUpdateData.photoURL = data.avatarUrl;
-      }
-      
+      if (data.name !== undefined) authUpdateData.displayName = data.name;
+      if (data.avatarUrl !== undefined) authUpdateData.photoURL = data.avatarUrl;
       if (Object.keys(authUpdateData).length > 0) {
         await FupdateFirebaseAuthProfile(firebaseUser, authUpdateData);
       }
-      
-      // 3. Fetch the latest profile from Firestore to update local state
       await refreshUserProfile();
     } catch (error) {
       console.error("Error updating user profile:", error);
@@ -203,21 +177,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     }
   };
-  
+
   const completeOnboarding = async () => {
     if (!user) return;
     try {
-      // Update state immediately for a responsive feel
       setUser(prevUser => prevUser ? { ...prevUser, onboardingCompleted: true } : null);
-      // Then update the backend
-      await updateUserProfile({ onboardingCompleted: true }, true); // avoid global loader
+      await updateUserProfile({ onboardingCompleted: true }, true);
     } catch (error) {
       console.error("Error completing onboarding:", error);
-      // Revert state on error
       setUser(prevUser => prevUser ? { ...prevUser, onboardingCompleted: false } : null);
     }
   };
-
 
   return (
     <AuthContext.Provider value={{ user, firebaseUser, loading, login, signup, logout, loginWithGoogle, updateUserProfile, completeOnboarding, refreshUserProfile }}>

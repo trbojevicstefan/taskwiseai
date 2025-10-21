@@ -20,6 +20,8 @@ const DashboardContentWrapper = ({ children }: { children: ReactNode }) => {
   const { user, loading } = useAuth();
   const router = useRouter();
 
+  // This effect is now just for showing the loading screen or handling a logged-out user trying to access a protected route.
+  // The primary redirection logic is in AuthContext.
   useEffect(() => {
     if (!loading && !user) {
       router.replace('/login');
@@ -40,10 +42,10 @@ const DashboardContentWrapper = ({ children }: { children: ReactNode }) => {
     );
   }
 
+  // Once user is loaded, decide whether to show the app or the onboarding wizard.
   return (
     <>
-      {!user.onboardingCompleted && <OnboardingWizard />}
-      {children}
+      {user.onboardingCompleted ? children : <OnboardingWizard />}
     </>
   );
 };
