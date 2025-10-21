@@ -1,4 +1,3 @@
-
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
@@ -969,12 +968,16 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
     );
 }
 
+type FilterOption = "all" | "today" | "this_week";
+
 export default function MeetingsPageContent() {
   const { meetings, isLoadingMeetingHistory, updateMeeting, deleteMeeting } = useMeetingHistory();
   const { createNewSession, setActiveSessionId } = useChatHistory();
   const [openId, setOpenId] = useState<string | null>(null);
   const { toast } = useToast();
   const router = useRouter();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filter, setFilter] = useState<FilterOption>("all");
 
   const handleChatNavigation = async (meeting: any) => {
     if (meeting.chatSessionId) {
@@ -999,8 +1002,33 @@ export default function MeetingsPageContent() {
     }
   };
 
+  const filteredMeetings = useMemo(() => {
+    let meetingsToFilter = [...meetings];
+    
+    // Apply date filter
+    if (filter === "today") {
+        meetingsToFilter = meetingsToFilter.filter(m => m.lastActivityAt?.toDate && isToday(m.lastActivityAt.toDate()));
+    } else if (filter === "this_week") {
+        meetingsToFilter = meetingsToFilter.filter(m => m.lastActivityAt?.toDate && isSameWeek(m.lastActivityAt.toDate(), new Date(), { weekStartsOn: 1 }));
+    }
+
+    // Apply search query
+    if (searchQuery) {
+        const lowercasedQuery = searchQuery.toLowerCase();
+        meetingsToFilter = meetingsToFilter.filter(m => 
+            m.title.toLowerCase().includes(lowercasedQuery) ||
+            m.summary?.toLowerCase().includes(lowercasedQuery) ||
+            (m.attendees || []).some(a => a.name.toLowerCase().includes(lowercasedQuery))
+        );
+    }
+    
+    return meetingsToFilter;
+
+  }, [meetings, searchQuery, filter]);
+
+
   const groupedMeetings = useMemo(() => {
-    if (!meetings) return [];
+    if (!filteredMeetings) return [];
 
     const groupMeetingsByDate = (meetingsToSort: Meeting[]) => {
       const groups: { [key: string]: Meeting[] } = {};
@@ -1043,8 +1071,8 @@ export default function MeetingsPageContent() {
       return sortedGroupedMeetings;
     };
 
-    return groupMeetingsByDate(meetings);
-  }, [meetings]);
+    return groupMeetingsByDate(filteredMeetings);
+  }, [filteredMeetings]);
 
   if (isLoadingMeetingHistory) {
     return (
@@ -1054,7 +1082,7 @@ export default function MeetingsPageContent() {
     );
   }
 
-  if (meetings.length === 0) {
+  if (meetings.length === 0 && !isLoadingMeetingHistory) {
     return (
       <>
         <DashboardHeader pageIcon={Video} pageTitle={<h1 className="text-2xl font-bold font-headline">Meetings</h1>} />
@@ -1098,18 +1126,30 @@ export default function MeetingsPageContent() {
         <div className="flex items-center gap-2">
             <div className="relative w-64">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"/>
-                <Input placeholder="Search meetings..." className="pl-9 h-9"/>
+                <Input placeholder="Search meetings..." className="pl-9 h-9" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
             </div>
-            <Button variant="outline" size="icon" className="h-9 w-9"><Filter className="h-4 w-4" /></Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" className="h-9 w-9"><Filter className="h-4 w-4" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Filter by Date</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={filter} onValueChange={(v) => setFilter(v as FilterOption)}>
+                  <DropdownMenuRadioItem value="all">All Time</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="today">Today</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="this_week">This Week</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
         </div>
       </DashboardHeader>
       
       <ScrollArea className="flex-grow">
         <div className="p-4 sm:p-6 lg:p-8 space-y-6">
-            <MeetingStatsBar meetings={meetings} />
+            <MeetingStatsBar meetings={filteredMeetings} />
             
             <div className="mt-6">
-              {groupedMeetings.map((group) => (
+              {groupedMeetings.length > 0 ? groupedMeetings.map((group) => (
                 <React.Fragment key={group.label}>
                   <DateSeparator label={group.label} />
                   <div className="space-y-4">
@@ -1118,7 +1158,13 @@ export default function MeetingsPageContent() {
                     ))}
                   </div>
                 </React.Fragment>
-              ))}
+              )) : (
+                <div className="text-center py-20 text-muted-foreground">
+                    <Search className="h-12 w-12 mx-auto mb-4 opacity-50"/>
+                    <h3 className="text-lg font-semibold">No Meetings Found</h3>
+                    <p>Your search for "{searchQuery}" did not match any meetings.</p>
+                </div>
+              )}
             </div>
 
             <div className="h-10" />
