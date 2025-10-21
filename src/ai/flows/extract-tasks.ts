@@ -131,22 +131,9 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
           chatResponseText: analysisResult.chatResponseText,
       };
   }
-  
-  // 2. CHAT ABOUT A MEETING (Q&A): If a transcript is present but the message is different and not the first, it's a follow-up.
-  if (sourceMeetingTranscript) {
-      const qaResult: TranscriptQAOutput = await answerFromTranscript({
-          transcript: sourceMeetingTranscript,
-          question: message,
-          tasks: existingTasks, // Provide tasks for context
-      });
-      return {
-          tasks: existingTasks, // CRITICAL: Return tasks unchanged
-          chatResponseText: qaResult.answerText, // The primary output is the answer
-          qaAnswer: qaResult,
-      };
-  }
-  
-  // 3. REFINEMENT SCENARIO: User wants to modify specific tasks (break down, merge, edit).
+
+  // 2. REFINEMENT SCENARIO (Priority 1 for follow-up chats): User has tasks selected OR is breaking down a task.
+  // This now takes priority over general Q&A for meeting-related chats.
   if ((selectedTasks && selectedTasks.length > 0) || contextTaskTitle) {
       const contextTask = contextTaskTitle ? await findTaskByTitle(existingTasks, contextTaskTitle) : undefined;
       const refineResult: RefineTasksOutput = await refineTasks({
@@ -162,6 +149,20 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
       return {
           tasks: finalTasks,
           chatResponseText: refineResult.chatResponseText || "I've updated the tasks as you requested.",
+      };
+  }
+  
+  // 3. CHAT ABOUT A MEETING (Q&A): If a transcript is present, but NO tasks are selected, it's a follow-up Q&A.
+  if (sourceMeetingTranscript) {
+      const qaResult: TranscriptQAOutput = await answerFromTranscript({
+          transcript: sourceMeetingTranscript,
+          question: message,
+          tasks: existingTasks, // Provide tasks for context
+      });
+      return {
+          tasks: existingTasks, // CRITICAL: Return tasks unchanged
+          chatResponseText: qaResult.answerText, // The primary output is the answer
+          qaAnswer: qaResult,
       };
   }
   

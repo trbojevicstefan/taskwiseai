@@ -474,44 +474,31 @@ export default function ChatPageContent() {
   
   const handleCopySelected = async () => {
     if (selectedTaskIds.size === 0) {
-      toast({ title: "No tasks selected", description: "Please select tasks to copy.", variant: "destructive" });
-      return;
+        toast({ title: "No tasks selected", description: "Please select tasks to copy.", variant: "destructive" });
+        return;
     }
-  
     const tasksToCopy = getSelectedTasks();
     const textToCopy = formatTasksToText(tasksToCopy);
     const { success, method } = await copyTextToClipboard(textToCopy);
-  
     if (success) {
-      toast({
-        title: "Copied!",
-        description: `Tasks copied to clipboard${method === 'fallback' ? ' (using fallback)' : ''}.`
-      });
+        toast({ title: "Copied to clipboard!", description: `${tasksToCopy.length} task branches copied.` });
     } else {
-      toast({
-        title: "Copy Failed",
-        description: "Could not automatically copy tasks. Please try again.",
-        variant: "destructive"
-      });
+        toast({ title: "Copy Failed", description: "Could not copy tasks to clipboard.", variant: "destructive" });
     }
   };
 
-
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
-            if ((event.ctrlKey || event.metaKey) && event.key === 'c') {
+            if ((event.metaKey || event.ctrlKey) && event.key === 'c') {
                 if (selectedTaskIds.size > 0) {
-                  event.preventDefault();
-                  handleCopySelected();
+                    event.preventDefault();
+                    handleCopySelected();
                 }
             }
         };
-
         window.addEventListener('keydown', handleKeyDown);
-        return () => {
-            window.removeEventListener('keydown', handleKeyDown);
-        };
-    }, [selectedTaskIds, suggestedTasks, toast]);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [selectedTaskIds, suggestedTasks]); // Re-bind if suggestedTasks changes
 
 
     const handleShareSelected = async () => {
