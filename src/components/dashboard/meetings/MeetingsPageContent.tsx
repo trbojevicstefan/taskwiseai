@@ -20,7 +20,6 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
-  TabsContent,
 } from "@/components/ui/tabs";
 import {
   Sheet,
@@ -106,7 +105,7 @@ import { onPeopleSnapshot, type Person, addPerson } from '@/lib/firebase/firesto
 import { cn } from "@/lib/utils";
 import SelectionToolbar from '../common/SelectionToolbar';
 import SetDueDateDialog from '../planning/SetDueDateDialog';
-import { exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF } from '@/lib/exportUtils';
+import { exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF, copyTextToClipboard } from '@/lib/exportUtils';
 import TaskDetailDialog from '../planning/TaskDetailDialog';
 import ShareToSlackDialog from '../common/ShareToSlackDialog';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
@@ -643,31 +642,24 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
         setSelectedTaskIds(new Set());
     };
 
+    const getSelectedTasksRecursive = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+      return tasks.reduce((acc, task) => {
+        const isSelected = selectedTaskIds.has(task.id);
+        const selectedSubtasks = task.subtasks ? getSelectedTasksRecursive(task.subtasks) : [];
+        if (isSelected || selectedSubtasks.length > 0) {
+          acc.push({ ...task, subtasks: selectedSubtasks });
+        }
+        return acc;
+      }, [] as ExtractedTaskSchema[]);
+    };
+
     const handleExport = (format: 'csv' | 'md' | 'pdf') => {
         if (!meeting || selectedTaskIds.size === 0) {
             toast({ title: "No tasks selected", variant: "destructive" });
             return;
         }
 
-        const getSelectedTasksRecursive = (tasks: ExtractedTaskSchema[], selectedIds: Set<string>): ExtractedTaskSchema[] => {
-            return tasks.reduce((acc, task) => {
-                if (selectedIds.has(task.id)) {
-                    const newTask = { ...task };
-                    if (task.subtasks) {
-                        newTask.subtasks = getSelectedTasksRecursive(task.subtasks, new Set(getTaskAndAllDescendantIds(task).filter(id => selectedIds.has(id))));
-                    }
-                    acc.push(newTask);
-                } else if (task.subtasks) {
-                    const subtasks = getSelectedTasksRecursive(task.subtasks, selectedIds);
-                    if (subtasks.length > 0) {
-                        acc.push({ ...task, subtasks });
-                    }
-                }
-                return acc;
-            }, [] as ExtractedTaskSchema[]);
-        };
-
-        const tasksToExport = getSelectedTasksRecursive(meeting.extractedTasks, selectedTaskIds);
+        const tasksToExport = getSelectedTasksRecursive(meeting.extractedTasks);
         const filename = `${meeting.title.replace(/\s+/g, '_')}_export`;
 
         if (format === 'csv') exportTasksToCSV(tasksToExport, `${filename}.csv`);
@@ -676,6 +668,22 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
         
         toast({ title: `Exported to ${format.toUpperCase()}` });
     };
+
+    const handleCopySelected = async () => {
+        if (!meeting || selectedTaskIds.size === 0) {
+            toast({ title: "No tasks selected", description: "Please select tasks to copy.", variant: "destructive" });
+            return;
+        }
+        const tasksToCopy = getSelectedTasksRecursive(meeting.extractedTasks);
+        const textToCopy = formatTasksToText(tasksToCopy);
+        const { success, method } = await copyTextToClipboard(textToCopy);
+        if (success) {
+            toast({ title: "Copied!", description: `Copied ${tasksToCopy.length} task branches to clipboard.` });
+        } else {
+            toast({ title: "Copy Failed", description: "Could not copy tasks to clipboard.", variant: "destructive" });
+        }
+    };
+
 
     const getSelectedTasksForIntegrations = (): ExtractedTaskSchema[] => {
         if (!meeting) return [];
@@ -802,55 +810,55 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                         </TabsList>
                         
                     </div>
+                    <div className="pt-4">
+                        <TabsContent value="summary" className="space-y-4 m-0">
+                            <Card className="rounded-xl"><CardHeader className="pb-2"><CardTitle className="text-sm">Summary</CardTitle></CardHeader><CardContent className="p-4 pt-0 text-sm">{meeting.summary}</CardContent></Card>
+                            {meeting.keyMoments && meeting.keyMoments.length > 0 && (
+                                <Card className="rounded-xl">
+                                    <CardHeader className="pb-2"><CardTitle className="text-sm">Key Moments</CardTitle></CardHeader>
+                                    <CardContent className="space-y-2 p-4 pt-0">
+                                        {meeting.keyMoments.map((k, i) => (<MomentRow key={i} m={k} />))}
+                                    </CardContent>
+                                </Card>
+                            )}
+                        </TabsContent>
 
-                    <TabsContent value="summary" className="space-y-4 pt-3">
-                        <Card className="rounded-xl"><CardHeader className="pb-2"><CardTitle className="text-sm">Summary</CardTitle></CardHeader><CardContent className="p-4 pt-0 text-sm">{meeting.summary}</CardContent></Card>
-                        {meeting.keyMoments && meeting.keyMoments.length > 0 && (
-                            <Card className="rounded-xl">
-                                <CardHeader className="pb-2"><CardTitle className="text-sm">Key Moments</CardTitle></CardHeader>
-                                <CardContent className="space-y-2 p-4 pt-0">
-                                    {meeting.keyMoments.map((k, i) => (<MomentRow key={i} m={k} />))}
-                                </CardContent>
-                            </Card>
-                        )}
-                    </TabsContent>
-
-                    <TabsContent value="tasks" className="space-y-2 pt-3">
-                         <div className="flex items-center justify-between py-2 border-b">
-                            <div className="flex items-center gap-2">
-                                <Checkbox id="select-all-meeting-tasks" onCheckedChange={handleSelectAll} checked={allMeetingTaskIds.size > 0 && selectedTaskIds.size === allMeetingTaskIds.size} />
-                                <label htmlFor="select-all-meeting-tasks" className="text-sm font-medium">Select All</label>
+                        <TabsContent value="tasks" className="space-y-2 m-0">
+                            <div className="flex items-center justify-between py-2 border-b">
+                                <div className="flex items-center gap-2">
+                                    <Checkbox id="select-all-meeting-tasks" onCheckedChange={handleSelectAll} checked={allMeetingTaskIds.size > 0 && selectedTaskIds.size === allMeetingTaskIds.size} />
+                                    <label htmlFor="select-all-meeting-tasks" className="text-sm font-medium">Select All</label>
+                                </div>
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="outline" size="sm" className="h-8 gap-1.5 ml-auto">
+                                            <Filter className="h-4 w-4" />
+                                            <span>{filterByPerson === 'all' ? 'All Assignees' : filterByPerson}</span>
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuLabel>Filter by Assignee</DropdownMenuLabel>
+                                        <DropdownMenuSeparator />
+                                        <DropdownMenuRadioGroup value={filterByPerson} onValueChange={setFilterByPerson}>
+                                            <DropdownMenuRadioItem value="all">All</DropdownMenuRadioItem>
+                                            <DropdownMenuRadioItem value="unassigned">Unassigned</DropdownMenuRadioItem>
+                                            {(meeting.attendees || []).map(p => (
+                                                <DropdownMenuRadioItem key={p.name} value={p.name}>{p.name}</DropdownMenuRadioItem>
+                                            ))}
+                                        </DropdownMenuRadioGroup>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
                             </div>
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button variant="outline" size="sm" className="h-8 gap-1.5 ml-auto">
-                                        <Filter className="h-4 w-4" />
-                                        <span>{filterByPerson === 'all' ? 'All Assignees' : filterByPerson}</span>
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                    <DropdownMenuLabel>Filter by Assignee</DropdownMenuLabel>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuRadioGroup value={filterByPerson} onValueChange={setFilterByPerson}>
-                                        <DropdownMenuRadioItem value="all">All</DropdownMenuRadioItem>
-                                        <DropdownMenuRadioItem value="unassigned">Unassigned</DropdownMenuRadioItem>
-                                        {(meeting.attendees || []).map(p => (
-                                            <DropdownMenuRadioItem key={p.name} value={p.name}>{p.name}</DropdownMenuRadioItem>
-                                        ))}
-                                    </DropdownMenuRadioGroup>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                         </div>
-                        {filteredTasks.map((t) => (<TaskRow key={t.id} task={t} onAssign={() => handleOpenAssignDialog(t)} onDelete={() => handleDeleteTask(t.id)} level={0} onToggleSelection={handleToggleSelection} onViewDetails={handleViewDetails} isSelected={selectedTaskIds.has(t.id)} isIndeterminate={getCheckboxState(t, selectedTaskIds) === 'indeterminate'} selectedTaskIds={selectedTaskIds} getCheckboxState={getCheckboxState} />))}
-                        <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
-                    </TabsContent>
+                            {filteredTasks.map((t) => (<TaskRow key={t.id} task={t} onAssign={() => handleOpenAssignDialog(t)} onDelete={() => handleDeleteTask(t.id)} level={0} onToggleSelection={handleToggleSelection} onViewDetails={handleViewDetails} isSelected={selectedTaskIds.has(t.id)} isIndeterminate={getCheckboxState(t, selectedTaskIds) === 'indeterminate'} selectedTaskIds={selectedTaskIds} getCheckboxState={getCheckboxState} />))}
+                            <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
+                        </TabsContent>
 
-                    <TabsContent value="artifacts" className="space-y-2 pt-3">
-                        <ArtifactsSection artifacts={meeting.artifacts} />
-                    </TabsContent>
+                        <TabsContent value="artifacts" className="space-y-2 m-0">
+                            <ArtifactsSection artifacts={meeting.artifacts} />
+                        </TabsContent>
 
-                    <TabsContent value="attendees" className="space-y-2 pt-3">{(meeting.attendees || []).map((p: any, i) => (<PersonRow key={i} p={p} />))}</TabsContent>
-
+                        <TabsContent value="attendees" className="space-y-2 m-0">{(meeting.attendees || []).map((p: any, i) => (<PersonRow key={i} p={p} />))}</TabsContent>
+                    </div>
                     </Tabs>
                 </div>
                 </ScrollArea>
@@ -862,7 +870,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                         onSetDueDate={() => setIsSetDueDateDialogOpen(true)}
                         onDelete={() => console.log("Delete")}
                         onSend={(format) => handleExport(format)}
-                        onCopy={() => console.log("copy")}
+                        onCopy={handleCopySelected}
                         onShareToSlack={handleShareToSlack}
                         isSlackConnected={isSlackConnected}
                         onPushToGoogleTasks={handlePushToGoogleTasks}

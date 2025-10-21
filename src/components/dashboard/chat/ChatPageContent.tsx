@@ -1,4 +1,3 @@
-
 // src/components/dashboard/chat/ChatPageContent.tsx
 "use client";
 
@@ -76,7 +75,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Logo } from '@/components/ui/logo';
 import { sanitizeTaskForFirestore, addPerson, onPeopleSnapshot, type Person } from '@/lib/firebase/firestore';
-import { shareTasksNative, formatTasksToText } from '@/lib/exportUtils';
+import { shareTasksNative, formatTasksToText, copyTextToClipboard } from '@/lib/exportUtils';
 import AssignPersonDialog from '../planning/AssignPersonDialog';
 import DashboardHeader from '../DashboardHeader';
 import { DragSelectSlider } from './DragSelectSlider';
@@ -473,7 +472,7 @@ export default function ChatPageContent() {
     return buildHierarchy(suggestedTasks);
   };
   
-  const handleCopySelected = () => {
+  const handleCopySelected = async () => {
     if (selectedTaskIds.size === 0) {
       toast({ title: "No tasks selected", description: "Please select tasks to copy.", variant: "destructive" });
       return;
@@ -481,49 +480,20 @@ export default function ChatPageContent() {
   
     const tasksToCopy = getSelectedTasks();
     const textToCopy = formatTasksToText(tasksToCopy);
-    
-    // Attempt modern clipboard API with fallback
-    if (navigator.clipboard && window.isSecureContext) {
-      navigator.clipboard.writeText(textToCopy).then(() => {
-        toast({ title: "Copied!", description: `${tasksToCopy.length} task branch(es) copied to clipboard.` });
-      }).catch(err => {
-        console.error('Failed to copy tasks with modern API, trying fallback:', err);
-        fallbackCopyTextToClipboard(textToCopy);
+    const { success, method } = await copyTextToClipboard(textToCopy);
+  
+    if (success) {
+      toast({
+        title: "Copied!",
+        description: `Tasks copied to clipboard${method === 'fallback' ? ' (using fallback)' : ''}.`
       });
     } else {
-        // Fallback for non-secure contexts or older browsers
-        fallbackCopyTextToClipboard(textToCopy);
+      toast({
+        title: "Copy Failed",
+        description: "Could not automatically copy tasks. Please try again.",
+        variant: "destructive"
+      });
     }
-  };
-
-  const fallbackCopyTextToClipboard = (text: string) => {
-    const textArea = document.createElement("textarea");
-    textArea.value = text;
-    textArea.style.position = "fixed";
-    textArea.style.top = "0";
-    textArea.style.left = "0";
-    textArea.style.width = "2em";
-    textArea.style.height = "2em";
-    textArea.style.padding = "0";
-    textArea.style.border = "none";
-    textArea.style.outline = "none";
-    textArea.style.boxShadow = "none";
-    textArea.style.background = "transparent";
-    document.body.appendChild(textArea);
-    textArea.focus();
-    textArea.select();
-    try {
-      const successful = document.execCommand('copy');
-      if (successful) {
-        toast({ title: "Copied!", description: "Tasks copied to clipboard using fallback." });
-      } else {
-        throw new Error('Fallback copy command failed');
-      }
-    } catch (err) {
-      console.error('Fallback copy error:', err);
-      toast({ title: "Copy Failed", description: "Could not copy text.", variant: "destructive" });
-    }
-    document.body.removeChild(textArea);
   };
 
 
@@ -730,7 +700,7 @@ export default function ChatPageContent() {
                 });
             } else {
                 if (result.tasks) {
-                    const newTasks = result.tasks.map(t => sanitizeTaskForFirestore(t));
+                    const newTasks = result.tasks.map(t => sanitizeTaskForFirestore(t as ExtractedTaskSchema));
                     setSuggestedTasks(newTasks);
                     updateActiveSessionSuggestions(newTasks);
                 }
@@ -806,8 +776,8 @@ export default function ChatPageContent() {
       };
       const result = await extractTasksFromChat(input);
       
-      setSuggestedTasks(result.tasks);
-      updateActiveSessionSuggestions(result.tasks);
+      setSuggestedTasks(result.tasks.map(t => sanitizeTaskForFirestore(t as ExtractedTaskSchema)));
+      updateActiveSessionSuggestions(result.tasks as ExtractedTaskSchema[]);
       toast({ title: "Sub-tasks Added", description: `Sub-tasks added under "${taskToBreakDown.title}".` });
 
     } catch (error) {
@@ -831,8 +801,9 @@ export default function ChatPageContent() {
             existingTasks: suggestedTasks,
         });
 
-        setSuggestedTasks(result.tasks);
-        updateActiveSessionSuggestions(result.tasks);
+        const newTasks = result.tasks.map(t => sanitizeTaskForFirestore(t as ExtractedTaskSchema));
+        setSuggestedTasks(newTasks);
+        updateActiveSessionSuggestions(newTasks);
         
     } catch (error) {
       console.error("Error simplifying task:", error);

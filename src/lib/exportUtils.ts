@@ -244,6 +244,41 @@ export const formatTasksToText = (tasks: ExtractedTaskSchema[], level = 0): stri
   return text;
 };
 
+// New robust copy function with fallback
+export const copyTextToClipboard = async (text: string): Promise<{ success: boolean; method: 'native' | 'fallback' }> => {
+  // Try modern Clipboard API first
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return { success: true, method: 'native' };
+    } catch (err) {
+      console.warn('Clipboard API failed, falling back.', err);
+      // Fall through to the legacy method
+    }
+  }
+
+  // Fallback to legacy document.execCommand
+  const textArea = document.createElement("textarea");
+  textArea.value = text;
+  // Make the textarea invisible
+  textArea.style.position = "fixed";
+  textArea.style.top = "-9999px";
+  textArea.style.left = "-9999px";
+  document.body.appendChild(textArea);
+  textArea.focus();
+  textArea.select();
+  try {
+    const successful = document.execCommand('copy');
+    document.body.removeChild(textArea);
+    return { success: successful, method: 'fallback' };
+  } catch (err) {
+    document.body.removeChild(textArea);
+    console.error('Fallback copy method failed:', err);
+    return { success: false, method: 'fallback' };
+  }
+};
+
+
 // New function for native sharing
 export const shareTasksNative = async (tasks: ExtractedTaskSchema[], title: string): Promise<{ success: boolean; method: 'native' | 'clipboard' | 'none' }> => {
   const textToShare = formatTasksToText(tasks);
@@ -252,14 +287,9 @@ export const shareTasksNative = async (tasks: ExtractedTaskSchema[], title: stri
     text: textToShare,
   };
 
-  const copyToClipboard = async () => {
-    try {
-        await navigator.clipboard.writeText(textToShare);
-        return { success: true, method: 'clipboard' as const };
-    } catch (err) {
-        console.error('Clipboard fallback error:', err);
-        return { success: false, method: 'clipboard' as const };
-    }
+  const copyFallback = async () => {
+    const { success } = await copyTextToClipboard(textToShare);
+    return { success, method: 'clipboard' as const };
   };
 
   if (navigator.share) {
@@ -274,10 +304,10 @@ export const shareTasksNative = async (tasks: ExtractedTaskSchema[], title: stri
       }
       // If any other error occurs (like NotAllowedError), fall back to clipboard.
       console.warn('Web Share API failed, falling back to clipboard:', error);
-      return await copyToClipboard();
+      return await copyFallback();
     }
   } else {
     // Fallback for desktop/unsupported browsers: copy to clipboard
-    return await copyToClipboard();
+    return await copyFallback();
   }
 };

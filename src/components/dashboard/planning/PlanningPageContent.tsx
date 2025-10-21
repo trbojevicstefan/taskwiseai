@@ -27,7 +27,7 @@ import TaskDetailDialog from './TaskDetailDialog';
 import SetDueDateDialog from './SetDueDateDialog';
 import AssignPersonDialog from './AssignPersonDialog';
 import type { Person } from '@/types/person';
-import { formatTasksToText, exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF } from '@/lib/exportUtils';
+import { formatTasksToText, exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF, copyTextToClipboard } from '@/lib/exportUtils';
 import {
   ResizablePanelGroup,
   ResizablePanel,
@@ -313,7 +313,7 @@ export default function PlanningPageContent() {
     return buildHierarchy(extractedTasks);
   };
   
-  const handleCopySelected = () => {
+  const handleCopySelected = async () => {
     if (selectedTaskIds.size === 0) {
       toast({ title: "No tasks selected", description: "Please select tasks to copy.", variant: "destructive" });
       return;
@@ -321,13 +321,20 @@ export default function PlanningPageContent() {
   
     const tasksToCopy = getSelectedTasks();
     const textToCopy = formatTasksToText(tasksToCopy);
-    
-    navigator.clipboard.writeText(textToCopy).then(() => {
-      toast({ title: "Copied!", description: `${tasksToCopy.length} task branch(es) copied to clipboard.` });
-    }).catch(err => {
-      console.error('Failed to copy tasks: ', err);
-      toast({ title: "Copy Failed", variant: "destructive" });
-    });
+    const { success, method } = await copyTextToClipboard(textToCopy);
+  
+    if (success) {
+      toast({
+        title: "Copied!",
+        description: `Tasks copied to clipboard${method === 'fallback' ? ' (using fallback)' : ''}.`
+      });
+    } else {
+      toast({
+        title: "Copy Failed",
+        description: "Could not automatically copy tasks. Please try again.",
+        variant: "destructive"
+      });
+    }
   };
 
   // Keyboard shortcut for copying selected tasks
@@ -1001,20 +1008,7 @@ export default function PlanningPageContent() {
           toast({ title: "No tasks selected", description: "Please select tasks to export.", variant: "destructive" });
           return;
       }
-      const getSelectedTasksRecursive = (tasks: DisplayTask[]): DisplayTask[] => {
-          return tasks.reduce((acc, task) => {
-              if (selectedTaskIds.has(task.id)) {
-                  acc.push(task); 
-              } else if (task.subtasks) {
-                  const selectedSubtasks = getSelectedTasksRecursive(task.subtasks);
-                  if (selectedSubtasks.length > 0) {
-                      acc.push({ ...task, subtasks: selectedSubtasks });
-                  }
-              }
-              return acc;
-          }, [] as DisplayTask[]);
-      };
-      const tasksToExport = getSelectedTasksRecursive(extractedTasks);
+      const tasksToExport = getSelectedTasks();
       const filename = `${currentSessionTitle.replace(/\s+/g, '_')}_export`;
 
       if (format === 'csv') {
