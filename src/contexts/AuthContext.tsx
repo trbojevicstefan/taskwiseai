@@ -66,12 +66,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     const unsubscribe = FonAuthStateChanged(async (fbUser) => {
+      // On any auth change, reset state and set loading to true. This prevents using stale data.
+      setUser(null);
       setFirebaseUser(fbUser);
+      setLoading(true);
+
       if (fbUser) {
-        setLoading(true);
         try {
           let profile = await getUserProfile(fbUser.uid);
+
+          // If profile doesn't exist, it's a new sign-up.
+          // Create it, then fetch it again to ensure we have server-generated fields.
           if (!profile) {
+            console.log("No profile found for new user, creating one...");
             await createUserProfile(fbUser, { 
               name: fbUser.displayName, 
               email: fbUser.email, 
@@ -79,38 +86,33 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
               workspace: { name: `${fbUser.displayName || fbUser.email?.split('@')[0]}'s Workspace` },
               onboardingCompleted: false,
             });
+            // CRITICAL: Re-fetch the profile after creation.
             profile = await getUserProfile(fbUser.uid);
-          } else if (profile.onboardingCompleted === undefined) {
-            const updates: Partial<AppUser> = {};
-            if (!profile.workspace) {
-              updates.workspace = { name: `${profile.name}'s Workspace` };
-            }
-            // Fix for very old users who might not have this flag.
-            // We assume they are onboarded.
-            updates.onboardingCompleted = true; 
-            await FupdateUserProfile(fbUser.uid, updates);
-            profile = { ...profile, ...updates };
-          }
-          
-          setUser(profile as AppUser);
-          
-          const isAuthPage = pathname === '/login' || pathname === '/signup' || pathname === '/';
-          if (profile && profile.onboardingCompleted && isAuthPage) {
-            router.push('/chat');
+            console.log("Profile created and re-fetched.");
           }
 
+          if (profile) {
+            setUser(profile as AppUser);
+            const isAuthPage = pathname === '/login' || pathname === '/signup' || pathname === '/';
+            if (profile.onboardingCompleted && isAuthPage) {
+              router.push('/chat');
+            }
+          } else {
+            // This case should ideally not be reached after the fix.
+            // It's a safeguard.
+            console.error("Failed to load user profile even after creation attempt.");
+            await Flogout(); // Log out to prevent being stuck.
+          }
         } catch (error) {
-          console.error("Error fetching/creating user profile in AuthContext:", error);
+          console.error("Error during authentication process:", error);
           setUser(null);
+          await Flogout(); // Log out on error
         } finally {
+          // Only set loading to false AFTER all profile operations are complete.
           setLoading(false);
         }
       } else {
-        setUser(null);
-        const authPaths = ['/login', '/signup', '/'];
-        if (!authPaths.includes(pathname)) {
-            router.push('/login');
-        }
+        // No user is authenticated, finish loading.
         setLoading(false);
       }
     });
@@ -124,6 +126,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setLoading(true);
     try {
       await FloginWithEmail(email, password);
+      // The onAuthStateChanged listener will handle the rest.
     } catch (error) {
       console.error("Login error:", error);
       setLoading(false);
@@ -136,6 +139,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setLoading(true);
     try {
       await FsignUpWithEmail(email, password, displayName);
+      // The onAuthStateChanged listener will handle the rest.
     } catch (error) {
       console.error("Signup error:", error);
       setLoading(false);
@@ -147,6 +151,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setLoading(true);
     try {
       await FloginWithGoogle();
+      // The onAuthStateChanged listener will handle the rest.
     } catch (error) {
       console.error("Google login error:", error);
       setLoading(false);
@@ -157,10 +162,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const logout = async () => {
     try {
       await Flogout();
+      setUser(null);
+      setFirebaseUser(null);
       router.push('/');
     } catch (error) {
       console.error("Logout error:", error);
-      setLoading(false); 
     }
   };
 

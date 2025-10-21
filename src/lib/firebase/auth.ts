@@ -84,31 +84,32 @@ export const createUserProfile = async (user: FirebaseUser, additionalData: Part
   if (!db) throw new Error("Firestore is not initialized. Check your Firebase config.");
   const userRef = doc(db, "users", user.uid);
   try {
-    const userSnap = await getDoc(userRef);
+    const defaultWorkspaceName = `${user.displayName || user.email?.split('@')[0] || 'User'}'s Workspace`;
+    
+    // Construct the full user profile object to ensure all fields are present on creation.
+    const newUserProfile: AppUser = {
+      uid: user.uid,
+      id: user.uid, // Ensuring compatibility with Person type
+      userId: user.uid,
+      name: user.displayName || user.email?.split('@')[0] || 'New User',
+      email: user.email || '',
+      avatarUrl: user.photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${user.displayName || user.email?.charAt(0) || 'U'}`,
+      createdAt: serverTimestamp(),
+      lastUpdated: serverTimestamp(),
+      lastSeenAt: serverTimestamp(),
+      firefliesWebhookToken: null,
+      workspace: { name: defaultWorkspaceName },
+      onboardingCompleted: false, // Ensure this is set for new users
+      sourceSessionIds: [],
+      ...additionalData,
+    };
 
-    if (!userSnap.exists()) {
-      const { email, displayName, photoURL } = user;
-      const defaultWorkspaceName = `${displayName || email?.split('@')[0] || 'User'}'s Workspace`;
-      await setDoc(userRef, {
-        uid: user.uid,
-        id: user.uid,
-        userId: user.uid,
-        name: displayName || email?.split('@')[0] || 'New User',
-        email,
-        avatarUrl: photoURL || `https://api.dicebear.com/8.x/initials/svg?seed=${displayName || email?.charAt(0) || 'U'}`,
-        createdAt: serverTimestamp(),
-        lastUpdated: serverTimestamp(),
-        lastSeenAt: serverTimestamp(),
-        firefliesWebhookToken: null,
-        workspace: { name: defaultWorkspaceName },
-        onboardingCompleted: false, // Ensure this is set for new users
-        sourceSessionIds: [],
-        ...additionalData,
-      });
-    }
+    await setDoc(userRef, newUserProfile);
+    console.log(`User profile created in Firestore for ${user.uid}`);
+
   } catch (error) {
-    console.error("Error in createUserProfile (reading or writing user profile in Firestore): ", error);
-    throw error;
+    console.error("Error creating user profile in Firestore: ", error);
+    throw error; // Re-throw the error to be caught by the AuthContext
   }
 };
 
@@ -121,6 +122,7 @@ export const getUserProfile = async (uid: string): Promise<AppUser | null> => {
     if (userSnap.exists()) {
       return userSnap.data() as AppUser;
     } else {
+      console.warn(`No user profile found in Firestore for UID ${uid}.`);
       return null;
     }
   } catch (error) {
