@@ -1,3 +1,4 @@
+
 // src/ai/flows/schemas.ts
 import { z } from 'zod';
 
@@ -48,8 +49,7 @@ export const AnalyzeMeetingOutputSchema = z.object({
     detailed: z.array(TaskSchema).describe("A 'detailed' version with a deep, hierarchical breakdown and multiple levels of granular sub-tasks."),
   }),
   
-  attendees: z.array(PersonSchema).optional().describe("An array of unique people who have spoken dialogue in the transcript."),
-  mentionedPeople: z.array(PersonSchema).optional().describe("An array of unique people who were mentioned by name but did not speak."),
+  people: z.array(PersonSchema).optional().describe("An array of ALL unique people identified from the transcript, both speakers and those who are only mentioned."),
   
   meetingSummary: z.string().optional().describe("A concise summary of the meeting's key points, decisions, and outcomes."),
   keyMoments: z.array(z.object({
@@ -112,8 +112,7 @@ export const OrchestratorOutputSchema = z.object({
   
   tasks: z.array(TaskSchema).describe("The complete, final, and updated list of tasks for the session."),
   
-  people: z.array(PersonSchema).optional().describe("An array of unique people identified from a transcript (attendees)."),
-  mentionedPeople: z.array(PersonSchema).optional().describe("An array of unique people mentioned in a transcript but who did not speak."),
+  people: z.array(PersonSchema).optional().describe("An array of unique people identified from a transcript."),
   meetingSummary: z.string().optional().describe("A concise summary of a meeting."),
   keyMoments: z.array(z.object({ timestamp: z.string(), description: z.string() })).optional(),
   overallSentiment: z.number().optional(),

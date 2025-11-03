@@ -119,9 +119,7 @@ const processPastedContentFlow = ai.defineFlow(
 
             const primaryTasks = taskResult.allTaskLevels[input.requestedDetailLevel] || [];
 
-            // **THE FIX**: Combine attendees and mentioned people into one list
-            const allPeople = [...(taskResult.people || []), ...(taskResult.mentionedPeople || [])];
-            const uniquePeople = Array.from(new Map(allPeople.map(p => [p.name.toLowerCase(), p])).values());
+            const uniquePeople = Array.from(new Map((taskResult.people || []).map(p => [p.name.toLowerCase(), p])).values());
 
             return {
                 isMeeting: true,
@@ -132,7 +130,7 @@ const processPastedContentFlow = ai.defineFlow(
                 meeting: {
                     originalTranscript: input.pastedText,
                     summary: taskResult.meetingSummary || taskResult.chatResponseText || '',
-                    attendees: uniquePeople, // Save the combined, unique list
+                    attendees: uniquePeople,
                     extractedTasks: primaryTasks,
                     title: meetingTitle,
                     allTaskLevels: taskResult.allTaskLevels,

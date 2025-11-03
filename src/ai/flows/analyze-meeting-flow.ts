@@ -1,9 +1,10 @@
+
 // src/ai/flows/analyze-meeting-flow.ts
 'use server';
 /**
  * @fileOverview This flow is dedicated to performing a deep analysis of a meeting transcript.
  * It's responsible for extracting tasks at multiple detail levels, summarizing the meeting,
- * identifying attendees vs. mentioned people, and analyzing sentiment.
+ * identifying attendees, and analyzing sentiment.
  */
 
 import { z } from 'zod';
@@ -36,9 +37,8 @@ You are a Principal Analyst & Strategist. Your sole purpose is to perform a deep
         *   \`allTaskLevels.light\`: Generate only top-level, high-level macro tasks. If you only generate a few (1-3) tasks, make their descriptions more detailed to provide a useful summary.
         *   \`allTaskLevels.medium\`: Generate main tasks with important sub-tasks.
         *   \`allTaskLevels.detailed\`: Generate a deep, hierarchical breakdown with multiple levels of granular sub-tasks.
-    *   **Identify People (CRITICAL DISTINCTION):**
-        *   \`attendees\`: Identify all unique individuals who have spoken dialogue in the transcript (e.g., have a line like "Name: ..."). This list should only contain people who actively participated.
-        *   \`mentionedPeople\`: Identify all unique individuals who are mentioned by name in the transcript but do NOT have any spoken dialogue.
+    *   **Identify All People (CRITICAL):**
+        *   \`people\`: Identify ALL unique individuals mentioned by name in the transcript, whether they have spoken dialogue or are just mentioned by others. This list should be comprehensive. For each person, provide their name, and if mentioned, their email and title.
         *   **Task Assignment:** If tasks are clearly linked to individuals in the transcript, set the \`assigneeName\` field in ALL THREE task lists.
     *   **Key Moments & Summary**: Identify key moments and list them in the \`keyMoments\` field. Provide a concise, insightful summary in the \`meetingSummary\` field.
     *   **Sentiment & Activity**: Analyze the transcript for overall sentiment and return it as a score from 0.0 to 1.0 in \`overallSentiment\`. Also, calculate the word count for each speaker and return it in \`speakerActivity\`.

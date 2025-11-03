@@ -1,3 +1,4 @@
+
 // src/ai/flows/extract-tasks.ts
 'use server';
 
@@ -162,7 +163,7 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
       return {
           tasks: existingTasks, // CRITICAL: Return tasks unchanged
           chatResponseText: qaResult.answerText, // The primary output is the answer
-          qaAnswer: qa.result,
+          qaAnswer: qaResult,
       };
   }
   
