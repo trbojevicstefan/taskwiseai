@@ -125,16 +125,21 @@ const processPastedContentFlow = ai.defineFlow(
             // The main tasks are now correctly selected based on the requested detail level
             const primaryTasks = taskResult.allTaskLevels[input.requestedDetailLevel] || [];
 
+            // **THE FIX**: Combine attendees and mentioned people into one list
+            const allPeople = [...(taskResult.people || []), ...(taskResult.mentionedPeople || [])];
+            // De-duplicate the combined list
+            const uniquePeople = Array.from(new Map(allPeople.map(p => [p.name.toLowerCase(), p])).values());
+
             return {
                 isMeeting: true,
                 titleSuggestion: meetingTitle,
-                people: taskResult.people || [],
+                people: uniquePeople,
                 tasks: primaryTasks, // Use the correct task list here
                 allTaskLevels: taskResult.allTaskLevels,
                 meeting: {
                     originalTranscript: input.pastedText,
                     summary: taskResult.meetingSummary || taskResult.chatResponseText || '',
-                    attendees: taskResult.people || [],
+                    attendees: uniquePeople, // Save the combined, unique list
                     extractedTasks: primaryTasks, // Ensure meeting object also gets the correct list
                     title: meetingTitle,
                     allTaskLevels: taskResult.allTaskLevels, // Store all levels
