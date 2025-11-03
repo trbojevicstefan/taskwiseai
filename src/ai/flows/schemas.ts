@@ -48,7 +48,9 @@ export const AnalyzeMeetingOutputSchema = z.object({
     detailed: z.array(TaskSchema).describe("A 'detailed' version with a deep, hierarchical breakdown and multiple levels of granular sub-tasks."),
   }),
   
-  people: z.array(PersonSchema).optional().describe("An array of unique people identified from the transcript."),
+  attendees: z.array(PersonSchema).optional().describe("An array of unique people who have spoken dialogue in the transcript."),
+  mentionedPeople: z.array(PersonSchema).optional().describe("An array of unique people who were mentioned by name but did not speak."),
+  
   meetingSummary: z.string().optional().describe("A concise summary of the meeting's key points, decisions, and outcomes."),
   keyMoments: z.array(z.object({
       timestamp: z.string().describe("The timestamp from the transcript (e.g., '03:12') where the moment occurred."),
@@ -110,7 +112,8 @@ export const OrchestratorOutputSchema = z.object({
   
   tasks: z.array(TaskSchema).describe("The complete, final, and updated list of tasks for the session."),
   
-  people: z.array(PersonSchema).optional().describe("Array of unique people identified from a transcript."),
+  people: z.array(PersonSchema).optional().describe("An array of unique people identified from a transcript (attendees)."),
+  mentionedPeople: z.array(PersonSchema).optional().describe("An array of unique people mentioned in a transcript but who did not speak."),
   meetingSummary: z.string().optional().describe("A concise summary of a meeting."),
   keyMoments: z.array(z.object({ timestamp: z.string(), description: z.string() })).optional(),
   overallSentiment: z.number().optional(),

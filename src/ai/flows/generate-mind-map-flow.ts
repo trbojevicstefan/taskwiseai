@@ -7,12 +7,14 @@
  */
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { isValidTitle, filterTaskRecursive } from '@/lib/ai-utils';
 
 const GenerateMindMapInputSchema = z.object({
   topic: z.string().describe('The central topic or user message to generate a mind map for.'),
 });
 
 const BaseTaskSchema = z.object({
+  id: z.string().optional(),
   title: z.string().describe('The meaningful and descriptive title of the topic or item. Avoid generic placeholders like "Sub-task 1". Ensure the title is not empty.'),
   description: z.string().optional().describe('A more detailed description of the item.'),
   priority: z.enum(['high', 'medium', 'low']).default('medium').describe('The priority of the item.'),
@@ -55,7 +57,7 @@ Your primary output MUST be a single root JSON object named \`rootTask\`. This o
 2.  **Define Key Sub-Topics:** Break down the main topic into its primary components or phases. These will be the direct children (subtasks) of the root node. Aim for 3-5 main branches if possible.
 3.  **Enforce Deep Hierarchy:** For each sub-topic, break it down further into more detailed steps, actions, or concepts. Continue breaking these down recursively to create a deep and granular chart, aiming for at least 4-5 levels of depth where the topic's complexity allows. The more detailed the breakdown, the better.
 4.  **Extract Details:** For every node (topic, sub-topic, or item), extract:
-    *   \`title\`: A clear, descriptive, and meaningful title. AVOID generic titles like "Step 1" or "Detail C".
+    *   \`title\`: A clear, descriptive, and meaningful title. AVOID generic titles like "Step 1", "Detail C", or list markers like "1.", "a)".
     *   \`description\` (optional): A brief explanation.
     *   \`priority\` (optional, default 'medium'): 'high', 'medium', or 'low'.
     *   \`dueAt\` (optional): Any specified due dates.
@@ -67,37 +69,6 @@ Current User's Message/Topic (Generate a mind map with a single root topic):
 {{{topic}}}
 `,
 });
-
-// Helper function to validate if a title is meaningful
-function isValidTitle(title: string | undefined): boolean {
-  if (!title || title.trim() === "") {
-    return false;
-  }
-  // This is a basic check; the prompt is the primary defense.
-  const hasLetterPattern = /[a-zA-Z]/;
-  if (!hasLetterPattern.test(title.trim())) {
-     return false;
-  }
-  const purelyNumericOrAlpha = /^(?:[0-9]+|[a-zA-Z])$/;
-  const simpleListMarker = /^[0-9a-zA-Z]{1,2}[\\.\\)]?$/;
-
-  if (purelyNumericOrAlpha.test(title.trim()) || (title.trim().length <=3 && simpleListMarker.test(title.trim())) ) {
-      return false;
-  }
-  return true;
-}
-
-// Recursive helper function to filter out tasks with invalid titles
-function filterTaskRecursive(task: TaskType): TaskType | null {
-    if (!isValidTitle(task.title)) {
-        console.warn(`Filtering out task with invalid title: "${task.title}"`);
-        return null;
-    }
-    if (task.subtasks && task.subtasks.length > 0) {
-        task.subtasks = task.subtasks.map(filterTaskRecursive).filter(t => t !== null) as TaskType[];
-    }
-    return task;
-}
 
 
 const generateMindMapFlow = ai.defineFlow(
@@ -112,7 +83,7 @@ const generateMindMapFlow = ai.defineFlow(
     if (output?.rootTask) {
         const filteredRoot = filterTaskRecursive(output.rootTask);
         if (filteredRoot) {
-            return { rootTask: filteredRoot };
+            return { rootTask: filteredRoot as TaskType };
         }
     }
 

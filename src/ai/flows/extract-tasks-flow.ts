@@ -16,6 +16,7 @@ import {
   ExtractTasksFromMessageOutputSchema,
   type ExtractTasksFromMessageOutput,
 } from './schemas';
+import { isValidTitle, filterTaskRecursive } from '@/lib/ai-utils';
 
 // --- GENKIT PROMPT ---
 
@@ -34,6 +35,7 @@ You are an expert AI assistant focused on creating and managing tasks.
 **Core Directives:**
 - Your primary goal is to analyze the user's message and respond with a structured list of tasks.
 - If the user's message is a simple greeting or question, still create at least one relevant task based on the implied intent.
+- CRITICAL: Do not create tasks with empty or meaningless placeholder titles like "1.", "a)", or "Subtask". Every title must be descriptive.
 
 {{#if existingTasks}}
 **Scenario: Modifying an Existing Task List**
@@ -85,6 +87,16 @@ const extractTasksFromMessageFlow = ai.defineFlow(
     if (!output) {
       throw new Error("AI failed to extract tasks from the message.");
     }
+    
+    // Filter out invalid tasks from all levels
+    if (output.allTaskLevels) {
+        output.allTaskLevels.light = (output.allTaskLevels.light || []).map(t => filterTaskRecursive(t)).filter(Boolean) as z.infer<typeof TaskSchema>[];
+        output.allTaskLevels.medium = (output.allTaskLevels.medium || []).map(t => filterTaskRecursive(t)).filter(Boolean) as z.infer<typeof TaskSchema>[];
+        output.allTaskLevels.detailed = (output.allTaskLevels.detailed || []).map(t => filterTaskRecursive(t)).filter(Boolean) as z.infer<typeof TaskSchema>[];
+    }
+    output.tasks = (output.tasks || []).map(t => filterTaskRecursive(t)).filter(Boolean) as z.infer<typeof TaskSchema>[];
+
+
     return output;
   }
 );

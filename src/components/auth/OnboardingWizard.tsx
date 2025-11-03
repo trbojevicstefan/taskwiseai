@@ -1,4 +1,3 @@
-
 // src/components/auth/OnboardingWizard.tsx
 "use client";
 
@@ -162,17 +161,25 @@ const OnboardingWizard = () => {
         try {
             if (template === 'chat') {
                 // UNIFIED LOGIC: Use the same process as the paste dialog
-                const result = await processPastedContent({ pastedText: meetingTranscriptExample });
+                const result = await processPastedContent({ pastedText: meetingTranscriptExample, requestedDetailLevel: 'medium' });
                 
                 if (result.isMeeting && result.meeting) {
-                    const newMeeting = await createNewMeeting(result.meeting);
+                    const { meeting, allTaskLevels } = result;
+                    // FIX: Ensure allTaskLevels is not undefined.
+                    const meetingData = {
+                        ...meeting,
+                        allTaskLevels: allTaskLevels || { light: [], medium: [], detailed: [] },
+                    };
+
+                    const newMeeting = await createNewMeeting(meetingData);
                     if (newMeeting) {
-                        const newChat = await createNewChatSession({ title: `Chat about "${newMeeting.title}"`, sourceMeetingId: newMeeting.id, initialTasks: newMeeting.extractedTasks, initialPeople: newMeeting.attendees });
-                        const newPlan = await createNewPlanningSession(newMeeting.summary, newMeeting.extractedTasks, `Plan from "${newMeeting.title}"`, newMeeting.id);
+                        const newChat = await createNewChatSession({ title: `Chat about "${newMeeting.title}"`, sourceMeetingId: newMeeting.id, initialTasks: newMeeting.extractedTasks, initialPeople: newMeeting.attendees, allTaskLevels: newMeeting.allTaskLevels });
+                        const newPlan = await createNewPlanningSession(newMeeting.summary, newMeeting.extractedTasks, `Plan from "${newMeeting.title}"`, newMeeting.allTaskLevels, newMeeting.id);
                         if(newChat && newPlan) {
                             await updateMeeting(newMeeting.id, { chatSessionId: newChat.id, planningSessionId: newPlan.id });
                         }
                     }
+                    destination = '/meetings';
                 } else {
                     // Fallback if the example is misclassified
                     await createNewChatSession({ title: result.titleSuggestion, initialTasks: result.tasks, initialPeople: result.people });
