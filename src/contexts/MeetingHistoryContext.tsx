@@ -50,7 +50,11 @@ export const MeetingHistoryProvider = ({ children }: { children: ReactNode }) =>
             if (activeIdStillExists) {
                 return prevActiveId;
             }
-            return sanitizedMeetings.length > 0 ? sanitizedMeetings[0].id : null;
+            // Sort by lastActivityAt descending to get the most recent
+            const sortedMeetings = [...sanitizedMeetings].sort((a, b) => 
+                (b.lastActivityAt?.toMillis() || 0) - (a.lastActivityAt?.toMillis() || 0)
+            );
+            return sortedMeetings.length > 0 ? sortedMeetings[0].id : null;
         });
         
         setIsLoadingMeetingHistory(false);
@@ -73,7 +77,6 @@ export const MeetingHistoryProvider = ({ children }: { children: ReactNode }) =>
       return undefined;
     }
     
-    // FIX: Ensure allTaskLevels is not undefined before sending to Firestore.
     const sanitizedData = {
         ...meetingData,
         extractedTasks: (meetingData.extractedTasks || []).map(task => sanitizeTaskForFirestore(task as ExtractedTaskSchema)),

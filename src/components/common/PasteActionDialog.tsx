@@ -98,7 +98,7 @@ const PasteActionDialog = () => {
     const { isDialogOpen, closePasteDialog, pastedText } = usePasteAction();
     const { createNewSession: createNewChatSession } = useChatHistory();
     const { createNewPlanningSession } = usePlanningHistory();
-    const { createNewMeeting, updateMeeting } = useMeetingHistory();
+    const { createNewMeeting, updateMeeting, setActiveMeetingId } = useMeetingHistory();
 
     const [isProcessing, setIsProcessing] = useState(false);
     const [meetingGranularity, setMeetingGranularity] = useState<DetailLevel>('medium');
@@ -160,8 +160,9 @@ const PasteActionDialog = () => {
 
                     toast({ title: 'Meeting Processed!', description: `Created a meeting, chat, and plan.` });
                     
-                    // Navigate to meetings page after processing
-                    router.push(`/meetings`);
+                    // Navigate to meetings page and trigger opening the new meeting
+                    router.push(`/meetings?open=${newMeeting.id}`);
+
                  } else {
                     throw new Error("Failed to create the meeting record.");
                  }
