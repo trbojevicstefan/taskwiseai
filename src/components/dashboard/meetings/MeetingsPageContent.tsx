@@ -1,4 +1,3 @@
-
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
@@ -872,7 +871,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                             <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
                         </TabsContent>
 
-                         <TabsContent value="attendees" className="space-y-4 m-0">
+                        <TabsContent value="attendees" className="space-y-4 m-0">
                             {attendees.length > 0 && (
                                 <div className="space-y-2">
                                     <h4 className="text-sm font-semibold flex items-center gap-2"><Users className="h-4 w-4 text-primary"/> Meeting Attendees</h4>
