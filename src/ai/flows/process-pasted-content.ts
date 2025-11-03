@@ -118,19 +118,20 @@ const processPastedContentFlow = ai.defineFlow(
                 `Meeting: ${input.pastedText.substring(0, 50)}...`;
 
             const primaryTasks = taskResult.allTaskLevels[input.requestedDetailLevel] || [];
-
-            const uniquePeople = Array.from(new Map((taskResult.people || []).map(p => [p.name.toLowerCase(), p])).values());
+            
+            // The `people` array from the orchestrator now contains the role
+            const peopleWithRoles = taskResult.people || [];
 
             return {
                 isMeeting: true,
                 titleSuggestion: meetingTitle,
-                people: uniquePeople,
+                people: peopleWithRoles,
                 tasks: primaryTasks,
                 allTaskLevels: taskResult.allTaskLevels,
                 meeting: {
                     originalTranscript: input.pastedText,
                     summary: taskResult.meetingSummary || taskResult.chatResponseText || '',
-                    attendees: uniquePeople,
+                    attendees: peopleWithRoles,
                     extractedTasks: primaryTasks,
                     title: meetingTitle,
                     allTaskLevels: taskResult.allTaskLevels,

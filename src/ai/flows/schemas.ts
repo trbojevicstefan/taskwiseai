@@ -49,8 +49,9 @@ export const AnalyzeMeetingOutputSchema = z.object({
     detailed: z.array(TaskSchema).describe("A 'detailed' version with a deep, hierarchical breakdown and multiple levels of granular sub-tasks."),
   }),
   
-  people: z.array(PersonSchema).optional().describe("An array of ALL unique people identified from the transcript, both speakers and those who are only mentioned."),
-  
+  attendees: z.array(PersonSchema).optional().describe("An array of people who actively participated (i.e., have dialogue) in the transcript."),
+  mentionedPeople: z.array(PersonSchema).optional().describe("An array of people who were mentioned by name in the transcript but did not speak."),
+
   meetingSummary: z.string().optional().describe("A concise summary of the meeting's key points, decisions, and outcomes."),
   keyMoments: z.array(z.object({
       timestamp: z.string().describe("The timestamp from the transcript (e.g., '03:12') where the moment occurred."),
@@ -112,7 +113,7 @@ export const OrchestratorOutputSchema = z.object({
   
   tasks: z.array(TaskSchema).describe("The complete, final, and updated list of tasks for the session."),
   
-  people: z.array(PersonSchema).optional().describe("An array of unique people identified from a transcript."),
+  people: z.array(PersonSchema.extend({ role: z.enum(['attendee', 'mentioned'])})).optional().describe("A unified array of unique people identified, with a role indicating their participation."),
   meetingSummary: z.string().optional().describe("A concise summary of a meeting."),
   keyMoments: z.array(z.object({ timestamp: z.string(), description: z.string() })).optional(),
   overallSentiment: z.number().optional(),
@@ -181,12 +182,12 @@ export type ProcessPastedContentInput = z.infer<typeof ProcessPastedContentInput
 export const ProcessPastedContentOutputSchema = z.object({
   isMeeting: z.boolean().describe('Indicates if the content was processed as a meeting transcript.'),
   tasks: z.array(TaskSchema).optional().describe('The tasks extracted from general text.'),
-  people: z.array(PersonSchema).optional().describe("An array of unique people identified from the content."),
+  people: z.array(PersonSchema.extend({ role: z.enum(['attendee', 'mentioned'])})).optional().describe("A unified array of unique people identified, with a role indicating their participation."),
   titleSuggestion: z.string().describe('A suggested title for the new session/plan based on the content.'),
   meeting: z.object({
       originalTranscript: z.string(),
       summary: z.string().describe("A concise summary of the meeting's key points, decisions, and outcomes."),
-      attendees: z.array(PersonSchema),
+      attendees: z.array(PersonSchema.extend({ role: z.enum(['attendee', 'mentioned'])})),
       extractedTasks: z.array(TaskSchema),
       title: z.string(),
       allTaskLevels: z.object({

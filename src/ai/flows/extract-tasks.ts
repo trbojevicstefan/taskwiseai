@@ -25,6 +25,7 @@ import {
   type RefineTasksOutput,
   type TranscriptQAOutput,
   type ExtractTasksFromMessageOutput,
+  PersonSchema,
 } from './schemas';
 
 // --- TASK ID AND PATCHING LOGIC ---
@@ -116,6 +117,14 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
 
       const primaryTasks = analysisResult.allTaskLevels[input.requestedDetailLevel] || [];
 
+      // Combine attendees and mentioned people, adding a role
+      const attendees = (analysisResult.attendees || []).map(p => ({ ...p, role: 'attendee' as const }));
+      const mentioned = (analysisResult.mentionedPeople || []).map(p => ({ ...p, role: 'mentioned' as const }));
+      const combinedPeople = [...attendees, ...mentioned];
+      
+      const uniquePeople = Array.from(new Map(combinedPeople.map(p => [p.name.toLowerCase(), p])).values());
+
+
       return {
           tasks: await assignStableIds(primaryTasks),
           allTaskLevels: {
@@ -123,7 +132,7 @@ export async function extractTasksFromChat(input: OrchestratorInput): Promise<Or
               medium: await assignStableIds(analysisResult.allTaskLevels.medium),
               detailed: await assignStableIds(analysisResult.allTaskLevels.detailed),
           },
-          people: analysisResult.people,
+          people: uniquePeople,
           meetingSummary: analysisResult.meetingSummary,
           keyMoments: analysisResult.keyMoments,
           overallSentiment: analysisResult.overallSentiment,

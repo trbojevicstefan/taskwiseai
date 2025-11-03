@@ -79,6 +79,8 @@ import {
   Paperclip,
   Check,
   RefreshCw,
+  UserCheck,
+  Megaphone,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -313,7 +315,7 @@ function AvatarGroup({ people }: { people: { name: string; avatarUrl?: string | 
     );
 }
 
-function PersonRow({ p }: { p: { name: string; title?: string; email?: string; avatarUrl?: string | null } }) {
+function PersonRow({ p, role }: { p: { name: string; title?: string; email?: string; avatarUrl?: string | null }, role: 'attendee' | 'mentioned' }) {
     const getInitials = (name: string) => name ? name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) : 'U';
 
     return (
@@ -325,6 +327,7 @@ function PersonRow({ p }: { p: { name: string; title?: string; email?: string; a
             <p className="text-xs text-muted-foreground truncate">{p.title}{p.email ? ` · ${p.email}` : ""}</p>
           </div>
         </div>
+        <Badge variant={role === 'attendee' ? 'default' : 'secondary'} className="capitalize">{role}</Badge>
       </div>
     );
 }
@@ -740,6 +743,9 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
         setIsPushToTrelloOpen(true);
     };
 
+    const attendees = useMemo(() => (meeting?.attendees || []).filter(p => p.role === 'attendee'), [meeting]);
+    const mentionedPeople = useMemo(() => (meeting?.attendees || []).filter(p => p.role === 'mentioned'), [meeting]);
+
 
     if (isLoadingMeetingHistory && id) {
       return (
@@ -818,7 +824,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                         <TabsList>
                         <TabsTrigger value="summary">Summary</TabsTrigger>
                         <TabsTrigger value="tasks">Tasks</TabsTrigger>
-                        <TabsTrigger value="attendees">Attendees</TabsTrigger>
+                        <TabsTrigger value="attendees">People</TabsTrigger>
                         <TabsTrigger value="artifacts">Artifacts</TabsTrigger>
                         </TabsList>
                         
@@ -866,13 +872,23 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                             <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
                         </TabsContent>
 
-                         <TabsContent value="attendees" className="space-y-2 m-0">
-                            {(meeting.attendees || []).length > 0 ? (
-                                (meeting.attendees || []).map((p: any, i) => (<PersonRow key={i} p={p} />))
-                            ) : (
+                         <TabsContent value="attendees" className="space-y-4 m-0">
+                            {attendees.length > 0 && (
+                                <div className="space-y-2">
+                                    <h4 className="text-sm font-semibold flex items-center gap-2"><Users className="h-4 w-4 text-primary"/> Meeting Attendees</h4>
+                                    {attendees.map((p, i) => (<PersonRow key={`att-${i}`} p={p} role="attendee"/>))}
+                                </div>
+                            )}
+                            {mentionedPeople.length > 0 && (
+                                <div className="space-y-2">
+                                    <h4 className="text-sm font-semibold flex items-center gap-2"><Megaphone className="h-4 w-4 text-muted-foreground"/> Mentioned People</h4>
+                                    {mentionedPeople.map((p, i) => (<PersonRow key={`men-${i}`} p={p} role="mentioned"/>))}
+                                </div>
+                            )}
+                             {(attendees.length === 0 && mentionedPeople.length === 0) && (
                                 <div className="text-center py-10 text-muted-foreground">
                                     <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
-                                    <p>No attendees were identified for this meeting.</p>
+                                    <p>No people were identified for this meeting.</p>
                                 </div>
                             )}
                         </TabsContent>

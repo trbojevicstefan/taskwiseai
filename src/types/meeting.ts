@@ -1,6 +1,7 @@
+
 // src/types/meeting.ts
 import type { BaseSession } from './chat';
-import type { PersonSchema } from '@/ai/flows/process-pasted-content';
+import type { PersonSchema } from '@/ai/flows/schemas';
 import type { ExtractedTaskSchema } from './chat';
 
 /**
@@ -32,7 +33,7 @@ export interface Meeting extends BaseSession {
   // AI-Generated Content (remains the same)
   originalTranscript: string;
   summary: string;
-  attendees: PersonSchema[];
+  attendees: Array<PersonSchema & { role: 'attendee' | 'mentioned' }>;
   extractedTasks: ExtractedTaskSchema[];
   
   // Links to other parts of the app
