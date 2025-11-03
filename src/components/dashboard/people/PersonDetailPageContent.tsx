@@ -131,11 +131,17 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
 
 
   const handleSaveChanges = async () => {
-    if (!user || !person || !hasChanges) {
+    if (!user || !person || !person.id) {
+        toast({ title: "Error", description: "Could not save changes. User or Person ID is missing.", variant: "destructive"});
         setIsEditing(false);
         return;
     };
     
+    if (!hasChanges) {
+        setIsEditing(false);
+        return;
+    }
+
     setIsSaving(true);
     try {
         await updatePersonInFirestore(user.uid, person.id, editablePerson);
@@ -340,7 +346,8 @@ export default function PersonDetailPageContent({ personId }: PersonDetailPageCo
                                                     </div>
                                                     <QuickShare 
                                                         task={task as unknown as ExtractedTaskSchema}
-                                                        onShare={(destination, sharedTask) => toast({ title: `Sharing task "${sharedTask.title}" to ${destination}...`})}
+                                                        onShare={() => { /* Implement native share logic here if needed */}}
+                                                        onCopy={() => { /* Implement copy logic here */}}
                                                     />
                                                 </div>
                                             </div>
