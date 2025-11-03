@@ -1,3 +1,4 @@
+
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
@@ -295,8 +296,8 @@ const TaskRow: React.FC<{
     );
 };
 
-function AvatarGroup({ people }: { people: { name: string; avatarUrl?: string }[] }) {
-    const size = 6; // Smaller avatars for a denser list
+function AvatarGroup({ people }: { people: { name: string; avatarUrl?: string | null }[] }) {
+    const size = 6;
     return (
         <div className="flex -space-x-2">
         {(people || []).slice(0, 3).map((p, i) => (
@@ -312,28 +313,18 @@ function AvatarGroup({ people }: { people: { name: string; avatarUrl?: string }[
     );
 }
 
-function PersonRow({ p }: { p: { name: string; role?: string; email?: string; speakingPct?: number; sentiment?: number; avatar?: string } }) {
-    const speakingPercentage = p.speakingPct ? Math.round(p.speakingPct * 100) : null;
+function PersonRow({ p }: { p: { name: string; title?: string; email?: string; avatarUrl?: string | null } }) {
+    const getInitials = (name: string) => name ? name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2) : 'U';
+
     return (
       <div className="flex items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2">
         <div className="flex items-center gap-3 min-w-0">
-          <Avatar className="h-8 w-8"><AvatarImage src={p.avatar || `https://api.dicebear.com/8.x/initials/svg?seed=${p.name}`} /><AvatarFallback>{p.name.slice(0, 2)}</AvatarFallback></Avatar>
+          <Avatar className="h-8 w-8"><AvatarImage src={p.avatarUrl || `https://api.dicebear.com/8.x/initials/svg?seed=${p.name}`} /><AvatarFallback>{getInitials(p.name)}</AvatarFallback></Avatar>
           <div className="min-w-0">
             <p className="text-sm font-medium truncate">{p.name}</p>
-            <p className="text-xs text-muted-foreground truncate">{p.role}{p.email ? ` · ${p.email}` : ""}</p>
+            <p className="text-xs text-muted-foreground truncate">{p.title}{p.email ? ` · ${p.email}` : ""}</p>
           </div>
         </div>
-        {typeof speakingPercentage === "number" && (
-            <div className="flex flex-col w-24">
-                <div className="h-1 bg-muted rounded-full overflow-hidden">
-                    <div 
-                        className="h-full bg-primary" 
-                        style={{ width: `${speakingPercentage}%` }}
-                    />
-                </div>
-                <span className="text-xs text-right text-muted-foreground tabular-nums">{speakingPercentage}%</span>
-            </div>
-        )}
       </div>
     );
 }
@@ -827,8 +818,8 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                         <TabsList>
                         <TabsTrigger value="summary">Summary</TabsTrigger>
                         <TabsTrigger value="tasks">Tasks</TabsTrigger>
-                        <TabsTrigger value="artifacts">Artifacts</TabsTrigger>
                         <TabsTrigger value="attendees">Attendees</TabsTrigger>
+                        <TabsTrigger value="artifacts">Artifacts</TabsTrigger>
                         </TabsList>
                         
                     </div>
@@ -875,11 +866,21 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                             <div className="pt-2 flex items-center gap-2"><Input placeholder="New action item…" /><Button>Add</Button></div>
                         </TabsContent>
 
+                         <TabsContent value="attendees" className="space-y-2 m-0">
+                            {(meeting.attendees || []).length > 0 ? (
+                                (meeting.attendees || []).map((p: any, i) => (<PersonRow key={i} p={p} />))
+                            ) : (
+                                <div className="text-center py-10 text-muted-foreground">
+                                    <Users className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                                    <p>No attendees were identified for this meeting.</p>
+                                </div>
+                            )}
+                        </TabsContent>
+
                         <TabsContent value="artifacts" className="space-y-2 m-0">
                             <ArtifactsSection meeting={meeting} />
                         </TabsContent>
 
-                        <TabsContent value="attendees" className="space-y-2 m-0">{(meeting.attendees || []).map((p: any, i) => (<PersonRow key={i} p={p} />))}</TabsContent>
                     </div>
                     </Tabs>
                 </div>

@@ -57,8 +57,6 @@ export async function processPastedContent(
   const result = await processPastedContentFlow(input);
 
   if (result.isMeeting && result.meeting) {
-    // The main 'tasks' are already set by the flow based on granularity.
-    // We just need to sanitize them.
     const meetingTasks = (result.meeting.extractedTasks || []).map((t) =>
       sanitizeTaskForFirestore(t as ExtractedTaskSchema)
     );
@@ -71,7 +69,7 @@ export async function processPastedContent(
       meeting: {
         ...result.meeting,
         extractedTasks: meetingTasks,
-        allTaskLevels: result.allTaskLevels, // Pass all levels through
+        allTaskLevels: result.allTaskLevels,
       },
     };
   }
@@ -101,13 +99,10 @@ const processPastedContentFlow = ai.defineFlow(
         
         const isMeeting = classification?.contentType === 'meeting_transcript';
 
-        // This is the unified entry point. It's safe to always provide a sourceMeetingTranscript
-        // because the orchestrator inside extractTasksFromChat will correctly route the request
-        // based on this context.
         const orchestratorInput: OrchestratorInput = {
             message: input.pastedText,
-            isFirstMessage: true, // This is key for triggering the right logic path
-            sourceMeetingTranscript: input.pastedText, // Always provide the text as potential transcript
+            isFirstMessage: true, 
+            sourceMeetingTranscript: input.pastedText, 
             requestedDetailLevel: input.requestedDetailLevel,
         };
         
@@ -122,27 +117,28 @@ const processPastedContentFlow = ai.defineFlow(
                 taskResult.sessionTitle ||
                 `Meeting: ${input.pastedText.substring(0, 50)}...`;
 
-            // The main tasks are now correctly selected based on the requested detail level
             const primaryTasks = taskResult.allTaskLevels[input.requestedDetailLevel] || [];
 
             // **THE FIX**: Combine attendees and mentioned people into one list
             const allPeople = [...(taskResult.people || []), ...(taskResult.mentionedPeople || [])];
-            // De-duplicate the combined list
             const uniquePeople = Array.from(new Map(allPeople.map(p => [p.name.toLowerCase(), p])).values());
 
             return {
                 isMeeting: true,
                 titleSuggestion: meetingTitle,
                 people: uniquePeople,
-                tasks: primaryTasks, // Use the correct task list here
+                tasks: primaryTasks,
                 allTaskLevels: taskResult.allTaskLevels,
                 meeting: {
                     originalTranscript: input.pastedText,
                     summary: taskResult.meetingSummary || taskResult.chatResponseText || '',
                     attendees: uniquePeople, // Save the combined, unique list
-                    extractedTasks: primaryTasks, // Ensure meeting object also gets the correct list
+                    extractedTasks: primaryTasks,
                     title: meetingTitle,
-                    allTaskLevels: taskResult.allTaskLevels, // Store all levels
+                    allTaskLevels: taskResult.allTaskLevels,
+                    keyMoments: taskResult.keyMoments,
+                    overallSentiment: taskResult.overallSentiment,
+                    speakerActivity: taskResult.speakerActivity,
                 }
             };
         }
