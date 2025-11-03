@@ -1,3 +1,4 @@
+
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
@@ -97,7 +98,7 @@ import DashboardHeader from "../DashboardHeader";
 import { useMeetingHistory } from "@/contexts/MeetingHistoryContext";
 import { useChatHistory } from "@/contexts/ChatHistoryContext";
 import { format, formatDistanceToNow, isSameDay, isSameWeek, isToday, isYesterday, startOfWeek } from 'date-fns';
-import { useRouter } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { useToast } from "@/hooks/use-toast";
 import Link from 'next/link';
 import type { Meeting } from "@/types/meeting";
@@ -114,6 +115,7 @@ import ShareToSlackDialog from '../common/ShareToSlackDialog';
 import { useIntegrations } from '@/contexts/IntegrationsContext';
 import PushToGoogleTasksDialog from '../common/PushToGoogleTasksDialog';
 import PushToTrelloDialog from "../common/PushToTrelloDialog";
+import PeopleDiscoveryDialog from '../people/PeopleDiscoveryDialog';
 
 
 const flavorMap: Record<string, { name: string; color: string; icon: React.ReactNode }> = {
@@ -419,6 +421,8 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
     const [isShareToSlackOpen, setIsShareToSlackOpen] = useState(false);
     const [isPushToGoogleOpen, setIsPushToGoogleOpen] = useState(false);
     const [isPushToTrelloOpen, setIsPushToTrelloOpen] = useState(false);
+    const [isDiscoveryDialogOpen, setIsDiscoveryDialogOpen] = useState(false);
+
 
     const meeting = useMemo(() => meetings.find((m) => m.id === id) || null, [id, meetings]);
     const { toast } = useToast();
@@ -427,8 +431,15 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
         if (meeting) {
             setEditableTitle(meeting.title);
             setSelectedTaskIds(new Set()); // Clear selection when meeting changes
+            
+            // Check for new people when a meeting is opened
+            const hasSeenPopup = sessionStorage.getItem(`seen-people-popup-${meeting.id}`);
+            if (user?.onboardingCompleted && meeting.attendees?.length > 0 && !hasSeenPopup) {
+                setIsDiscoveryDialogOpen(true);
+                sessionStorage.setItem(`seen-people-popup-${meeting.id}`, 'true');
+            }
         }
-    }, [meeting]);
+    }, [meeting, user?.onboardingCompleted]);
 
     const getCheckboxState = useCallback((task: ExtractedTaskSchema, currentSelectedIds: Set<string>): 'checked' | 'unchecked' | 'indeterminate' => {
       if (!task.subtasks || task.subtasks.length === 0) {
@@ -742,6 +753,22 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
         setIsPushToTrelloOpen(true);
     };
 
+    const handleDiscoveryDialogClose = async (peopleToCreate: any[]) => {
+      setIsDiscoveryDialogOpen(false);
+      if (!user || !id) return;
+  
+      if (peopleToCreate.length > 0) {
+        toast({
+          title: "Adding New People...",
+          description: `Saving ${peopleToCreate.length} new people to your directory.`,
+        });
+  
+        const addPromises = peopleToCreate.map(person => addPerson(user.uid, person, id));
+        await Promise.all(addPromises);
+        toast({ title: "People Added!", description: "New people have been saved to your directory."});
+      }
+    };
+
     const attendees = useMemo(() => (meeting?.attendees || []).filter(p => p.role === 'attendee'), [meeting]);
     const mentionedPeople = useMemo(() => (meeting?.attendees || []).filter(p => p.role === 'mentioned'), [meeting]);
 
@@ -980,6 +1007,12 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                 tasks={getSelectedTasksForIntegrations()}
             />
         )}
+        <PeopleDiscoveryDialog
+            isOpen={isDiscoveryDialogOpen}
+            onClose={handleDiscoveryDialogClose}
+            discoveredPeople={meeting?.attendees || []}
+            existingPeople={people}
+        />
       </>
     );
 }
@@ -992,8 +1025,18 @@ export default function MeetingsPageContent() {
   const [openId, setOpenId] = useState<string | null>(null);
   const { toast } = useToast();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<FilterOption>("all");
+
+  useEffect(() => {
+    const meetingToOpen = searchParams.get('open');
+    if (meetingToOpen) {
+        setOpenId(meetingToOpen);
+        // Clean the URL
+        router.replace('/meetings', { scroll: false });
+    }
+  }, [searchParams, router]);
 
   const handleChatNavigation = async (meeting: any) => {
     if (meeting.chatSessionId) {
