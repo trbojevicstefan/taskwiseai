@@ -1,8 +1,7 @@
-
 // src/components/common/PasteActionDialog.tsx
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
 import { usePasteAction } from '@/contexts/PasteActionContext';
@@ -11,11 +10,73 @@ import { usePlanningHistory } from '@/contexts/PlanningHistoryContext';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
 import { useToast } from '@/hooks/use-toast';
 import { processPastedContent } from '@/ai/flows/process-pasted-content';
-import type { DetailLevel } from '@/contexts/PlanningHistoryContext'; // Assuming type is defined here or in a shared types file
+import type { DetailLevel } from '@/contexts/PlanningHistoryContext'; 
 import { Button } from '@/components/ui/button';
-import { X, Users, ChevronsUpDown, Check } from 'lucide-react';
-import CreatingMeetingAnimation from '../auth/CreatingMeetingAnimation';
+import { X, Users, Bot, FileText, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Progress } from '@/components/ui/progress';
+import { Logo } from '../ui/logo';
+
+const animationSteps = [
+    { text: "Analyzing transcript structure...", duration: 2000, progress: 25 },
+    { text: "Identifying speakers and key moments...", duration: 2500, progress: 50 },
+    { text: "Extracting action items and tasks...", duration: 3000, progress: 75 },
+    { text: "Building summary and plan...", duration: 1500, progress: 90 },
+];
+
+const ProcessingAnimation = () => {
+    const [currentStep, setCurrentStep] = useState(0);
+    const [progress, setProgress] = useState(10);
+
+    useEffect(() => {
+        const runAnimation = () => {
+            if (currentStep < animationSteps.length) {
+                const step = animationSteps[currentStep];
+                setProgress(step.progress);
+                const timer = setTimeout(() => {
+                    setCurrentStep(currentStep + 1);
+                }, step.duration);
+                return () => clearTimeout(timer);
+            } else {
+                // Hold at 90 until processing is actually complete
+                setProgress(90);
+            }
+        };
+        return runAnimation();
+    }, [currentStep]);
+
+    return (
+        <div className="w-full max-w-sm mx-auto flex flex-col items-center justify-center text-center">
+            <div className="relative h-40 w-full flex items-center justify-center">
+                 <motion.div
+                    animate={{ scale: [1, 1.05, 1] }}
+                    transition={{ duration: 2, ease: "easeInOut", repeat: Infinity, }}
+                  >
+                    <Logo size="lg" />
+                  </motion.div>
+            </div>
+            <Progress value={progress} className="w-full h-2 transition-all duration-500" />
+            <div className="h-16 mt-6 w-full flex items-center justify-center">
+                <AnimatePresence mode="wait">
+                    <motion.div
+                        key={currentStep}
+                        initial={{ opacity: 0, y: 15 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -15 }}
+                        transition={{ duration: 0.4 }}
+                        className="flex items-center gap-3 text-lg font-medium text-muted-foreground"
+                    >
+                         {currentStep >= 3 ? <CheckCircle2 className="h-6 w-6 text-green-500"/> :
+                         currentStep >= 2 ? <FileText className="h-6 w-6 text-blue-500"/> :
+                         currentStep >= 1 ? <Users className="h-6 w-6 text-orange-500"/> :
+                         <Bot className="h-6 w-6 text-purple-500"/>}
+                        <span>{animationSteps[currentStep]?.text || "Finalizing..."}</span>
+                    </motion.div>
+                </AnimatePresence>
+            </div>
+        </div>
+    );
+};
 
 
 const Step = ({ children }: { children: React.ReactNode }) => (
@@ -125,9 +186,7 @@ const PasteActionDialog = () => {
                  <Step key="processing">
                     <div className="animated-gradient-border-wrapper--active h-full">
                         <div className="p-6 bg-card rounded-xl shadow-2xl flex flex-col h-full items-center justify-center text-center">
-                            <CreatingMeetingAnimation />
-                            <h2 className="text-xl font-bold font-headline mt-6">AI is Analyzing Your Content</h2>
-                            <p className="text-muted-foreground mt-2">Just a moment while we structure your pasted text...</p>
+                            <ProcessingAnimation />
                         </div>
                     </div>
                 </Step>
@@ -135,9 +194,8 @@ const PasteActionDialog = () => {
         }
 
         const granularityLevels: {level: DetailLevel, label: string}[] = [
-            { level: 'light', label: 'Light' },
-            { level: 'medium', label: 'Medium' },
-            { level: 'detailed', label: 'Detailed' },
+            { level: 'light', label: 'Key Actions' },
+            { level: 'medium', label: 'Standard Plan' },
         ];
 
         return (

@@ -160,7 +160,6 @@ const OnboardingWizard = () => {
 
         try {
             if (template === 'chat') {
-                // UNIFIED LOGIC: Use the same process as the paste dialog
                 const result = await processPastedContent({ pastedText: meetingTranscriptExample, requestedDetailLevel: 'medium' });
                 
                 if (result.isMeeting && result.meeting) {
@@ -172,6 +171,7 @@ const OnboardingWizard = () => {
                     };
 
                     const newMeeting = await createNewMeeting(meetingData);
+                    
                     if (newMeeting) {
                         const newChat = await createNewChatSession({ title: `Chat about "${newMeeting.title}"`, sourceMeetingId: newMeeting.id, initialTasks: newMeeting.extractedTasks, initialPeople: newMeeting.attendees, allTaskLevels: newMeeting.allTaskLevels });
                         const newPlan = await createNewPlanningSession(newMeeting.summary, newMeeting.extractedTasks, `Plan from "${newMeeting.title}"`, newMeeting.allTaskLevels, newMeeting.id);
@@ -182,7 +182,7 @@ const OnboardingWizard = () => {
                     destination = '/meetings';
                 } else {
                     // Fallback if the example is misclassified
-                    await createNewChatSession({ title: result.titleSuggestion, initialTasks: result.tasks, initialPeople: result.people });
+                    await createNewChatSession({ title: result.titleSuggestion, initialTasks: result.tasks, initialPeople: result.people, allTaskLevels: result.allTaskLevels });
                     destination = '/chat';
                 }
                 
