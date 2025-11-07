@@ -89,7 +89,10 @@ export const getSlackAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true
     throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
   }
   const userId = req.auth.uid;
-  const clientOrigin = req.data.origin || 'https://taskwiseai-v0.web.app';
+  const clientOrigin = req.data.origin;
+  if (!clientOrigin) {
+      throw new HttpsError("invalid-argument", "The client origin must be provided to construct the callback URL.");
+  }
   const callbackUrl = `${clientOrigin}/auth/slack/callback`;
 
   const state = Buffer.from(JSON.stringify({ userId, origin: clientOrigin })).toString('base64');
@@ -120,6 +123,9 @@ export const slackOauthCallback = onCall({ secrets: ["SLACK_CLIENT_ID", "SLACK_C
         throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
     const userId = request.auth.uid;
+    if (!origin) {
+        throw new HttpsError("invalid-argument", "The client origin must be provided to construct the callback URL.");
+    }
     const callbackUrl = `${origin}/auth/slack/callback`;
 
     if (!code || typeof code !== 'string') {
