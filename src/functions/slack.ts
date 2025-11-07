@@ -1,4 +1,3 @@
-
 // src/functions/slack.ts
 
 import { onCall, HttpsError } from "firebase-functions/v2/https";
@@ -277,7 +276,7 @@ export const fetchSlackChannels = onCall({ secrets: ["SLACK_CLIENT_ID", "SLACK_C
 
 
 // Helper function to format tasks into Slack's Block Kit format
-const formatTasksToSlackBlocks = (tasks: any[], sourceTitle: string, customMessage?: string): any[] => {
+const formatTasksToSlackBlocks = (tasks: any[], sourceTitle: string, customMessage?: string, includeAiContent?: boolean): any[] => {
     const blocks: any[] = [];
     if (customMessage) {
         blocks.push({ type: 'section', text: { type: 'mrkdwn', text: customMessage } });
@@ -303,10 +302,10 @@ const formatTasksToSlackBlocks = (tasks: any[], sourceTitle: string, customMessa
             if (task.description) {
                 contextElements.push({ type: 'mrkdwn', text: `*Description:*\n${task.description}` });
             }
-            if (task.researchBrief) {
+            if (includeAiContent && task.researchBrief) {
                 contextElements.push({ type: 'mrkdwn', text: `*✨ AI Research Brief:*\n${task.researchBrief}` });
             }
-            if (task.aiAssistanceText) {
+            if (includeAiContent && task.aiAssistanceText) {
                 contextElements.push({ type: 'mrkdwn', text: `*✨ AI Assistance:*\n${task.aiAssistanceText}` });
             }
 
@@ -334,7 +333,7 @@ export const shareTasksToSlack = onCall({ secrets: ["SLACK_CLIENT_ID", "SLACK_CL
         throw new HttpsError("unauthenticated", "User must be authenticated to share tasks.");
     }
     const userId = request.auth.uid;
-    const { tasks, channelId, customMessage, sourceTitle } = request.data;
+    const { tasks, channelId, customMessage, sourceTitle, includeAiContent } = request.data;
 
     if (!tasks || !channelId || !sourceTitle) {
         throw new HttpsError("invalid-argument", "Missing required data: tasks, channelId, sourceTitle.");
@@ -349,7 +348,7 @@ export const shareTasksToSlack = onCall({ secrets: ["SLACK_CLIENT_ID", "SLACK_CL
 
         const accessToken = await getValidSlackToken(teamId);
 
-        const blocks = formatTasksToSlackBlocks(tasks, sourceTitle, customMessage);
+        const blocks = formatTasksToSlackBlocks(tasks, sourceTitle, customMessage, includeAiContent);
 
         const response = await fetch('https://slack.com/api/chat.postMessage', {
             method: 'POST',

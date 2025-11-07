@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Loader2, Send } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import type { ExtractedTaskSchema } from '@/types/chat';
@@ -29,6 +30,7 @@ export default function ShareToSlackDialog({ isOpen, onClose, tasks, sessionTitl
   const [channels, setChannels] = useState<SlackChannel[]>([]);
   const [selectedChannel, setSelectedChannel] = useState<string | null>(null);
   const [customMessage, setCustomMessage] = useState('');
+  const [includeBriefs, setIncludeBriefs] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [isFetchingChannels, setIsFetchingChannels] = useState(false);
   const { toast } = useToast();
@@ -90,7 +92,8 @@ export default function ShareToSlackDialog({ isOpen, onClose, tasks, sessionTitl
             tasks: tasks as any,
             channelId: selectedChannel,
             customMessage: customMessage,
-            sourceTitle: sessionTitle
+            sourceTitle: sessionTitle,
+            includeAiContent: includeBriefs,
         });
 
         const data = result.data as any;
@@ -151,6 +154,16 @@ export default function ShareToSlackDialog({ isOpen, onClose, tasks, sessionTitl
               value={customMessage}
               onChange={(e) => setCustomMessage(e.target.value)}
             />
+          </div>
+          <div className="flex items-center space-x-2">
+            <Checkbox
+              id="include-briefs"
+              checked={includeBriefs}
+              onCheckedChange={(checked) => setIncludeBriefs(Boolean(checked))}
+            />
+            <Label htmlFor="include-briefs" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+              Include AI Briefs & Assistance
+            </Label>
           </div>
         </div>
         <DialogFooter>

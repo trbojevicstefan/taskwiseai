@@ -903,51 +903,52 @@ export default function PlanningPageContent() {
   };
 
   const handleConfirmAssignPerson = (person: Person) => {
-    if (!user) return;
-    const assigneeInfo = { uid: person.id, name: person.name, email: person.email };
-
-    let idsToUpdate: Set<string>;
-    let toastTitle: string;
-    let toastDescription: string;
-
-    if (taskToAssign) {
-        idsToUpdate = getTaskAndAllDescendantIds(taskToAssign);
-        toastTitle = "Task Assigned";
-        toastDescription = `"${taskToAssign.title}" and its subtasks assigned to ${person.name}.`;
-    } else {
-        idsToUpdate = new Set();
-        selectedTaskIds.forEach(id => {
-            const task = findTaskByIdRecursive(extractedTasks, id);
-            if (task) {
-                getTaskAndAllDescendantIds(task).forEach(descId => idsToUpdate.add(descId));
-            }
-        });
-        toastTitle = "Tasks Assigned";
-        toastDescription = `${selectedTaskIds.size} task branch(es) assigned to ${person.name}.`;
-    }
-
-    const updateAssigneeRecursively = (nodes: DisplayTask[]): DisplayTask[] => {
-      return nodes.map(node => {
-        const newNode = { ...node };
-        if (idsToUpdate.has(node.id)) {
-          newNode.assignee = assigneeInfo;
-        }
-        if (node.subtasks) {
-          newNode.subtasks = updateAssigneeRecursively(node.subtasks);
-        }
-        return newNode;
-      });
-    };
-
-    const newExtractedTasks = updateAssigneeRecursively(extractedTasks);
-
-    setExtractedTasks(newExtractedTasks);
-    if(activePlanningSessionId) {
-        updateActivePlanningSession({ extractedTasks: newExtractedTasks.map(sanitizeTaskForFirestoreUtil) });
-    }
-    toast({ title: toastTitle, description: toastDescription });
-    setIsAssignPersonDialogOpen(false);
-    setTaskToAssign(null);
+      if (!user) return;
+      const assigneeInfo = { uid: person.id, name: person.name, email: person.email, photoURL: person.avatarUrl };
+  
+      let idsToUpdate: Set<string>;
+      let toastTitle: string;
+      let toastDescription: string;
+  
+      if (taskToAssign) {
+          idsToUpdate = getTaskAndAllDescendantIds(taskToAssign);
+          toastTitle = "Task Assigned";
+          toastDescription = `"${taskToAssign.title}" and its subtasks assigned to ${person.name}.`;
+      } else {
+          idsToUpdate = new Set();
+          selectedTaskIds.forEach(id => {
+              const task = findTaskByIdRecursive(extractedTasks, id);
+              if (task) {
+                  getTaskAndAllDescendantIds(task).forEach(descId => idsToUpdate.add(descId));
+              }
+          });
+          toastTitle = "Tasks Assigned";
+          toastDescription = `${selectedTaskIds.size} task branch(es) assigned to ${person.name}.`;
+      }
+  
+      const updateAssigneeRecursively = (nodes: DisplayTask[]): DisplayTask[] => {
+          return nodes.map(node => {
+              let newNode = { ...node };
+              if (idsToUpdate.has(node.id)) {
+                  newNode.assignee = assigneeInfo;
+              }
+              if (node.subtasks) {
+                  newNode.subtasks = updateAssigneeRecursively(node.subtasks);
+              }
+              return sanitizeTaskForInternalState(newNode);
+          });
+      };
+  
+      const newExtractedTasks = updateAssigneeRecursively(extractedTasks);
+  
+      setExtractedTasks(newExtractedTasks);
+      if (activePlanningSessionId) {
+          updateActivePlanningSession({ extractedTasks: newExtractedTasks.map(sanitizeTaskForFirestoreUtil) });
+      }
+      toast({ title: toastTitle, description: toastDescription });
+      setIsAssignPersonDialogOpen(false);
+      setTaskToAssign(null);
+      setSelectedTaskIds(new Set());
   };
   
   const handleCreatePerson = async (name: string): Promise<string | undefined> => {
