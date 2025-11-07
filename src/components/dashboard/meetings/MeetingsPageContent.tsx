@@ -1,3 +1,4 @@
+
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
@@ -530,15 +531,20 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
 
     const handleAssignPerson = async (person: Person) => {
         if (!meeting || !user) return;
-
+    
         const idsToUpdate = taskToAssign ? getTaskAndAllDescendantIds(taskToAssign) : Array.from(selectedTaskIds);
         const idSetToUpdate = new Set(idsToUpdate);
-
+    
         const updateTasks = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
             return tasks.map(t => {
                 let updatedTask = { ...t };
                 if (idSetToUpdate.has(t.id)) {
-                    updatedTask.assignee = { uid: person.id, name: person.name, email: person.email, photoURL: person.avatarUrl };
+                    updatedTask.assignee = { 
+                        uid: person.id, 
+                        name: person.name, 
+                        email: person.email ?? null, // Ensure null instead of undefined
+                        photoURL: person.avatarUrl ?? null, // Ensure null instead of undefined
+                    };
                     updatedTask.assigneeName = person.name;
                 }
                 if (t.subtasks) {
@@ -547,7 +553,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                 return updatedTask;
             });
         };
-
+    
         const updatedTasks = updateTasks(meeting.extractedTasks || []);
         await updateMeeting(meeting.id, { extractedTasks: updatedTasks });
         
@@ -557,6 +563,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
         setTaskToAssign(null);
         setSelectedTaskIds(new Set());
     };
+    
 
     const handleCreatePerson = async (name: string): Promise<string | undefined> => {
         if (!user || !meeting) return undefined;
@@ -1052,7 +1059,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
             <ShareToSlackDialog 
                 isOpen={isShareToSlackOpen}
                 onClose={() => setIsShareToSlackOpen(false)}
-                tasks={getSelectedTasksForIntegrations()}
+                tasks={selectedTasks}
                 sessionTitle={meeting.title}
             />
         )}
@@ -1060,14 +1067,14 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
             <PushToGoogleTasksDialog
                 isOpen={isPushToGoogleOpen}
                 onClose={() => setIsPushToGoogleOpen(false)}
-                tasks={getSelectedTasksForIntegrations()}
+                tasks={selectedTasks}
             />
         )}
         {meeting && (
             <PushToTrelloDialog
                 isOpen={isPushToTrelloOpen}
                 onClose={() => setIsPushToTrelloOpen(false)}
-                tasks={getSelectedTasksForIntegrations()}
+                tasks={selectedTasks}
             />
         )}
         <PeopleDiscoveryDialog
