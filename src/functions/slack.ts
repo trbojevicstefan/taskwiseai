@@ -102,7 +102,7 @@ export const getSlackAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true
 
   const params = new URLSearchParams({
     client_id: process.env.SLACK_CLIENT_ID,
-    scope: ['chat:write', 'im:write', 'users:read', 'users:read.email', 'chat:write.public', 'channels:read'].join(','),
+    scope: ['chat:write', 'im:write', 'users:read', 'users:read.email', 'chat:write.public', 'channels:read', 'groups:read'].join(','),
     user_scope: '',
     redirect_uri: callbackUrl,
     state: state,
@@ -243,7 +243,7 @@ export const fetchSlackChannels = onCall({ secrets: ["SLACK_CLIENT_ID", "SLACK_C
 
         const accessToken = await getValidSlackToken(teamId);
     
-        const response = await fetch('https://slack.com/api/conversations.list?types=public_channel', {
+        const response = await fetch('https://slack.com/api/conversations.list?types=public_channel,private_channel', {
           method: 'GET',
           headers: {
             'Authorization': `Bearer ${accessToken}`,
@@ -258,7 +258,7 @@ export const fetchSlackChannels = onCall({ secrets: ["SLACK_CLIENT_ID", "SLACK_C
         }
         
         const channels = result.channels
-          .filter((c: any) => c.is_channel && !c.is_archived)
+          .filter((c: any) => (c.is_channel || c.is_group) && !c.is_archived)
           .map((c: any) => ({
             id: c.id,
             name: c.name,
