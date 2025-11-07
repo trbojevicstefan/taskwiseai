@@ -1,7 +1,7 @@
 // src/components/dashboard/explore/ExplorePageContent.tsx
 "use client";
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { startOfWeek, endOfWeek, eachDayOfInterval, format, isSameDay, addWeeks, subWeeks, isToday, getDay } from 'date-fns';
 import { useMeetingHistory } from '@/contexts/MeetingHistoryContext';
@@ -217,7 +217,7 @@ export default function ExplorePageContent() {
 
   const handleExport = (format: 'csv' | 'md' | 'pdf') => {
     if (selectedTasks.length === 0) return toast({ title: "No tasks selected", variant: "destructive" });
-    const filename = `Taskwise_Export_${formatDate(new Date(), 'yyyy-MM-dd')}`;
+    const filename = `Taskwise_Export_${format(new Date(), 'yyyy-MM-dd')}`;
     if (format === 'csv') exportTasksToCSV(selectedTasks, `${filename}.csv`);
     if (format === 'md') exportTasksToMarkdown(selectedTasks, `${filename}.md`);
     if (format === 'pdf') exportTasksToPDF(selectedTasks, "Selected Tasks Export");
