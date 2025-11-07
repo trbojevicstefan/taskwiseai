@@ -10,14 +10,17 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import {
-  type OrchestratorInput,
-  type OrchestratorOutput,
   ProcessPastedContentInputSchema,
   type ProcessPastedContentInput,
   ProcessPastedContentOutputSchema,
   type ProcessPastedContentOutput,
+  AnalyzeMeetingInputSchema,
+  type AnalyzeMeetingOutput,
+  ExtractTasksFromMessageInputSchema,
+  type ExtractTasksFromMessageOutput,
 } from './schemas';
-import { extractTasksFromChat } from './extract-tasks';
+import { analyzeMeeting } from './analyze-meeting-flow';
+import { extractTasksFromMessage } from './extract-tasks-flow';
 import { sanitizeTaskForFirestore } from '@/lib/firebase/firestore';
 import type { ExtractedTaskSchema } from '@/types/chat';
 import type { Meeting } from '@/types/meeting';
@@ -45,10 +48,10 @@ export async function processPastedContent(
   input: ProcessPastedContentInput
 ): Promise<{
   tasks: ExtractedTaskSchema[];
-  people: OrchestratorOutput['people'];
+  people: ProcessPastedContentOutput['people'];
   titleSuggestion: string;
   isMeeting: boolean;
-  allTaskLevels?: OrchestratorOutput['allTaskLevels'];
+  allTaskLevels?: ProcessPastedContentOutput['allTaskLevels'];
   meeting?: Omit<
     Meeting,
     'id' | 'userId' | 'createdAt' | 'lastActivityAt' | 'chatSessionId' | 'planningSessionId'
@@ -99,56 +102,53 @@ const processPastedContentFlow = ai.defineFlow(
         
         const isMeeting = classification?.contentType === 'meeting_transcript';
 
-        const orchestratorInput: OrchestratorInput = {
-            message: input.pastedText,
-            isFirstMessage: true, 
-            sourceMeetingTranscript: input.pastedText, 
-            requestedDetailLevel: input.requestedDetailLevel,
-        };
-        
-        const taskResult: OrchestratorOutput = await extractTasksFromChat(orchestratorInput);
-        
-        if (!taskResult) {
-            throw new Error("AI failed to process the pasted content.");
-        }
+        if (isMeeting) {
+            const analysisResult: AnalyzeMeetingOutput = await analyzeMeeting({
+                transcript: input.pastedText,
+                requestedDetailLevel: input.requestedDetailLevel,
+            });
 
-        if (isMeeting && taskResult.allTaskLevels) {
-            const meetingTitle =
-                taskResult.sessionTitle ||
-                `Meeting: ${input.pastedText.substring(0, 50)}...`;
-
-            const primaryTasks = taskResult.allTaskLevels[input.requestedDetailLevel] || [];
+            const primaryTasks = analysisResult.allTaskLevels[input.requestedDetailLevel] || [];
             
-            // The `people` array from the orchestrator now contains the role
-            const peopleWithRoles = taskResult.people || [];
+            const attendees = (analysisResult.attendees || []).map(p => ({ ...p, role: 'attendee' as const }));
+            const mentioned = (analysisResult.mentionedPeople || []).map(p => ({ ...p, role: 'mentioned' as const }));
+            const combinedPeople = [...attendees, ...mentioned];
+            const uniquePeople = Array.from(new Map(combinedPeople.map(p => [p.name.toLowerCase(), p])).values());
+
+            const meetingTitle = analysisResult.sessionTitle || `Meeting: ${input.pastedText.substring(0, 50)}...`;
 
             return {
                 isMeeting: true,
                 titleSuggestion: meetingTitle,
-                people: peopleWithRoles,
+                people: uniquePeople,
                 tasks: primaryTasks,
-                allTaskLevels: taskResult.allTaskLevels,
+                allTaskLevels: analysisResult.allTaskLevels,
                 meeting: {
                     originalTranscript: input.pastedText,
-                    summary: taskResult.meetingSummary || taskResult.chatResponseText || '',
-                    attendees: peopleWithRoles,
+                    summary: analysisResult.meetingSummary || analysisResult.chatResponseText || '',
+                    attendees: uniquePeople,
                     extractedTasks: primaryTasks,
                     title: meetingTitle,
-                    allTaskLevels: taskResult.allTaskLevels,
-                    keyMoments: taskResult.keyMoments,
-                    overallSentiment: taskResult.overallSentiment,
-                    speakerActivity: taskResult.speakerActivity,
+                    allTaskLevels: analysisResult.allTaskLevels,
+                    keyMoments: analysisResult.keyMoments,
+                    overallSentiment: analysisResult.overallSentiment,
+                    speakerActivity: analysisResult.speakerActivity,
                 }
             };
+        } else {
+            // For general text, use the dedicated task extraction flow
+            const generalResult: ExtractTasksFromMessageOutput = await extractTasksFromMessage({
+                message: input.pastedText,
+                isFirstMessage: true,
+                requestedDetailLevel: input.requestedDetailLevel,
+            });
+             return {
+                isMeeting: false,
+                tasks: generalResult.tasks,
+                people: [],
+                titleSuggestion: generalResult.sessionTitle || 'New Plan from Paste',
+                allTaskLevels: generalResult.allTaskLevels,
+            };
         }
-
-        // For general text, the orchestrator would have taken the non-meeting path.
-        return {
-            isMeeting: false,
-            tasks: taskResult.tasks,
-            people: taskResult.people || [],
-            titleSuggestion: taskResult.sessionTitle || 'New Plan from Paste',
-            allTaskLevels: taskResult.allTaskLevels,
-        };
     }
 );

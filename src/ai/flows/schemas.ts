@@ -195,6 +195,9 @@ export const ProcessPastedContentOutputSchema = z.object({
         medium: z.array(TaskSchema),
         detailed: z.array(TaskSchema),
       }).optional(),
+      keyMoments: AnalyzeMeetingOutputSchema.shape.keyMoments,
+      overallSentiment: AnalyzeMeetingOutputSchema.shape.overallSentiment,
+      speakerActivity: AnalyzeMeetingOutputSchema.shape.speakerActivity,
   }).optional().describe('A structured meeting object, returned ONLY if the content is identified as a meeting transcript.'),
   allTaskLevels: z.object({
     light: z.array(TaskSchema),
