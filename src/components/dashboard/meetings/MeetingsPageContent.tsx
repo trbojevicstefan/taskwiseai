@@ -413,6 +413,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
     const [taskToAssign, setTaskToAssign] = useState<ExtractedTaskSchema | null>(null);
     const [filterByPerson, setFilterByPerson] = useState<string>('all');
     const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+    const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
     const [isEditingTitle, setIsEditingTitle] = useState(false);
     const [editableTitle, setEditableTitle] = useState("");
     const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
@@ -631,6 +632,42 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
         toast({ title: "Task Deleted", description: "The task has been removed from this meeting." });
     };
 
+    const handleDeleteSelectedTasks = async () => {
+        if (!meeting || selectedTaskIds.size === 0) return;
+        
+        let tasksAfterDeletion = [...(meeting.extractedTasks || [])];
+        const idsToDelete = new Set(selectedTaskIds);
+
+        const filterRecursively = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+            return tasks.filter(task => !idsToDelete.has(task.id)).map(task => {
+                if (task.subtasks) {
+                    return { ...task, subtasks: filterRecursively(task.subtasks) };
+                }
+                return task;
+            });
+        };
+
+        tasksAfterDeletion = filterRecursively(tasksAfterDeletion);
+
+        await updateMeeting(meeting.id, { extractedTasks: tasksAfterDeletion });
+        toast({ title: `${selectedTaskIds.size} Tasks Deleted`, description: "The selected tasks have been removed." });
+        setSelectedTaskIds(new Set()); // Clear selection
+    };
+
+    const handleResetTasks = async () => {
+        if (!meeting || !meeting.allTaskLevels?.medium) {
+            toast({ title: "Reset Failed", description: "No initial task state available to reset to.", variant: "destructive" });
+            return;
+        }
+
+        // Use the 'medium' level tasks as the default state to reset to.
+        const initialTasks = meeting.allTaskLevels.medium;
+        await updateMeeting(meeting.id, { extractedTasks: initialTasks });
+
+        toast({ title: "Tasks Reset", description: "The task list has been reset to its initial state." });
+        setIsResetConfirmOpen(false);
+    };
+
     const handleSaveTitle = async () => {
       if (!meeting || !editableTitle.trim()) {
         toast({title: "Title cannot be empty", variant: "destructive"});
@@ -841,7 +878,12 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                             <Button variant="ghost" size="icon" className="h-8 w-8 ml-auto"><MoreHorizontal className="h-4 w-4"/></Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                            <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setIsDeleteConfirmOpen(true); }}>
+                            <DropdownMenuItem onSelect={() => setIsResetConfirmOpen(true)}>
+                                <RefreshCw className="mr-2 h-4 w-4" />
+                                <span>Reset to Initial State</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setIsDeleteConfirmOpen(true); }} className="text-destructive focus:text-destructive">
                                 <Trash2 className="mr-2 h-4 w-4" />
                                 <span>Delete Meeting</span>
                             </DropdownMenuItem>
@@ -940,7 +982,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                         onView={() => setIsSelectionViewVisible(true)}
                         onAssign={() => handleOpenAssignDialog()}
                         onSetDueDate={() => setIsSetDueDateDialogOpen(true)}
-                        onDelete={() => console.log("Delete")}
+                        onDelete={() => handleDeleteSelectedTasks()}
                         onSend={(format) => handleExport(format)}
                         onCopy={handleCopySelected}
                         onShareToSlack={handleShareToSlack}
@@ -983,6 +1025,20 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                 <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                     <AlertDialogAction onClick={handleDeleteMeeting} className="bg-destructive hover:bg-destructive/90 text-destructive-foreground">Delete</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+        <AlertDialog open={isResetConfirmOpen} onOpenChange={setIsResetConfirmOpen}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Reset Task State?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This will revert all tasks in this meeting to their original, AI-generated state. Any changes you've made (assignments, edits, added tasks) will be lost. Are you sure you want to proceed?
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleResetTasks}>Reset</AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>
