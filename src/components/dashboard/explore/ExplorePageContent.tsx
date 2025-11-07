@@ -22,6 +22,14 @@ import SelectionViewDialog from './SelectionViewDialog';
 import { useUIState } from '@/contexts/UIStateContext';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
+import ShareToSlackDialog from '../common/ShareToSlackDialog';
+import PushToGoogleTasksDialog from '../common/PushToGoogleTasksDialog';
+import PushToTrelloDialog from '../common/PushToTrelloDialog';
+import { useIntegrations } from '@/contexts/IntegrationsContext';
+import { exportTasksToCSV, exportTasksToMarkdown, exportTasksToPDF, copyTextToClipboard, formatTasksToText } from '@/lib/exportUtils';
+import AssignPersonDialog from '../planning/AssignPersonDialog';
+import { onPeopleSnapshot, type Person, addPerson } from '@/lib/firebase/firestore';
+import SetDueDateDialog from '../planning/SetDueDateDialog';
 
 
 const getTaskAndAllDescendantIds = (task: ExtractedTaskSchema): string[] => {
@@ -37,6 +45,7 @@ type ContentFilter = 'all' | 'with_tasks' | 'with_people';
 export default function ExplorePageContent() {
   const { user } = useAuth();
   const { meetings: allMeetings, isLoadingMeetingHistory, updateMeeting } = useMeetingHistory();
+  const { isSlackConnected, isGoogleTasksConnected, isTrelloConnected } = useIntegrations();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
   const [contentFilter, setContentFilter] = useState<ContentFilter>('all');
@@ -45,10 +54,29 @@ export default function ExplorePageContent() {
   const [isTaskDetailDialogVisible, setIsTaskDetailDialogVisible] = useState(false);
   const [isSelectionViewVisible, setIsSelectionViewVisible] = useState(false);
   const [taskForDetailView, setTaskForDetailView] = useState<ExtractedTaskSchema | null>(null);
+  const [isShareToSlackOpen, setIsShareToSlackOpen] = useState(false);
+  const [isPushToGoogleOpen, setIsPushToGoogleOpen] = useState(false);
+  const [isPushToTrelloOpen, setIsPushToTrelloOpen] = useState(false);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [isLoadingPeople, setIsLoadingPeople] = useState(true);
+  const [isAssignDialogOpen, setIsAssignDialogOpen] = useState(false);
+  const [isSetDueDateDialogOpen, setIsSetDueDateDialogOpen] = useState(false);
+
+
   const { toast } = useToast();
   const isMobile = useIsMobile();
   const { showWeekends, setShowWeekends } = useUIState();
 
+    useEffect(() => {
+        if (user?.uid) {
+            setIsLoadingPeople(true);
+            const unsubscribe = onPeopleSnapshot(user.uid, (loadedPeople) => {
+                setPeople(loadedPeople);
+                setIsLoadingPeople(false);
+            });
+            return () => unsubscribe();
+        }
+    }, [user]);
 
   const weekData: DayData[] = useMemo(() => {
     if (!allMeetings) return [];
@@ -174,7 +202,7 @@ export default function ExplorePageContent() {
     allMeetings.forEach(meeting => {
         const findSelected = (task: ExtractedTaskSchema) => {
             if(selectedTaskIds.has(task.id) && !addedIds.has(task.id)) {
-                tasks.push({ ...task, sourceSessionId: meeting.id }); 
+                tasks.push({ ...task, sourceSessionId: meeting.id, sourceSessionName: meeting.title }); 
                 addedIds.add(task.id);
             }
             if (task.subtasks) {
@@ -186,6 +214,107 @@ export default function ExplorePageContent() {
     
     return tasks;
   }, [selectedTaskIds, allMeetings]);
+
+  const handleExport = (format: 'csv' | 'md' | 'pdf') => {
+    if (selectedTasks.length === 0) return toast({ title: "No tasks selected", variant: "destructive" });
+    const filename = `Taskwise_Export_${formatDate(new Date(), 'yyyy-MM-dd')}`;
+    if (format === 'csv') exportTasksToCSV(selectedTasks, `${filename}.csv`);
+    if (format === 'md') exportTasksToMarkdown(selectedTasks, `${filename}.md`);
+    if (format === 'pdf') exportTasksToPDF(selectedTasks, "Selected Tasks Export");
+    toast({ title: `Exported to ${format.toUpperCase()}` });
+  };
+
+  const handleCopySelected = async () => {
+    if (selectedTasks.length === 0) return toast({ title: "No tasks selected", variant: "destructive" });
+    const text = formatTasksToText(selectedTasks);
+    await copyTextToClipboard(text);
+    toast({ title: "Copied tasks to clipboard!" });
+  };
+
+  const handleConfirmAssignPerson = (person: Person) => {
+    // Logic to update tasks in their respective meetings
+    toast({ title: 'Assigning Tasks...', description: `Assigning ${selectedTaskIds.size} tasks to ${person.name}` });
+    const tasksToUpdateByMeeting: { [meetingId: string]: ExtractedTaskSchema[] } = {};
+
+    selectedTasks.forEach(task => {
+        const meetingId = task.sourceSessionId;
+        if (meetingId) {
+            if (!tasksToUpdateByMeeting[meetingId]) {
+                const meeting = allMeetings.find(m => m.id === meetingId);
+                tasksToUpdateByMeeting[meetingId] = [...(meeting?.extractedTasks || [])];
+            }
+        }
+    });
+
+    Object.keys(tasksToUpdateByMeeting).forEach(meetingId => {
+        const updateRecursively = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+            return tasks.map(t => {
+                if (selectedTaskIds.has(t.id)) {
+                    return { ...t, assignee: person, assigneeName: person.name };
+                }
+                if (t.subtasks) {
+                    return { ...t, subtasks: updateRecursively(t.subtasks) };
+                }
+                return t;
+            });
+        };
+        const updatedTasks = updateRecursively(tasksToUpdateByMeeting[meetingId]);
+        updateMeeting(meetingId, { extractedTasks: updatedTasks });
+    });
+    
+    toast({ title: 'Tasks Assigned', description: `${selectedTaskIds.size} tasks assigned to ${person.name}` });
+    setIsAssignDialogOpen(false);
+    setSelectedTaskIds(new Set());
+  };
+  
+    const handleCreatePerson = async (name: string): Promise<string | undefined> => {
+        if (!user) return;
+        try {
+            const newPersonId = await addPerson(user.uid, { name }, 'explore-manual-add');
+            toast({ title: "Person Added", description: `${name} has been added to your people directory.` });
+            return newPersonId;
+        } catch (e) {
+            toast({ title: "Error", description: "Could not create new person.", variant: "destructive" });
+        }
+        return undefined;
+    };
+    
+    const handleConfirmSetDueDate = (date: Date | undefined) => {
+        const newDueDateISO = date ? date.toISOString() : null;
+        toast({ title: 'Updating Due Dates...', description: `Setting due date for ${selectedTaskIds.size} tasks` });
+
+        const tasksToUpdateByMeeting: { [meetingId: string]: ExtractedTaskSchema[] } = {};
+
+        selectedTasks.forEach(task => {
+            const meetingId = task.sourceSessionId;
+            if (meetingId) {
+                if (!tasksToUpdateByMeeting[meetingId]) {
+                    const meeting = allMeetings.find(m => m.id === meetingId);
+                    tasksToUpdateByMeeting[meetingId] = [...(meeting?.extractedTasks || [])];
+                }
+            }
+        });
+
+        Object.keys(tasksToUpdateByMeeting).forEach(meetingId => {
+            const updateRecursively = (tasks: ExtractedTaskSchema[]): ExtractedTaskSchema[] => {
+                return tasks.map(t => {
+                    if (selectedTaskIds.has(t.id)) {
+                        return { ...t, dueAt: newDueDateISO };
+                    }
+                    if (t.subtasks) {
+                        return { ...t, subtasks: updateRecursively(t.subtasks) };
+                    }
+                    return t;
+                });
+            };
+            const updatedTasks = updateRecursively(tasksToUpdateByMeeting[meetingId]);
+            updateMeeting(meetingId, { extractedTasks: updatedTasks });
+        });
+        
+        toast({ title: 'Due Dates Updated' });
+        setIsSetDueDateDialogOpen(false);
+        setSelectedTaskIds(new Set());
+    };
 
 
   if (isLoadingMeetingHistory) {
@@ -265,11 +394,18 @@ export default function ExplorePageContent() {
        <SelectionToolbar
         selectedCount={selectedTaskIds.size}
         onClear={() => setSelectedTaskIds(new Set())}
-        onCopy={() => toast({ title: 'Action: Copy', description: `${selectedTaskIds.size} items` })}
-        onAssign={() => toast({ title: 'Action: Assign', description: `${selectedTaskIds.size} items` })}
-        onSetDueDate={() => toast({ title: 'Action: Set Due Date', description: `${selectedTaskIds.size} items` })}
-        onDelete={() => toast({ title: 'Action: Delete', description: `${selectedTaskIds.size} items` })}
         onView={() => setIsSelectionViewVisible(true)}
+        onAssign={() => setIsAssignDialogOpen(true)}
+        onSetDueDate={() => setIsSetDueDateDialogOpen(true)}
+        onDelete={() => toast({ title: 'Delete Clicked' })}
+        onCopy={handleCopySelected}
+        onSend={handleExport}
+        onShareToSlack={() => setIsShareToSlackOpen(true)}
+        isSlackConnected={isSlackConnected}
+        onPushToGoogleTasks={() => setIsPushToGoogleOpen(true)}
+        isGoogleTasksConnected={isGoogleTasksConnected}
+        onPushToTrello={() => setIsPushToTrelloOpen(true)}
+        isTrelloConnected={isTrelloConnected}
       />
        <TaskDetailDialog
         isOpen={isTaskDetailDialogVisible}
@@ -281,6 +417,37 @@ export default function ExplorePageContent() {
         isOpen={isSelectionViewVisible}
         onClose={() => setIsSelectionViewVisible(false)}
         tasks={selectedTasks}
+      />
+      <ShareToSlackDialog 
+        isOpen={isShareToSlackOpen}
+        onClose={() => setIsShareToSlackOpen(false)}
+        tasks={selectedTasks}
+        sessionTitle="Selected from Explore"
+      />
+      <PushToGoogleTasksDialog
+        isOpen={isPushToGoogleOpen}
+        onClose={() => setIsPushToGoogleOpen(false)}
+        tasks={selectedTasks}
+      />
+      <PushToTrelloDialog
+        isOpen={isPushToTrelloOpen}
+        onClose={() => setIsPushToTrelloOpen(false)}
+        tasks={selectedTasks}
+      />
+       <AssignPersonDialog
+        isOpen={isAssignDialogOpen}
+        onClose={() => setIsAssignDialogOpen(false)}
+        people={people}
+        isLoadingPeople={isLoadingPeople}
+        onAssign={handleConfirmAssignPerson}
+        onCreatePerson={handleCreatePerson}
+        task={null}
+        selectedTaskIds={selectedTaskIds}
+      />
+       <SetDueDateDialog
+        isOpen={isSetDueDateDialogOpen}
+        onClose={() => setIsSetDueDateDialogOpen(false)}
+        onConfirm={handleConfirmSetDueDate}
       />
     </div>
   );

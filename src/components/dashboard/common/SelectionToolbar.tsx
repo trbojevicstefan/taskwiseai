@@ -3,7 +3,7 @@ import React from 'react';
 import ReactDOM from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { Copy, UserPlus, Trash2, X, Send, File, MessageCircle, Sheet, Bell, Slack, Ticket, CalendarDays, Brain, FileDown } from 'lucide-react';
+import { Copy, UserPlus, Trash2, X, Send, File, MessageCircle, Sheet, Bell, Slack, Ticket, CalendarDays, Brain, FileDown, Eye } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { SiGoogletasks, SiTrello } from '@icons-pack/react-simple-icons';
 
@@ -82,7 +82,7 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
             <div className="flex items-center gap-1">
                 {onView && (
                     <Button variant="ghost" size="sm" onClick={onView} className="rounded-full">
-                        <Ticket size={16} className="mr-2" /> View
+                        <Eye size={16} className="mr-2" /> View
                     </Button>
                 )}
                  {onGenerateBriefs && (

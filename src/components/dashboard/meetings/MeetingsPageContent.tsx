@@ -1,4 +1,3 @@
-
 // src/components/dashboard/meetings/MeetingsPageContent.tsx
 "use client";
 
@@ -81,6 +80,7 @@ import {
   RefreshCw,
   UserCheck,
   Megaphone,
+  Eye,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -116,6 +116,7 @@ import { useIntegrations } from '@/contexts/IntegrationsContext';
 import PushToGoogleTasksDialog from '../common/PushToGoogleTasksDialog';
 import PushToTrelloDialog from "../common/PushToTrelloDialog";
 import PeopleDiscoveryDialog from '../people/PeopleDiscoveryDialog';
+import SelectionViewDialog from '../explore/SelectionViewDialog';
 
 
 const flavorMap: Record<string, { name: string; color: string; icon: React.ReactNode }> = {
@@ -422,7 +423,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
     const [isPushToGoogleOpen, setIsPushToGoogleOpen] = useState(false);
     const [isPushToTrelloOpen, setIsPushToTrelloOpen] = useState(false);
     const [isDiscoveryDialogOpen, setIsDiscoveryDialogOpen] = useState(false);
-
+    const [isSelectionViewVisible, setIsSelectionViewVisible] = useState(false);
 
     const meeting = useMemo(() => meetings.find((m) => m.id === id) || null, [id, meetings]);
     const { toast } = useToast();
@@ -771,6 +772,11 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
 
     const attendees = useMemo(() => (meeting?.attendees || []).filter(p => p.role === 'attendee'), [meeting]);
     const mentionedPeople = useMemo(() => (meeting?.attendees || []).filter(p => p.role === 'mentioned'), [meeting]);
+    
+    const selectedTasks = useMemo(() => {
+        if (!meeting) return [];
+        return getSelectedTasksRecursive(meeting.extractedTasks || []);
+    }, [selectedTaskIds, meeting]);
 
 
     if (isLoadingMeetingHistory && id) {
@@ -931,6 +937,7 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
                     <SelectionToolbar
                         selectedCount={selectedTaskIds.size}
                         onClear={() => setSelectedTaskIds(new Set())}
+                        onView={() => setIsSelectionViewVisible(true)}
                         onAssign={() => handleOpenAssignDialog()}
                         onSetDueDate={() => setIsSetDueDateDialogOpen(true)}
                         onDelete={() => console.log("Delete")}
@@ -1012,6 +1019,11 @@ function MeetingDetailSheet({ id, onClose, onNavigateToChat }: { id: string | nu
             onClose={handleDiscoveryDialogClose}
             discoveredPeople={meeting?.attendees || []}
             existingPeople={people}
+        />
+        <SelectionViewDialog 
+            isOpen={isSelectionViewVisible}
+            onClose={() => setIsSelectionViewVisible(false)}
+            tasks={selectedTasks}
         />
       </>
     );
