@@ -1,3 +1,4 @@
+
 // src/components/auth/OnboardingWizard.tsx
 "use client";
 
@@ -179,7 +180,7 @@ const OnboardingWizard = () => {
                             await updateMeeting(newMeeting.id, { chatSessionId: newChat.id, planningSessionId: newPlan.id });
                         }
                     }
-                    destination = '/meetings';
+                    destination = `/meetings?open=${newMeeting?.id}`;
                 } else {
                     // Fallback if the example is misclassified
                     await createNewChatSession({ title: result.titleSuggestion, initialTasks: result.tasks, initialPeople: result.people, allTaskLevels: result.allTaskLevels });
@@ -221,7 +222,7 @@ const OnboardingWizard = () => {
             return (
                  <Step key="creating-template" step={currentStep} currentStep={currentStep}>
                     <div className="animated-glow-shadow">
-                        <div className="p-6 bg-card rounded-xl shadow-2xl flex flex-col h-full items-center justify-center text-center">
+                        <div className="p-6 bg-card border border-border/20 rounded-xl shadow-2xl flex flex-col h-full items-center justify-center text-center">
                             <CreatingMeetingAnimation />
                             <h2 className="text-xl font-bold font-headline mt-6">AI is Processing Your Example</h2>
                             <p className="text-muted-foreground mt-2">Just a moment while we set up the demo content for you...</p>
@@ -236,9 +237,9 @@ const OnboardingWizard = () => {
                 return (
                      <Step key={1} step={1} currentStep={currentStep}>
                         <div className="animated-glow-shadow">
-                           <div className="text-center p-6 bg-card rounded-xl shadow-2xl">
+                           <div className="text-center p-6 bg-card border border-border/20 rounded-xl shadow-2xl">
                                <div className="flex justify-center mb-6">
-                                  <Logo size="md" />
+                                  <Logo size="md" isIconOnly={true}/>
                                </div>
                                <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
                                    <Building size={24} />
@@ -259,9 +260,9 @@ const OnboardingWizard = () => {
                  return (
                      <Step key={2} step={2} currentStep={currentStep}>
                         <div className="animated-glow-shadow">
-                           <div className="text-center p-6 bg-card rounded-xl shadow-2xl">
+                           <div className="text-center p-6 bg-card border border-border/20 rounded-xl shadow-2xl">
                                <div className="flex justify-center mb-6">
-                                  <Logo size="md" />
+                                  <Logo size="md" isIconOnly={true}/>
                                </div>
                                <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
                                    <FolderPlus size={24} />
@@ -282,9 +283,9 @@ const OnboardingWizard = () => {
                 return (
                      <Step key={3} step={3} currentStep={currentStep}>
                          <div className="animated-glow-shadow">
-                            <div className="text-center p-6 bg-card rounded-xl shadow-2xl">
+                            <div className="text-center p-6 bg-card border border-border/20 rounded-xl shadow-2xl">
                                 <div className="flex justify-center mb-6">
-                                  <Logo size="md" />
+                                  <Logo size="md" isIconOnly={true}/>
                                </div>
                                <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
                                    <Sparkles size={24} />
@@ -315,10 +316,10 @@ const OnboardingWizard = () => {
                 return (
                     <Step key={4} step={4} currentStep={currentStep}>
                          <div className="animated-glow-shadow">
-                            <div className="text-center p-6 md:p-8 bg-card rounded-xl shadow-2xl flex flex-col h-full">
+                            <div className="text-center p-6 md:p-8 bg-card border border-border/20 rounded-xl shadow-2xl flex flex-col h-full">
                                 <div className="flex-shrink-0">
                                     <div className="flex justify-center mb-4">
-                                      <Logo size="md" />
+                                      <Logo size="md" isIconOnly={true}/>
                                     </div>
                                     <div className="w-12 h-12 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-2">
                                        <PartyPopper size={28} />
@@ -386,3 +387,5 @@ const OnboardingWizard = () => {
 };
 
 export default OnboardingWizard;
+
+    
