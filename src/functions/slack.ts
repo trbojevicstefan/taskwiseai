@@ -89,13 +89,11 @@ export const getSlackAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true
     throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
   }
   const userId = req.auth.uid;
-  const clientOrigin = req.data.origin;
-  if (!clientOrigin) {
-      throw new HttpsError("invalid-argument", "The client origin must be provided to construct the callback URL.");
-  }
-  const callbackUrl = `${clientOrigin}/auth/slack/callback`;
+  
+  // Hardcode the redirect URI to the single, correct Cloud Function URL
+  const callbackUrl = `https://us-central1-taskwiseai-v0.cloudfunctions.net/slackOauthCallback`;
 
-  const state = Buffer.from(JSON.stringify({ userId, origin: clientOrigin })).toString('base64');
+  const state = Buffer.from(JSON.stringify({ userId })).toString('base64');
   
   if (!process.env.SLACK_CLIENT_ID) {
     logger.error("SLACK_CLIENT_ID environment variable not set.");
@@ -117,16 +115,18 @@ export const getSlackAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true
 
 // 2. Handle the OAuth callback from Slack (Callable)
 export const slackOauthCallback = onCall({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"], cors: true }, async (request) => {
-    const { code, origin } = request.data;
+    const { code, state: encodedState } = request.data;
 
-    if (!request.auth) {
-        throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
+    if (!encodedState) {
+      throw new HttpsError("invalid-argument", "The 'state' parameter is missing.");
     }
-    const userId = request.auth.uid;
-    if (!origin) {
-        throw new HttpsError("invalid-argument", "The client origin must be provided to construct the callback URL.");
+    const { userId } = JSON.parse(Buffer.from(encodedState, 'base64').toString('utf-8'));
+
+    if (!userId) {
+       throw new HttpsError("invalid-argument", "The 'state' parameter is invalid.");
     }
-    const callbackUrl = `${origin}/auth/slack/callback`;
+
+    const callbackUrl = `https://us-central1-taskwiseai-v0.cloudfunctions.net/slackOauthCallback`;
 
     if (!code || typeof code !== 'string') {
         throw new HttpsError("invalid-argument", "Missing 'code' parameter.");

@@ -157,11 +157,18 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
             if (event.origin !== window.location.origin || event.source !== popup) return;
 
             if (event.data.type === 'googleAuthSuccess' && event.data.code) {
-                toast({ title: "Google Tasks Connected!", description: "Successfully linked your account." });
-                await triggerTokenFetch(); // This refreshes the state
-                
-                window.removeEventListener('message', messageListener);
-                if (popup) popup.close();
+                 try {
+                    const exchangeCodeFn = httpsCallable(functions, 'googleAuthCallback');
+                    await exchangeCodeFn({ code: event.data.code, state: event.data.state });
+                    
+                    toast({ title: "Google Tasks Connected!", description: "Successfully linked your account." });
+                    await triggerTokenFetch(); // This refreshes the state
+                } catch (error: any) {
+                    toast({ title: "Google Connection Failed", description: error.message || "Could not finalize connection.", variant: "destructive" });
+                } finally {
+                    window.removeEventListener('message', messageListener);
+                    if (popup) popup.close();
+                }
 
             } else if (event.data.type === 'googleAuthError') {
                 toast({ title: "Google Connection Failed", description: event.data.message || "An unknown error occurred.", variant: "destructive" });
@@ -310,10 +317,7 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       const functions = getFunctions(app, 'us-central1');
       const getSlackAuthUrlFn = httpsCallable(functions, 'getSlackAuthUrl');
 
-      const result: HttpsCallableResult = await getSlackAuthUrlFn({
-        origin: window.location.origin,
-      });
-
+      const result: HttpsCallableResult = await getSlackAuthUrlFn(); // No origin needed now
       const { authUrl } = result.data as { authUrl: string };
       
       if (!authUrl) {
@@ -321,24 +325,18 @@ export const IntegrationsProvider = ({ children }: { children: ReactNode }) => {
       }
 
       const popup = window.open(authUrl, 'slackAuth', 'width=600,height=700');
-        
-      const messageListener = async (event: MessageEvent) => {
-          if (event.origin !== window.location.origin || event.source !== popup) return;
-
-          if (event.data.type === 'slackAuthSuccess') {
-              toast({ title: "Slack Connected!", description: "Your Slack workspace is now linked." });
-              await refreshUserProfile(); // Critical: Refresh user profile to get new slackTeamId
-              await triggerTokenFetch(); // Then fetch new integration data
-              window.removeEventListener('message', messageListener);
-              if(popup) popup.close();
-          } else if (event.data.type === 'slackAuthError') {
-              toast({ title: "Slack Connection Failed", description: event.data.message || "An unknown error occurred.", variant: "destructive" });
-              window.removeEventListener('message', messageListener);
-              if(popup) popup.close();
+      
+      const popupInterval = setInterval(() => {
+          if (popup?.closed) {
+              clearInterval(popupInterval);
+              // The user might have closed the popup manually. 
+              // We'll rely on the server-side redirect to toast success/error,
+              // and this context will refresh its data automatically.
+              // We can trigger a refresh to be sure.
+              refreshUserProfile();
+              triggerTokenFetch();
           }
-      };
-
-      window.addEventListener('message', messageListener);
+      }, 500);
 
     } catch (error: any) {
       console.error("Error getting Slack auth URL", error);

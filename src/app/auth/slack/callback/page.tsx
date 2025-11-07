@@ -15,28 +15,25 @@ function SlackCallbackContent() {
   const { user } = useAuth(); // Use auth hook to ensure user is loaded
 
   useEffect(() => {
-    // This effect runs inside the popup window.
     const code = searchParams.get('code');
     const error = searchParams.get('error');
-    
-    if (!window.opener) {
-        window.close();
-        return;
-    }
+    const state = searchParams.get('state');
 
-    if (user === null) {
-        // User context isn't loaded yet, wait.
-        return;
-    }
+    const exchangeCode = async () => {
+        if (!user) {
+            // This might happen on a race condition. Let's wait.
+            setTimeout(exchangeCode, 200);
+            return;
+        }
 
-    if (error) {
-        window.opener.postMessage({ type: 'slackAuthError', message: error }, window.location.origin);
-        window.close();
-        return;
-    }
-    
-    if (code) {
-        const exchangeCode = async () => {
+        if (error) {
+            // Handle error case
+            console.error("Slack OAuth Error:", error);
+            window.location.replace(`/settings?error=slack_oauth_failed&message=${error}`);
+            return;
+        }
+
+        if (code && state) {
             try {
                 const { app } = getFirebaseServices();
                 const functions = getFunctions(app, 'us-central1');
@@ -44,28 +41,21 @@ function SlackCallbackContent() {
                 
                 await slackOauthCallbackFn({ 
                     code: code,
-                    origin: window.location.origin
+                    state: state,
                 });
 
-                // Send success message to parent window and close self
-                window.opener.postMessage({ type: 'slackAuthSuccess' }, window.location.origin);
-
-            } catch (error: any) {
-                console.error("Error exchanging Slack code:", error);
-                const errorMessage = error.details?.message || "Could not connect your Slack account.";
-                // Send error message to parent window
-                window.opener.postMessage({ type: 'slackAuthError', message: errorMessage }, window.location.origin);
-            } finally {
-                // Always close the popup
-                window.close();
+                // Redirect to settings page with success param
+                window.location.replace('/settings?slack_success=true');
+                
+            } catch (functionError: any) {
+                console.error("Error calling slackOauthCallback function:", functionError);
+                const errorMessage = functionError.details?.message || "Could not connect your Slack account.";
+                 window.location.replace(`/settings?error=slack_callback_failed&message=${encodeURIComponent(errorMessage)}`);
             }
-        };
+        }
+    };
 
-        exchangeCode();
-    } else {
-        window.opener.postMessage({ type: 'slackAuthError', message: 'Slack authorization was incomplete.' }, window.location.origin);
-        window.close();
-    }
+    exchangeCode();
 
   }, [searchParams, user]);
 
