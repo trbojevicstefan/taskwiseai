@@ -1,4 +1,3 @@
-
 // src/contexts/FolderContext.tsx
 "use client";
 
@@ -78,7 +77,7 @@ export const FolderProvider = ({ children }: { children: ReactNode }) => {
     }
     try {
       await deleteFolderFromFirestore(user.uid, folderId);
-      toast({ title: "Folder Deleted", description: "The folder and its contents have been removed." });
+      toast({ title: "Folder Deleted", description: "The folder and its contents have been un-filed." });
     } catch (error) {
       console.error("Error deleting folder:", error);
       toast({ title: "Error", description: "Could not delete folder.", variant: "destructive" });

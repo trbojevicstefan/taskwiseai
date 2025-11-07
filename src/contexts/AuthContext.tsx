@@ -117,9 +117,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     if (user && isAuthPage) {
       // If user is logged in and on an auth page, redirect them away.
-      // We don't check for onboarding here to let the DashboardPageLayout handle it,
-      // which simplifies logic and prevents race conditions.
-      router.push('/chat');
+      // We check for onboarding status here to decide the destination.
+      const destination = user.onboardingCompleted ? '/chat' : '/'; // Or a dedicated onboarding page
+      router.push(destination);
     } else if (!user && !isAuthPage) {
       // If user is not logged in and not on an auth page, redirect to login.
       router.push('/login');

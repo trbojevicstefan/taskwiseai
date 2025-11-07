@@ -1,4 +1,3 @@
-
 // src/components/layouts/DashboardPageLayout.tsx
 "use client";
 
@@ -46,7 +45,8 @@ const DashboardContentWrapper = ({ children }: { children: ReactNode }) => {
   // Once user is loaded, decide whether to show the app or the onboarding wizard.
   return (
     <>
-      {user.onboardingCompleted ? children : <OnboardingWizard />}
+      {!user.onboardingCompleted && <OnboardingWizard />}
+      {user.onboardingCompleted && children}
     </>
   );
 };

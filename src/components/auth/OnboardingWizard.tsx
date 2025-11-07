@@ -1,4 +1,3 @@
-
 // src/components/auth/OnboardingWizard.tsx
 "use client";
 
@@ -387,5 +386,3 @@ const OnboardingWizard = () => {
 };
 
 export default OnboardingWizard;
-
-    

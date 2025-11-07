@@ -1,4 +1,3 @@
-
 // src/contexts/ChatHistoryContext.tsx
 "use client";
 
@@ -60,13 +59,14 @@ export const ChatHistoryProvider = ({ children }: { children: ReactNode }) => {
         }));
         setSessions(sanitizedSessions);
 
-        setActiveSessionIdState(prevActiveId => {
-            const activeIdStillExists = sanitizedSessions.some(s => s.id === prevActiveId);
-            if (activeIdStillExists) {
-                return prevActiveId;
-            }
-            return sanitizedSessions.length > 0 ? sanitizedSessions[0].id : null;
-        });
+        // Check if the currently active session still exists after the update
+        if (prevActiveId => sanitizedSessions.some(s => s.id === prevActiveId)) {
+            // If it exists, do nothing, keep it active
+        } else {
+            // If it doesn't exist (e.g., was deleted), set a new active session
+            const sortedSessions = [...sanitizedSessions].sort((a,b) => (b.lastActivityAt?.toMillis() || 0) - (a.lastActivityAt?.toMillis() || 0));
+            setActiveSessionIdState(sortedSessions.length > 0 ? sortedSessions[0].id : null);
+        }
         
         setIsLoadingHistory(false);
       });
