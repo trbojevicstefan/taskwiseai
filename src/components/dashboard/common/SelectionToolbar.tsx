@@ -52,6 +52,12 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
   isTrelloConnected,
 }) => {
   const isOpen = selectedCount > 0;
+  const [isMounted, setIsMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
 
   const toolbarContent = (
     <AnimatePresence>
@@ -124,9 +130,13 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
 
                         <DropdownMenuSeparator />
                         {onCopy && <DropdownMenuItem onSelect={onCopy}><Copy size={14} className="mr-2"/> Copy as Text</DropdownMenuItem>}
-                        <DropdownMenuItem onSelect={() => onSend?.('pdf')}><FileDown size={14} className="mr-2"/> Export as PDF</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => onSend?.('csv')}><FileDown size={14} className="mr-2"/> Export as CSV</DropdownMenuItem>
-                        <DropdownMenuItem onSelect={() => onSend?.('md')}><FileDown size={14} className="mr-2"/> Export as Markdown</DropdownMenuItem>
+                        {onSend && (
+                          <>
+                            <DropdownMenuItem onSelect={() => onSend?.('pdf')}><FileDown size={14} className="mr-2"/> Export as PDF</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => onSend?.('csv')}><FileDown size={14} className="mr-2"/> Export as CSV</DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => onSend?.('md')}><FileDown size={14} className="mr-2"/> Export as Markdown</DropdownMenuItem>
+                          </>
+                        )}
                     </DropdownMenuContent>
                 </DropdownMenu>
 
@@ -142,13 +152,11 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
     </AnimatePresence>
   );
 
-  // Ensure this only runs on the client-side where document is available.
-  if (typeof document !== 'undefined') {
-    return ReactDOM.createPortal(toolbarContent, document.body);
+  if (!isMounted) {
+    return null;
   }
 
-  // Return null during server-side rendering.
-  return null;
+  return ReactDOM.createPortal(toolbarContent, document.body);
 };
 
 export default SelectionToolbar;
