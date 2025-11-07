@@ -1,5 +1,6 @@
 // src/components/dashboard/common/SelectionToolbar.tsx
 import React from 'react';
+import ReactDOM from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Copy, UserPlus, Trash2, X, Send, File, MessageCircle, Sheet, Bell, Slack, Ticket, CalendarDays, Brain, FileDown } from 'lucide-react';
@@ -52,7 +53,7 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
 }) => {
   const isOpen = selectedCount > 0;
 
-  return (
+  const toolbarContent = (
     <AnimatePresence>
       {isOpen && (
         <motion.div
@@ -103,7 +104,7 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
                     <DropdownMenuContent align="center">
                         {isGoogleTasksConnected && onPushToGoogleTasks && (
                            <DropdownMenuItem onSelect={onPushToGoogleTasks}>
-                               <SiGoogletasks className="mr-2 h-4 w-4" />
+                               <GoogleTasksIcon />
                                Push to Google Tasks
                            </DropdownMenuItem>
                         )}
@@ -140,6 +141,14 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
       )}
     </AnimatePresence>
   );
+
+  // Ensure this only runs on the client-side where document is available.
+  if (typeof document !== 'undefined') {
+    return ReactDOM.createPortal(toolbarContent, document.body);
+  }
+
+  // Return null during server-side rendering.
+  return null;
 };
 
 export default SelectionToolbar;
