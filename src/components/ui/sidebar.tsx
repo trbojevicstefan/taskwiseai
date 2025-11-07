@@ -1,3 +1,4 @@
+
 "use client"
 
 import * as React from "react"
@@ -156,16 +157,33 @@ const SidebarProvider = React.forwardRef<
 )
 SidebarProvider.displayName = "SidebarProvider"
 
+const sidebarVariants = cva(
+  "",
+  {
+    variants: {
+      variant: {
+        default: "",
+        sidebar: "bg-sidebar rounded-none shadow-lg border-r",
+        inset: "m-2 ml-0 rounded-xl shadow",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+    },
+  }
+)
+
 const Sidebar = React.forwardRef<
   HTMLDivElement,
   React.ComponentProps<"div"> & {
     side?: "left" | "right"
     collapsible?: "offcanvas" | "icon" | "none"
-  }
+  } & VariantProps<typeof sidebarVariants>
 >(
   (
     {
       side = "left",
+      variant,
       collapsible = "offcanvas",
       className,
       children,
@@ -230,7 +248,7 @@ const Sidebar = React.forwardRef<
       >
         <div
           data-sidebar="sidebar"
-          className="flex h-full w-full flex-col bg-sidebar rounded-none shadow-lg border-r"
+          className={cn("flex h-full w-full flex-col", sidebarVariants({ variant }))}
         >
           {children}
         </div>

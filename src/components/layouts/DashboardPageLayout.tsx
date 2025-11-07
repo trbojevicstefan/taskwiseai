@@ -1,3 +1,4 @@
+
 // src/components/layouts/DashboardPageLayout.tsx
 "use client";
 
@@ -55,7 +56,7 @@ export default function DashboardPageLayout({ children }: { children: ReactNode 
     <DashboardContentWrapper>
       <SidebarProvider defaultOpen={true}>
         <div className="flex h-screen bg-muted/30">
-          <Sidebar collapsible="icon" side="left">
+          <Sidebar variant="sidebar" collapsible="icon" side="left">
             <SidebarHeader className="p-4 flex items-center group-data-[collapsible=icon]:justify-center">
               <Logo size="md" />
             </SidebarHeader>
