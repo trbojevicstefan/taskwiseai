@@ -274,6 +274,18 @@ export const fetchSlackChannels = onCall({ secrets: ["SLACK_CLIENT_ID", "SLACK_C
       }
 });
 
+// Helper to convert standard Markdown to Slack's mrkdwn
+const toSlackMarkdown = (text: string): string => {
+    return text
+        .replace(/\*\*(.*?)\*\*/g, '*$1*') // Bold
+        .replace(/### (.*?)\n/g, '*$1*\n') // H3
+        .replace(/## (.*?)\n/g, '*$1*\n')  // H2
+        .replace(/# (.*?)\n/g, '*$1*\n')   // H1
+        .replace(/•/g, '•') // Keep bullets
+        .replace(/^- /gm, '• ') // Convert markdown list to bullet
+        .replace(/^\d+\. /gm, '• '); // Convert numbered list to bullet
+};
+
 
 // Helper function to format tasks into Slack's Block Kit format
 const formatTasksToSlackBlocks = (tasks: any[], sourceTitle: string, customMessage?: string, includeAiContent?: boolean): any[] => {
@@ -297,22 +309,26 @@ const formatTasksToSlackBlocks = (tasks: any[], sourceTitle: string, customMessa
             
             blocks.push({ type: 'section', text: { type: 'mrkdwn', text: taskText } });
 
-            // Add description and AI content in a context block for better readability
-            const contextElements = [];
+            // Add description and AI content in separate, better-formatted blocks
             if (task.description) {
-                contextElements.push({ type: 'mrkdwn', text: `*Description:*\n${task.description}` });
-            }
-            if (includeAiContent && task.researchBrief) {
-                contextElements.push({ type: 'mrkdwn', text: `*✨ AI Research Brief:*\n${task.researchBrief}` });
-            }
-            if (includeAiContent && task.aiAssistanceText) {
-                contextElements.push({ type: 'mrkdwn', text: `*✨ AI Assistance:*\n${task.aiAssistanceText}` });
-            }
-
-            if (contextElements.length > 0) {
-                 blocks.push({ type: 'context', elements: contextElements });
+                blocks.push({
+                    type: 'context',
+                    elements: [
+                        { type: 'mrkdwn', text: `*Description:* ${task.description}` }
+                    ]
+                });
             }
 
+            if (includeAiContent) {
+                if (task.researchBrief) {
+                    blocks.push({ type: 'section', text: { type: 'mrkdwn', text: `*✨ AI Research Brief*\n${toSlackMarkdown(task.researchBrief)}` } });
+                    blocks.push({ type: 'divider' });
+                }
+                if (task.aiAssistanceText) {
+                    blocks.push({ type: 'section', text: { type: 'mrkdwn', text: `*✨ AI Assistance*\n${toSlackMarkdown(task.aiAssistanceText)}` } });
+                    blocks.push({ type: 'divider' });
+                }
+            }
 
             if (task.subtasks) { generateTaskBlocks(task.subtasks, level + 1); }
         });
