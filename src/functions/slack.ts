@@ -114,14 +114,13 @@ export const getSlackAuthUrl = onCall({ secrets: ["SLACK_CLIENT_ID"], cors: true
 
 // 2. Handle the OAuth callback from Slack (Callable)
 export const slackOauthCallback = onCall({ secrets: ["SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET"], cors: true }, async (request) => {
-    const { code } = request.data;
+    const { code, origin } = request.data;
 
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "The function must be called while authenticated.");
     }
     const userId = request.auth.uid;
-    const clientOrigin = request.data.origin || 'https://taskwiseai-v0.web.app';
-    const callbackUrl = `${clientOrigin}/auth/slack/callback`;
+    const callbackUrl = `${origin}/auth/slack/callback`;
 
     if (!code || typeof code !== 'string') {
         throw new HttpsError("invalid-argument", "Missing 'code' parameter.");
