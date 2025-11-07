@@ -67,9 +67,9 @@ const SelectionToolbar: React.FC<SelectionToolbarProps> = ({
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: "100%", opacity: 0 }}
           transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 w-auto z-50"
+          className="fixed bottom-0 left-0 right-0 z-50 flex justify-center p-4 pointer-events-none"
         >
-          <div className="flex items-center gap-2 p-2 rounded-full bg-background border shadow-2xl">
+          <div className="flex items-center gap-2 p-2 rounded-full bg-background border shadow-2xl pointer-events-auto">
             <div className="flex items-center gap-3 pr-2">
                  <Button variant="ghost" size="icon" onClick={onClear} className="h-8 w-8 rounded-full">
                     <X size={16} />
