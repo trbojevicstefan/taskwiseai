@@ -220,7 +220,7 @@ const OnboardingWizard = () => {
         if(isCreatingTemplate) {
             return (
                  <Step key="creating-template" step={currentStep} currentStep={currentStep}>
-                    <div className="animated-gradient-border-wrapper--active h-full">
+                    <div className="animated-glow-shadow">
                         <div className="p-6 bg-card rounded-xl shadow-2xl flex flex-col h-full items-center justify-center text-center">
                             <CreatingMeetingAnimation />
                             <h2 className="text-xl font-bold font-headline mt-6">AI is Processing Your Example</h2>
@@ -235,7 +235,7 @@ const OnboardingWizard = () => {
             case 1:
                 return (
                      <Step key={1} step={1} currentStep={currentStep}>
-                        <div className="animated-gradient-border-wrapper--active">
+                        <div className="animated-glow-shadow">
                            <div className="text-center p-6 bg-card rounded-xl shadow-2xl">
                                <div className="flex justify-center mb-6">
                                   <Logo size="md" />
@@ -258,7 +258,7 @@ const OnboardingWizard = () => {
             case 2:
                  return (
                      <Step key={2} step={2} currentStep={currentStep}>
-                        <div className="animated-gradient-border-wrapper--active">
+                        <div className="animated-glow-shadow">
                            <div className="text-center p-6 bg-card rounded-xl shadow-2xl">
                                <div className="flex justify-center mb-6">
                                   <Logo size="md" />
@@ -281,7 +281,7 @@ const OnboardingWizard = () => {
             case 3:
                 return (
                      <Step key={3} step={3} currentStep={currentStep}>
-                         <div className="animated-gradient-border-wrapper--active">
+                         <div className="animated-glow-shadow">
                             <div className="text-center p-6 bg-card rounded-xl shadow-2xl">
                                 <div className="flex justify-center mb-6">
                                   <Logo size="md" />
@@ -314,7 +314,7 @@ const OnboardingWizard = () => {
             case 4:
                 return (
                     <Step key={4} step={4} currentStep={currentStep}>
-                         <div className="animated-gradient-border-wrapper--active h-full">
+                         <div className="animated-glow-shadow">
                             <div className="text-center p-6 md:p-8 bg-card rounded-xl shadow-2xl flex flex-col h-full">
                                 <div className="flex-shrink-0">
                                     <div className="flex justify-center mb-4">
@@ -369,7 +369,7 @@ const OnboardingWizard = () => {
 
     return (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
-            <div className="w-full max-w-md mx-auto h-[90vh] max-h-[650px]">
+            <div className="w-full max-w-md mx-auto h-auto">
                  <AnimatePresence mode="wait">
                     {renderStepContent()}
                  </AnimatePresence>

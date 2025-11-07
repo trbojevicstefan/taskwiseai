@@ -185,7 +185,7 @@ const PasteActionDialog = () => {
         if (isProcessing) {
             return (
                  <Step key="processing">
-                    <div className="animated-gradient-border-wrapper--active h-full">
+                    <div className="animated-glow-shadow h-full">
                         <div className="p-6 bg-card rounded-xl shadow-2xl flex flex-col h-full items-center justify-center text-center">
                             <ProcessingAnimation />
                         </div>
@@ -201,7 +201,7 @@ const PasteActionDialog = () => {
 
         return (
              <Step key="selection">
-                <div className="animated-gradient-border-wrapper--active h-full">
+                <div className="animated-glow-shadow h-full">
                     <div className="p-6 bg-card rounded-xl shadow-2xl flex flex-col h-full">
                         <div className="flex-shrink-0 mb-4">
                             <h2 className="text-2xl font-bold font-headline">Process Pasted Content</h2>
@@ -258,7 +258,7 @@ const PasteActionDialog = () => {
             >
               <X size={20} />
             </Button>
-            <div className="w-full max-w-lg mx-auto h-[90vh] max-h-[750px]">
+            <div className="w-full max-w-lg mx-auto h-auto">
               <AnimatePresence mode="wait">{renderContent()}</AnimatePresence>
             </div>
           </div>

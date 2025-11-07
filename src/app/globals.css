@@ -129,6 +129,18 @@
 }
 
 @layer utilities {
+  .animated-glow-shadow {
+    @apply relative rounded-xl;
+  }
+  .animated-glow-shadow::before {
+    content: "";
+    @apply absolute -inset-4 rounded-xl -z-10;
+    background: conic-gradient(from var(--gradient-angle), hsl(var(--chart-2)), hsl(var(--chart-3)), hsl(var(--chart-4)), hsl(var(--chart-2)));
+    filter: blur(24px) opacity(0.8);
+    animation: gradient-rotation 5s linear infinite;
+  }
+
+
   .animated-gradient-border-wrapper {
     @apply relative p-px rounded-md;
   }
