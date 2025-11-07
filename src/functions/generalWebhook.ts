@@ -6,6 +6,7 @@
 import { onRequest } from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
 import * as admin from "firebase-admin";
+import { processPastedContent } from "../ai/flows/process-pasted-content";
 
 // Initialize Firebase Admin SDK if not already initialized
 if (admin.apps.length === 0) {
@@ -48,24 +49,39 @@ export const generalWebhook = onRequest({ cors: true }, async (req, res) => {
     const userId = user.id;
     logger.info(`Request authenticated for user ID: ${userId}`);
 
-    // This function's sole responsibility is to ingest the raw data.
-    // The AI processing will happen on the client-side when the meeting is opened.
-    const meetingTitle = req.body.title || `New Meeting from Webhook - ${new Date().toLocaleDateString()}`;
-    const newMeetingData = {
-        userId: userId,
-        title: meetingTitle,
-        originalTranscript: text,
-        summary: "This meeting has not been processed by AI yet. Open it to generate a summary and tasks.",
-        attendees: [],
-        extractedTasks: [],
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-        lastActivityAt: admin.firestore.FieldValue.serverTimestamp(),
-    };
+    // UNIFIED LOGIC: Call the same AI flow as the main app.
+    // The `processPastedContent` function will classify the text and return a structured object.
+    const result = await processPastedContent({ pastedText: text, requestedDetailLevel: 'medium' });
 
-    const meetingRef = await db.collection(`users/${userId}/meetings`).add(newMeetingData);
-    logger.info(`Webhook created meeting with ID: ${meetingRef.id} for user ${userId}`);
+    if (result.isMeeting && result.meeting) {
+        // Create the meeting object in Firestore.
+        const meetingRef = await db.collection(`users/${userId}/meetings`).add({
+            ...result.meeting,
+            userId: userId,
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+            lastActivityAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
 
-    res.status(200).json({ success: true, message: "Meeting ingested successfully and is ready for processing.", meetingId: meetingRef.id });
+        logger.info(`Webhook created meeting with ID: ${meetingRef.id}`);
+        // We will not create the associated chat/plan sessions here,
+        // that can be done lazily when the user first opens the meeting.
+        res.status(200).json({ success: true, message: "Meeting processed successfully.", meetingId: meetingRef.id });
+
+    } else {
+        // Handle as a general text paste, creating a new Chat Session.
+        const chatRef = await db.collection(`users/${userId}/chatSessions`).add({
+            userId: userId,
+            title: result.titleSuggestion,
+            messages: [{ id: `msg-${Date.now()}`, text, sender: 'user', timestamp: Date.now(), name: 'Webhook' }],
+            suggestedTasks: result.tasks,
+            people: result.people,
+            allTaskLevels: result.allTaskLevels,
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+            lastActivityAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        logger.info(`Webhook created chat session with ID: ${chatRef.id}`);
+        res.status(200).json({ success: true, message: "General text processed into a new chat session.", sessionId: chatRef.id });
+    }
 
   } catch (error) {
     logger.error("Error processing webhook:", error);
